@@ -15,6 +15,7 @@ struct LordsDayReelView: View {
     var allowsNetwork = true
     var onPage: (ReelSermon, Int) -> Void = { _, _ in }
     var onDetailsUpdated: () -> Void = {}
+    var onDeleted: (UUID) -> Void
     let onClose: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -23,6 +24,7 @@ struct LordsDayReelView: View {
     @State private var current: Int?
     @State private var path = NavigationPath()
     @State private var editingNote: LordsDayNote?
+    @State private var deletion: SermonDeletion?
     @State private var scrubStart: Int?
     @State private var bubbleVisible = false
     @State private var bubbleHide: Task<Void, Never>?
@@ -32,12 +34,14 @@ struct LordsDayReelView: View {
     init(reel: LordsDayReel, start: ReelPosition, allowsNetwork: Bool = true,
          onPage: @escaping (ReelSermon, Int) -> Void = { _, _ in },
          onDetailsUpdated: @escaping () -> Void = {},
+         onDeleted: @escaping (UUID) -> Void = { _ in },
          onClose: @escaping () -> Void) {
         self.reel = reel
         self.start = start
         self.allowsNetwork = allowsNetwork
         self.onPage = onPage
         self.onDetailsUpdated = onDetailsUpdated
+        self.onDeleted = onDeleted
         self.onClose = onClose
         let loaded = reel.sermonsToLoad(loaded: min(LordsDayReel.initialSermons, reel.sermons.count), through: start.sermon)
         _loaded = State(initialValue: loaded)
@@ -85,12 +89,24 @@ struct LordsDayReelView: View {
         .onChange(of: allowsNetwork, initial: true) { _, onScreen in
             if onScreen { LoopCounter.dayOpened() }
         }
+        .modifier(ConfirmSermonDeletion(target: $deletion, onDeleted: onDeleted))
+        #if DEBUG
+        .onAppear {
+            if UserDefaults.standard.bool(forKey: "LordsDayConfirmDelete"), position.page == 0, let sermon {
+                requestDeletion(sermon)
+            }
+        }
+        #endif
         .sheet(item: $editingNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
                 try sync.lordsDayStore(in: context).updateDetails(edit, for: note)
                 onDetailsUpdated()
             }
         }
+    }
+
+    private func requestDeletion(_ sermon: ReelSermon) {
+        deletion = SermonDeletion(id: sermon.id, title: sermon.title, date: sermon.serviceDate, cardCount: sermon.cardCount)
     }
 
     // MARK: pager
@@ -122,11 +138,17 @@ struct LordsDayReelView: View {
             // Saving a sermon's details rebuilds the reel, which can reorder it (a date edit moves the
             // sermon): stay on the same sermon and page, found by id, not on the same flat index (TKL-1115).
             .onChange(of: reel) { old, new in
-                let anchored = new.reanchor(old.position(at: flat), from: old)
+                let previous = old.position(at: flat)
+                let anchored = new.reanchor(previous, from: old)
                 let more = new.sermonsToLoad(loaded: min(loaded, new.sermons.count), through: anchored.sermon)
                 if more != loaded { loaded = more }
                 let target = new.flatIndex(of: anchored)
-                guard target != current else { return }
+                guard !new.sermons.isEmpty else { onClose(); return }
+                let next = new.sermons[anchored.sermon]
+                if target == current {
+                    guard old.sermons[safe: previous.sermon]?.id != next.id else { return }
+                    onPage(next, anchored.page)
+                }
                 current = target
                 DispatchQueue.main.async { proxy.scrollTo(target, anchor: .top) }
             }
@@ -145,7 +167,8 @@ struct LordsDayReelView: View {
                 if let note = try? sync.lordsDayStore(in: context).note(id: sermon.id) {
                     editingNote = note
                 }
-            } : nil
+            } : nil,
+            onDeleteSermon: { requestDeletion(sermon) }
         )
         .padding(EdgeInsets(top: safeInsets.top + 58, leading: 14, bottom: max(safeInsets.bottom, 18), trailing: 14))
         .accessibilityIdentifier("lordsDay.reel.page.\(index)")
@@ -316,4 +339,52 @@ private struct ReelBubble: View {
 
 extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+/// Snapshot of the sermon selected in the menu, so a refresh cannot retarget the confirmation.
+struct SermonDeletion {
+    let id: UUID
+    let title: String
+    let date: Date
+    let cardCount: Int
+
+    var message: String {
+        let day = date.formatted(date: .long, time: .omitted)
+        let cards = cardCount == 1 ? "1 card will also be deleted." : "All \(cardCount) cards will also be deleted."
+        return "\(title) · \(day)\n\n\(cards)"
+    }
+}
+
+struct ConfirmSermonDeletion: ViewModifier {
+    @Binding var target: SermonDeletion?
+    let onDeleted: (UUID) -> Void
+    @Environment(\.modelContext) private var context
+    @Environment(SyncService.self) private var sync
+    @State private var failed = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Delete sermon?", isPresented: Binding(
+                get: { target != nil },
+                set: { if !$0 { target = nil } }
+            ), presenting: target) { sermon in
+                Button("Delete sermon", role: .destructive) {
+                    do {
+                        let store = sync.lordsDayStore(in: context)
+                        if let note = try store.note(id: sermon.id) { try store.removeNote(note) }
+                        onDeleted(sermon.id)
+                    } catch {
+                        failed = true
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { sermon in
+                Text(sermon.message)
+            }
+            .alert("Couldn't delete sermon", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Please try again.")
+            }
+    }
 }

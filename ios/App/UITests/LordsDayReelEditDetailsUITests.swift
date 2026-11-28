@@ -49,3 +49,57 @@ final class LordsDayReelEditDetailsUITests: XCTestCase {
         XCTAssertTrue(subtitle.label.hasSuffix("1 OF 2"), "left the cover: \(subtitle.label)")
     }
 }
+
+final class LordsDayDeleteSermonUITests: XCTestCase {
+    @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-LordsDayDeletionFixture", "YES", "-SeedSermonWeek", "YES", "-SeedSameDaySermon", "YES",
+                               "-StartTab", "lordsDay", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"] + arguments
+        app.launch()
+        return app
+    }
+
+    @MainActor func testReelCancelKeepsTheSermonAndConfirmMovesToTheNeighbor() {
+        let app = launch(["-LordsDayOpenReel", "1"])
+        let title = app.staticTexts["lordsDay.reel.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        XCTAssertEqual(title.label, "The Morning Lesson")
+        // The pager's accessibility identifier is inherited by its cover controls.
+        let actions = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ AND identifier == %@", "Sermon actions", "lordsDay.reel.page.7"
+        )).firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        let alert = app.alerts["Delete sermon?"]
+
+        actions.tap()
+        app.buttons["Delete sermon"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let message = alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "The Morning Lesson")).firstMatch
+        XCTAssertTrue(message.exists)
+        XCTAssertTrue(message.label.contains("1 card"))
+        alert.buttons["Cancel"].tap()
+        XCTAssertEqual(title.label, "The Morning Lesson")
+
+        actions.tap()
+        app.buttons["Delete sermon"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Delete sermon"].tap()
+        let neighbor = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Romans 8:28–30"), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [neighbor], timeout: 5), .completed)
+        XCTAssertTrue(app.staticTexts["lordsDay.reel.subtitle"].label.contains("1 OF"))
+    }
+
+    @MainActor func testJournalCanDeleteFromTheSermonPage() {
+        let app = launch(["-OpenJournal", "YES", "-JournalOpenSermon", "first"])
+        let actions = app.buttons["journal.sermon.actions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 20))
+        actions.tap()
+        app.buttons["Delete sermon"].tap()
+        let alert = app.alerts["Delete sermon?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Delete sermon"].tap()
+        XCTAssertTrue(app.buttons["journal.back"].waitForExistence(timeout: 5))
+        XCTAssertFalse(actions.exists)
+    }
+}

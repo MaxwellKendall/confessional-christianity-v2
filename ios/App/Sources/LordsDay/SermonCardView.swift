@@ -51,6 +51,7 @@ struct SermonCardView<Footer: View>: View {
     var coverShareText: String?
     /// Opens the focused details sheet for a kept sermon's cover card (TKL-1085).
     var onEditDetails: (() -> Void)?
+    var onDeleteSermon: (() -> Void)?
     /// Replaces Read and Share (the draft cover's Review button).
     let footerOverride: Footer?
     @State private var verseText: String?
@@ -59,11 +60,12 @@ struct SermonCardView<Footer: View>: View {
 
     init(page: SermonPage, binding: SermonCardBinding, palette: QuoteCardPalette, large: Bool = false, hint: String? = nil,
          allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareText: String? = nil,
-         onEditDetails: (() -> Void)? = nil,
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil,
          @ViewBuilder footer: () -> Footer) {
         self.page = page; self.binding = binding; self.palette = palette; self.large = large; self.hint = hint
         self.allowsNetwork = allowsNetwork; self.readerSource = readerSource; self.coverShareText = coverShareText
         self.onEditDetails = onEditDetails
+        self.onDeleteSermon = onDeleteSermon
         self.footerOverride = footer()
         if case .card(let card) = page {
             _verseText = State(initialValue: card.verseOsis.flatMap(bundledEsvText).flatMap(Self.nonEmpty))
@@ -226,6 +228,16 @@ struct SermonCardView<Footer: View>: View {
                             .accessibilityLabel("Edit sermon details")
                             .accessibilityIdentifier("lordsDay.cover.editDetails")
                     }
+                    if card == nil, let onDeleteSermon {
+                        Menu {
+                            Button("Delete sermon", systemImage: "trash", role: .destructive, action: onDeleteSermon)
+                        } label: {
+                            pill("", systemImage: "ellipsis")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Sermon actions")
+                        .accessibilityIdentifier("lordsDay.reel.sermonActions")
+                    }
                     shareButton.accessibilityLabel("Share this card")
                 }
             }
@@ -265,25 +277,26 @@ struct SermonCardView<Footer: View>: View {
 extension SermonCardView where Footer == EmptyView {
     init(page: SermonPage, binding: SermonCardBinding, palette: QuoteCardPalette, large: Bool = false, hint: String? = nil,
          allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareText: String? = nil,
-         onEditDetails: (() -> Void)? = nil) {
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil) {
         self.init(page: page, binding: binding, palette: palette, large: large, hint: hint, allowsNetwork: allowsNetwork,
-                  readerSource: readerSource, coverShareText: coverShareText, onEditDetails: onEditDetails) { EmptyView() }
+                  readerSource: readerSource, coverShareText: coverShareText, onEditDetails: onEditDetails,
+                  onDeleteSermon: onDeleteSermon) { EmptyView() }
     }
 }
 
 extension SermonCardView where Footer == EmptyView {
     /// Page `page` of a kept sermon.
     init(sermon: ReelSermon, page: Int, large: Bool = false, hint: String? = nil, allowsNetwork: Bool = false,
-         onEditDetails: (() -> Void)? = nil) {
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil) {
         let card = sermon.card(atPage: page)
-        let count = page == 0 ? "\(sermon.pageCount) cards" : "\(page + 1) of \(sermon.pageCount)"
         self.init(
             page: card.map(SermonPage.card) ?? .cover(SermonCover(sermon: sermon)),
-            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: count),
+            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: sermon.countLabel(atPage: page)),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
             readerSource: card.flatMap(sermon.readerSource(for:)),
             coverShareText: page == 0 ? [sermon.title, sermon.meta].compactMap { $0 }.joined(separator: "\n") : nil,
-            onEditDetails: page == 0 ? onEditDetails : nil
+            onEditDetails: page == 0 ? onEditDetails : nil,
+            onDeleteSermon: page == 0 ? onDeleteSermon : nil
         )
     }
 }

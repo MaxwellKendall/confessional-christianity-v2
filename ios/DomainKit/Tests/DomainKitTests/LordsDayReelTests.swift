@@ -112,6 +112,28 @@ import XCTest
         XCTAssertEqual(empty.reanchor(cover, from: before), ReelPosition(sermon: 0, page: 0))
     }
 
+    func testDeletingTheCurrentSermonAnchorsToTheNeighboringCover() throws {
+        let store = try makeStore()
+        let current = try sermon(store, day(2026, 11, 22), title: "This week", cards: 2)
+        let previous = try sermon(store, day(2026, 11, 15), title: "Last week", cards: 2)
+        let today = day(2026, 11, 24)
+        let before = try LordsDayReel(store: store, today: today, calendar: calendar)
+        XCTAssertEqual(store.todaySermon(on: today, calendar: calendar).day?.sermonTitle, "This week")
+        var memory = LordsDayStackMemory()
+        memory.remember(page: 2, for: current.id)
+        memory.remember(page: 1, for: previous.id)
+
+        try store.removeNote(current)
+        memory.forget(current.id)
+        XCTAssertEqual(memory.stored, [previous.id.uuidString: 1])
+        let after = try LordsDayReel(store: store, today: today, calendar: calendar)
+        let anchored = after.reanchor(ReelPosition(sermon: 0, page: 1), from: before)
+        XCTAssertEqual(anchored, ReelPosition(sermon: 0, page: 0))
+        XCTAssertEqual(after.sermons[anchored.sermon].id, previous.id)
+        XCTAssertNil(after.thisWeek(today: today, calendar: calendar))
+        XCTAssertNil(store.todaySermon(on: today, calendar: calendar).day)
+    }
+
     func testBindingNamesTheSermonAndFallsBackToPassageThenDate() throws {
         let store = try makeStore()
         try sermon(store, day(2026, 11, 22), title: "To the Church at Smyrna", cards: 1)
@@ -156,7 +178,7 @@ import XCTest
         let store = try makeStore()
         try sermon(store, day(2026, 11, 22), title: "To the Church at Smyrna", cards: 6)
         let reel = try LordsDayReel(store: store, calendar: calendar)
-        XCTAssertEqual(reel.countLabel(ReelPosition(sermon: 0, page: 0)), "7 cards")
+        XCTAssertEqual(reel.countLabel(ReelPosition(sermon: 0, page: 0)), "6 cards")
         XCTAssertEqual(reel.countLabel(ReelPosition(sermon: 0, page: 4)), "5 of 7")
         XCTAssertEqual(reel.topBarSubtitle(ReelPosition(sermon: 0, page: 4)), "NOV 22 · 5 OF 7")
     }

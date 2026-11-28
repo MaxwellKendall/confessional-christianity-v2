@@ -43,6 +43,14 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     /// A cover, then the cards.
     public var pageCount: Int { testPageCount ?? (cards.count + 1) }
 
+    /// The cover counts as a page, but only the saved items count as cards.
+    public var cardCount: Int { pageCount - 1 }
+
+    public func countLabel(atPage page: Int) -> String {
+        if page == 0 { return "\(cardCount) \(cardCount == 1 ? "card" : "cards")" }
+        return "\(page + 1) of \(pageCount)"
+    }
+
     /// Page `page`'s card, or nil for the cover.
     public func card(atPage page: Int) -> LordsDayFeedCard? {
         page >= 1 && page <= cards.count ? cards[page - 1] : nil
@@ -199,12 +207,15 @@ public struct LordsDayReel: Equatable, Sendable {
     }
 
     /// Where `position` in `old` is in this rebuilt reel (TKL-1115): the same sermon, found by id
-    /// wherever an edit moved it, on the same page (clamped). A sermon no longer here keeps its slot, clamped.
+    /// wherever an edit moved it, on the same page (clamped). A removed sermon gives way to the next cover.
     public func reanchor(_ position: ReelPosition, from old: LordsDayReel) -> ReelPosition {
         guard !sermons.isEmpty else { return ReelPosition(sermon: 0, page: 0) }
         let id = old.sermons.indices.contains(position.sermon) ? old.sermons[position.sermon].id : nil
-        let s = id.flatMap(index(of:)) ?? min(max(position.sermon, 0), sermons.count - 1)
-        return ReelPosition(sermon: s, page: min(max(position.page, 0), sermons[s].pageCount - 1))
+        if let index = id.flatMap(index(of:)) {
+            return ReelPosition(sermon: index, page: min(max(position.page, 0), sermons[index].pageCount - 1))
+        }
+        let index = min(max(position.sermon, 0), sermons.count - 1)
+        return ReelPosition(sermon: index, page: 0)
     }
 
     public func flatIndex(of position: ReelPosition) -> Int {
@@ -220,11 +231,10 @@ public struct LordsDayReel: Equatable, Sendable {
         return ReelPosition(sermon: s, page: f - starts[s])
     }
 
-    /// The binding's count: "7 cards" on the cover, "5 of 7" on a card.
+    /// The binding's count: "6 cards" on the cover, "5 of 7" on a card.
     public func countLabel(_ position: ReelPosition) -> String {
         guard sermons.indices.contains(position.sermon) else { return "" }
-        let n = sermons[position.sermon].pageCount
-        return position.page == 0 ? "\(n) cards" : "\(position.page + 1) of \(n)"
+        return sermons[position.sermon].countLabel(atPage: position.page)
     }
 
     /// The reel's top bar under the title: "NOV 22 · 5 OF 7".
@@ -313,6 +323,8 @@ public struct LordsDayStackMemory: Equatable, Sendable {
     public var stored: [String: Int] { Dictionary(uniqueKeysWithValues: pages.map { ($0.key.uuidString, $0.value) }) }
 
     public mutating func remember(page: Int, for id: UUID) { pages[id] = max(page, 0) }
+
+    public mutating func forget(_ id: UUID) { pages.removeValue(forKey: id) }
 
     public func page(for sermon: ReelSermon) -> Int {
         min(max(pages[sermon.id] ?? 0, 0), max(sermon.pageCount - 1, 0))

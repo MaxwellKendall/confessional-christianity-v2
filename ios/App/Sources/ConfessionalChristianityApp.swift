@@ -12,7 +12,8 @@ struct ConfessionalChristianityApp: App {
 
     private static func makeContainer() -> ModelContainer {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "FireReminder") != nil {
+        if UserDefaults.standard.string(forKey: "FireReminder") != nil
+            || UserDefaults.standard.bool(forKey: "LordsDayDeletionFixture") {
             return try! ModelContainer(for: progressSchema,
                                        configurations: ModelConfiguration(schema: progressSchema, isStoredInMemoryOnly: true))
         }

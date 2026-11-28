@@ -50,7 +50,7 @@ struct LordsDayTabView: View {
                     JournalView(onCapture: {
                         path = NavigationPath()
                         startCapture()
-                    }, onOpenReel: openReel(sermon:), initialSermon: route.sermonID)
+                    }, onOpenReel: openReel(sermon:), initialSermon: route.sermonID, onDeleted: sermonDeleted)
                 }
         }
         .tint(.ccInk)
@@ -79,7 +79,7 @@ struct LordsDayTabView: View {
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in
             LordsDayReelView(reel: reel, start: opening.position, allowsNetwork: scenePhase == .active,
-                             onPage: remember, onDetailsUpdated: refresh, onClose: { reelStart = nil })
+                             onPage: remember, onDetailsUpdated: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
         }
         .sheet(item: $editingSermonNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
@@ -235,6 +235,13 @@ struct LordsDayTabView: View {
     private func remember(_ sermon: ReelSermon, _ page: Int) {
         memory.remember(page: page, for: sermon.id)
         UserDefaults.standard.set(memory.stored, forKey: Self.memoryKey)
+    }
+
+    private func sermonDeleted(_ id: UUID) {
+        memory.forget(id)
+        UserDefaults.standard.set(memory.stored, forKey: Self.memoryKey)
+        refresh()
+        ReminderScheduler.shared.refresh(in: context)
     }
 
     static let memoryKey = "LordsDayStackMemory"

@@ -243,14 +243,45 @@ struct LordsDaySyncTests {
         let deletedCardOn1 = try #require(try ctx1.fetch(FetchDescriptor<NoteCard>()).first { $0.id == c2.id })
         #expect(deletedCardOn1.deletedAt != nil)
 
-        // Soft-delete note on Device 2 -> soft-deleted on Device 1.
-        try store2.removeNote(pulledNote)
+        // This device kept its own local capture and review. Neither belongs in the outbox.
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let draft = try CaptureDraft(noteId: note.id, root: root)
+        try draft.addPage(Data([1, 2, 3]))
+        try CaptureDraft.setActive(note.id, root: root)
+        try LordsDayReview(noteId: note.id, pageCount: 1).save(root: root)
+
+        let calendar = Calendar(identifier: .gregorian)
+        let sunday = lastSunday(onOrBefore: serviceDate, calendar: calendar)
+        let settings = ReminderSettings(weekday: ReminderTime(hour: 17, minute: 0),
+                                        saturday: ReminderTime(hour: 17, minute: 0))
+        func plannedReminders() throws -> [PlannedReminder] {
+            try ReminderPlanner.plan(settings: settings, now: sunday, calendar: calendar,
+                                     entries: LordsDayJournal(store: store2, calendar: calendar).entries)
+        }
+        #expect(try plannedReminders().contains { $0.sermonID == note.id })
+
+        // Delete while offline. Both remaining cards and the note queue their tombstones.
+        try store2.removeNote(pulledNote, captureRoot: root)
+        let pending = try ctx2.fetch(FetchDescriptor<SyncOutboxEntry>())
+        #expect(pending.count == 3)
+        #expect(pending.allSatisfy { $0.deletedAt != nil })
+        #expect(Set(pending.map(\.rowId)) == Set([note.id, c1.id, c3.id].map { $0.uuidString.lowercased() }))
+        #expect(try plannedReminders().isEmpty)
+        #expect(CaptureDraft.savedPageCount(noteId: note.id, root: root) == 0)
+        #expect(!LordsDayReview.exists(noteId: note.id, root: root))
+        #expect(try CaptureDraft.activeNoteId(root: root) == nil)
+
         try await engine2.sync()
         try await engine1.sync()
 
         #expect(try store1.note(id: note.id) == nil)
+        #expect(try store1.cards(for: note).isEmpty)
         let deletedNoteOn1 = try #require(try ctx1.fetch(FetchDescriptor<LordsDayNote>()).first { $0.id == note.id })
         #expect(deletedNoteOn1.deletedAt != nil)
+        let deletedCardsOn1 = try ctx1.fetch(FetchDescriptor<NoteCard>()).filter { $0.noteId == note.id }
+        #expect(deletedCardsOn1.count == 3)
+        #expect(deletedCardsOn1.allSatisfy { $0.deletedAt != nil })
     }
 
     @Test("card order survives a merge from two devices, including reorder + concurrent edit and concurrent appends")

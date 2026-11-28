@@ -103,6 +103,8 @@ struct JournalView: View {
     /// Opens the reel at this sermon; the tab presents it over the journal.
     var onOpenReel: (UUID) -> Void = { _ in }
     var initialSermon: UUID? = nil
+    var onDeleted: (UUID) -> Void = { _ in }
+    @Query private var notes: [LordsDayNote]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var model: JournalModel?
@@ -135,9 +137,16 @@ struct JournalView: View {
                     onOpenReel: onOpenReel,
                     onDetailsUpdated: {
                         model.update(journal: Self.load(context: context))
+                    },
+                    onDeleted: { id in
+                        model.update(journal: Self.load(context: context))
+                        onDeleted(id)
                     }
                 )
             }
+        }
+        .onChange(of: Set(notes.filter { $0.deletedAt != nil }.map(\.id))) { _, _ in
+            model?.update(journal: Self.load(context: context))
         }
         .task {
             guard model == nil else { return }

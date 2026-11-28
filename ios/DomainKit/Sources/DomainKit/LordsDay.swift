@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 public enum CardKind: String, Codable, CaseIterable, Sendable {
@@ -197,7 +198,7 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         }
     }
 
-    public func removeNote(_ note: LordsDayNote) throws {
+    public func removeNote(_ note: LordsDayNote, captureRoot: URL = CaptureDraft.defaultRoot) throws {
         let ts = stampedNow(after: note.updatedAt)
         for card in try cards(for: note) {
             let cardTs = stampedNow(after: max(card.updatedAt, ts))
@@ -210,6 +211,14 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         try enqueueNoteTombstone(note, deletedAt: ts)
         try context.save()
         if syncSubject != nil { onLocalWrite?() }
+
+        // The database and outbox committed together. A filesystem failure cannot undo that delete.
+        do {
+            try Self.removeCaptureFiles(for: note.id, root: captureRoot)
+        } catch {
+            Logger(subsystem: "com.confessionalchristianity.app", category: "lordsDay")
+                .error("Failed to clean up a deleted sermon capture: \(error.localizedDescription, privacy: .private)")
+        }
     }
 
     /// Drops a review there is nothing to keep from (TKL-1103): its saved review and the
@@ -217,16 +226,20 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     /// forgets the review locally: its copy having no cards doesn't mean the account has none
     /// (another phone may have kept and synced cards for this note), so nothing is tombstoned.
     public func discardPendingReview(_ note: LordsDayNote, root: URL = CaptureDraft.defaultRoot) throws {
-        try LordsDayReview.delete(noteId: note.id, root: root)
-        let folder = root.appendingPathComponent(note.id.uuidString, isDirectory: true)
-        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-        if (try? CaptureDraft.activeNoteId(root: root)) == note.id { try CaptureDraft.setActive(nil, root: root) }
+        try Self.removeCaptureFiles(for: note.id, root: root)
         guard try cards(for: note).isEmpty else { return }
         if syncSubject == nil {
-            try removeNote(note)
+            try removeNote(note, captureRoot: root)
         } else {
             try Self.markDiscarded(note.id, root: root)
         }
+    }
+
+    private static func removeCaptureFiles(for id: UUID, root: URL) throws {
+        // review.json lives in the same per-sermon folder as the photos and page manifest.
+        let folder = root.appendingPathComponent(id.uuidString, isDirectory: true)
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        if try CaptureDraft.activeNoteId(root: root) == id { try CaptureDraft.setActive(nil, root: root) }
     }
 
     private static func discardedMarker(_ noteId: UUID, root: URL) -> URL {

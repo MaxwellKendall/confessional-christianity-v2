@@ -16,6 +16,8 @@ struct JournalSermonView: View {
     /// Opens the reel at this sermon (TKL-1085 pass 2).
     var onOpenReel: (UUID) -> Void = { _ in }
     var onDetailsUpdated: () -> Void = {}
+    var onDeleted: (UUID) -> Void = { _ in }
+    @State private var deletion: SermonDeletion?
     @State private var editingNote: LordsDayNote?
     @Environment(\.modelContext) private var context
     @Environment(SyncService.self) private var sync
@@ -28,7 +30,7 @@ struct JournalSermonView: View {
         let entries = entries
         let index = entries.firstIndex { $0.id == current } ?? 0
         VStack(spacing: 0) {
-            topBar(position: index + 1, of: entries.count)
+            topBar(position: index + 1, of: entries.count, entry: entries.indices.contains(index) ? entries[index] : nil)
             if entries.indices.contains(index) {
                 ScrollView {
                     page(entries[index])
@@ -43,6 +45,10 @@ struct JournalSermonView: View {
         .background(Color.ccPaper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .hidesFloatingTabBar()
+        .modifier(ConfirmSermonDeletion(target: $deletion) { id in
+            onDeleted(id)
+            dismiss()
+        })
         .sheet(item: $editingNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
                 try sync.lordsDayStore(in: context).updateDetails(edit, for: note)
@@ -51,7 +57,7 @@ struct JournalSermonView: View {
         }
     }
 
-    private func topBar(position: Int, of count: Int) -> some View {
+    private func topBar(position: Int, of count: Int, entry: JournalEntry?) -> some View {
         HStack(spacing: 8) {
             Button { dismiss() } label: {
                 HStack(spacing: 3) {
@@ -79,6 +85,21 @@ struct JournalSermonView: View {
             .frame(minWidth: 70, alignment: .trailing)
             .accessibilityLabel("Edit sermon details")
             .accessibilityIdentifier("journal.sermon.editDetails")
+            if let entry {
+                Menu {
+                    Button("Delete sermon", systemImage: "trash", role: .destructive) {
+                        let title = SermonHeading(title: entry.title, passage: entry.passage, preacher: entry.preacher,
+                                                  date: "Sermon").headline
+                        deletion = SermonDeletion(id: entry.id, title: title, date: entry.serviceDate, cardCount: entry.cards.count)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(Color.ccChapel)
+                        .frame(minWidth: 32, minHeight: 44)
+                }
+                .accessibilityLabel("Sermon actions")
+                .accessibilityIdentifier("journal.sermon.actions")
+            }
         }
         .padding(.horizontal, ChapelSpace.gutter)
         .padding(.top, 8)
