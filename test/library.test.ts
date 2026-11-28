@@ -95,3 +95,33 @@ describe('library entry pages', () => {
     assert((await actual()) as never);
   });
 });
+
+// TKL-1117: the Catechism for Young Children is in the Library, as in the app.
+describe('Catechism for Young Children in the Library', () => {
+  const cases: Record<string, AsyncCase> = {
+    'is listed after the Shorter Catechism': {
+      actual: async () => (await import('@/lib/library')).LIBRARY_DOCUMENTS.map((d) => d.slug).slice(0, 2),
+      assert: (slugs: string[]) => {
+        expect(slugs).toEqual(['westminster-shorter-catechism', 'catechism-for-young-children']);
+      },
+    },
+    'its entry pages resolve with adjacent links': {
+      actual: async () => getEntryPage('catechism-for-young-children', '12'),
+      assert: (page: Awaited<ReturnType<typeof getEntryPage>>) => {
+        expect(page?.item.id).toBe('CfYC-12');
+        expect(page?.documentTitle).toBe('Catechism for Young Children');
+        expect(page?.prevEntry?.href).toBe('/library/catechism-for-young-children/11');
+      },
+    },
+    'its search hits link to its entry pages': {
+      actual: async () => (await import('@/lib/helpers')).generateCanonicalEntryLink('CfYC-3'),
+      assert: (href: string | null) => {
+        expect(href).toBe('/library/catechism-for-young-children/3');
+      },
+    },
+  };
+
+  defineCases(cases, async ({ actual, assert }) => {
+    assert((await actual()) as never);
+  });
+});

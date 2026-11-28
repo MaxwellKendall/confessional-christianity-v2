@@ -375,6 +375,8 @@ struct ChapelListRow<Lead: View>: View {
     let detail: String?
     let trailing: Trailing
     let lead: Lead?
+    /// Lines the detail may take (one, unless a row must show it whole).
+    var detailLines = 1
 
     init(title: String, detail: String?, done: Bool, @ViewBuilder lead: () -> Lead) {
         self.init(title: title, detail: detail, trailing: done ? .done : .chevron, lead: lead)
@@ -405,7 +407,7 @@ struct ChapelListRow<Lead: View>: View {
                     Text(detail)
                         .font(.ccUI(13))
                         .foregroundStyle(.ccInk2)
-                        .lineLimit(1)
+                        .lineLimit(detailLines)
                 }
             }
             .multilineTextAlignment(.leading)
@@ -454,6 +456,14 @@ extension ChapelListRow where Lead == EmptyView {
 
 
 /// The hairline between rows in a list card.
+extension ChapelListRow {
+    func detailLines(_ lines: Int) -> Self {
+        var row = self
+        row.detailLines = lines
+        return row
+    }
+}
+
 struct ChapelRowDivider: View {
     var body: some View { Rectangle().fill(Color.ccLine).frame(height: 1) }
 }

@@ -148,6 +148,8 @@ struct SessionView: View {
         }) {
             AddChildView(
                 subtitle: "Who is learning the \(program.shortTitle)? Only a first name, kept on this iPhone.",
+                programSlug: program.slug,
+                offersCatechism: false,
                 onAdded: { _ in start() }
             )
         }

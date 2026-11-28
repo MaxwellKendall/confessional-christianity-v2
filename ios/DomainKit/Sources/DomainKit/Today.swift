@@ -18,6 +18,10 @@ public struct TodayChild: Equatable, Sendable, Identifiable {
     public let name: String
     public let programSlug: String
     public let programShortTitle: String
+    /// The program's full title ("Westminster Shorter Catechism").
+    public let programTitle: String
+    /// The catechism's content id ("WSC", "CFYC"), as tracks key it.
+    public let catechismId: String
     /// The next question to learn, clamped to the last question once finished.
     public let questionNumber: Int
     public let totalQuestions: Int
@@ -31,12 +35,16 @@ public struct TodayChild: Equatable, Sendable, Identifiable {
     public init(
         id: UUID, name: String, programSlug: String, programShortTitle: String,
         questionNumber: Int, totalQuestions: Int, question: String?, learned: Int,
-        practisedToday: Bool, finished: Bool, lastPractisedAt: Date? = nil
+        practisedToday: Bool, finished: Bool, lastPractisedAt: Date? = nil,
+        programTitle: String? = nil, catechismId: String? = nil
     ) {
         self.id = id
         self.name = name
         self.programSlug = programSlug
         self.programShortTitle = programShortTitle
+        let program = getProgram(programSlug)
+        self.programTitle = programTitle ?? program?.title ?? programShortTitle
+        self.catechismId = catechismId ?? program?.contentId.rawValue ?? ""
         self.questionNumber = questionNumber
         self.totalQuestions = totalQuestions
         self.question = question
@@ -180,7 +188,9 @@ extension LocalProgressStore {
                 learned: min(max(current - 1, 0), total),
                 practisedToday: practised,
                 finished: current > total,
-                lastPractisedAt: lastPractised
+                lastPractisedAt: lastPractised,
+                programTitle: program.title,
+                catechismId: program.contentId.rawValue
             )
         }
     }

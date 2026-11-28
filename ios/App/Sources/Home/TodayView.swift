@@ -168,7 +168,7 @@ struct TodayView: View {
             PillarCard(
                 eyebrow: "Catechism",
                 title: "Catechize a child",
-                text: "One question a day from the Westminster Shorter Catechism: the question, the answer, the proof texts, a prayer.",
+                text: "One question a day from the Shorter Catechism, the Catechism for Young Children or another historic catechism.",
                 action: "Add your first child →"
             ) { showsAddChild = true }
             PillarCard(
@@ -227,9 +227,10 @@ struct TodayView: View {
             Button { begin(child) } label: {
                 ChapelListRow(
                     title: child.name,
+                    // Each child's own catechism (TKL-1117), then their question.
                     detail: child.practisedToday
-                        ? "Q. \(child.learned) done today"
-                        : "Q. \(child.questionNumber) · \(child.question ?? "")",
+                        ? "\(child.programShortTitle) · Q. \(child.learned) done today"
+                        : "\(child.programShortTitle) · Q. \(child.questionNumber) · \(child.question ?? "")",
                     done: child.practisedToday || child.finished
                 ) {
                     Text(String(child.name.prefix(1)))

@@ -33,6 +33,7 @@ public let slugByDocumentId: [String: String] = [
     "WCoF": "westminster-confession-of-faith",
     "WLC": "westminster-larger-catechism",
     "WSC": "westminster-shorter-catechism",
+    "CfYC": "catechism-for-young-children",
     "HC": "heidelberg-catechism",
     "CoD": "canons-of-dort",
     "TBCoF": "the-belgic-confession-of-faith",

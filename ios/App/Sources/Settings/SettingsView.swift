@@ -189,6 +189,7 @@ struct SettingsView: View {
                         ) {
                             Text(String(child.name.prefix(1)))
                         }
+                        .detailLines(2) // "Catechism for Young Children · Q. 12" whole (TKL-1117)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(child.id == activeId ? .isSelected : [])
@@ -252,9 +253,15 @@ struct EditingChild: Identifiable {
 /// one filled field, one chapel button and errors inline under the field.
 /// Adding is a local write, so there is nothing to wait on and no spinner.
 /// A session started with no child shows it too (TKL-1116), with its own
-/// subtitle, and `onAdded` hears the new child.
+/// subtitle and that session's catechism, and `onAdded` hears the new child.
+/// It offers the catechism (every program, the Shorter Catechism first) and
+/// the starting question (TKL-1117); the subtitle follows the choice.
 struct AddChildView: View {
-    var subtitle = "Starts at Q. 1 of the Shorter Catechism. Only a first name, kept on this iPhone."
+    var subtitle: String?
+    /// The catechism chosen to begin with; a session passes its own.
+    var programSlug = ChildCatechism.defaultChoice.slug
+    /// A session asks only for a name: it already knows its catechism.
+    var offersCatechism = true
     var onAdded: ((UUID) -> Void)?
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -262,40 +269,73 @@ struct AddChildView: View {
     @Query private var children: [LocalChild]
     @State private var name = ""
     @State private var submitted = false
+    @State private var chosenSlug: String?
+    @State private var startingQuestion = 1
+
+    private var program: ProgramDefinition {
+        getProgram(chosenSlug ?? programSlug) ?? ChildCatechism.defaultChoice
+    }
 
     private var check: ChildName.Check {
         ChildName.validate(name, existing: children.map(\.name))
     }
 
     var body: some View {
+        let program = self.program
         ChildNameSheet(
-            title: "Add a child", subtitle: subtitle, action: "Add",
-            name: $name, check: check, submitted: submitted, onSubmit: add
-        )
+            title: "Add a child",
+            subtitle: subtitle ?? ChildCatechism.addSubtitle(program, startingQuestion: startingQuestion),
+            action: "Add",
+            name: $name, check: check, submitted: submitted, onSubmit: add,
+            focusesName: !offersCatechism
+        ) {
+            EmptyView()
+        } options: {
+            if offersCatechism {
+                CatechismChoiceList(selection: Binding(get: { program.slug }, set: { chosenSlug = $0 }))
+                StartingQuestionRow(question: $startingQuestion, total: program.totalQuestions)
+            }
+        }
+        .onChange(of: program.slug) {
+            startingQuestion = ChildCatechism.clampedStart(startingQuestion, in: program)
+        }
         #if DEBUG
         .onAppear {
+            let defaults = UserDefaults.standard
             // Screenshot hook: `-AddChildName Ruth` pre-fills the field and
             // shows any error as if Add had been tapped.
-            if let preset = UserDefaults.standard.string(forKey: "AddChildName") { name = preset; submitted = true }
+            if let preset = defaults.string(forKey: "AddChildName") { name = preset; submitted = true }
+            // Screenshot hooks: `-AddChildCatechism CfYC -AddChildStart 12`.
+            if let id = defaults.string(forKey: "AddChildCatechism"), let chosen = programForContentId(id) {
+                chosenSlug = chosen.slug
+            }
+            if defaults.integer(forKey: "AddChildStart") > 0 { startingQuestion = defaults.integer(forKey: "AddChildStart") }
         }
         #endif
-        .presentationDetents([.height(300)])
+        .presentationDetents(offersCatechism ? [.large] : [.height(300)])
     }
 
     private func add() {
         submitted = true
         guard case .valid(let trimmed) = check else { return }
         let store = sync.progressStore(in: modelContext)
-        guard let child = try? store.addChild(name: trimmed) else { return }
+        let program = self.program
+        guard let child = try? store.addChild(
+            name: trimmed, catechismId: program.contentId.rawValue,
+            startingQuestion: ChildCatechism.clampedStart(startingQuestion, in: program)
+        ) else { return }
         // The newest child becomes the one Today and the Catechism tab show.
         try? store.selectChild(childId: child.id)
+        ReminderScheduler.shared.refresh(in: modelContext)
         onAdded?(child.id)
         dismiss()
     }
 }
 
-/// Edit a child (TKL-1116): rename them with Add a child's rules, or remove
-/// them and their catechism progress after a confirmation that names them.
+/// Edit a child (TKL-1116): rename them with Add a child's rules, change their
+/// catechism (TKL-1117: each catechism keeps its own place, so switching back
+/// resumes), or remove them and their catechism progress after a confirmation
+/// that names them.
 struct EditChildView: View {
     let childId: UUID
     @Environment(\.modelContext) private var modelContext
@@ -305,6 +345,8 @@ struct EditChildView: View {
     @State private var name = ""
     @State private var submitted = false
     @State private var confirmsRemoval = false
+    @State private var programSlug = ChildCatechism.defaultChoice.slug
+    @State private var savedProgramSlug = ChildCatechism.defaultChoice.slug
 
     private var current: LocalChild? { children.first { $0.id == childId } }
 
@@ -317,9 +359,9 @@ struct EditChildView: View {
         let removal = ChildName.removal(name: currentName)
         ChildNameSheet(
             title: "Edit \(currentName)",
-            subtitle: "Only a first name, kept on this iPhone.",
+            subtitle: "Only a first name, kept on this iPhone. Each catechism keeps its own place.",
             action: "Save",
-            name: $name, check: check, submitted: submitted, onSubmit: save
+            name: $name, check: check, submitted: submitted, onSubmit: save, focusesName: false
         ) {
             Button(removal.confirm) { confirmsRemoval = true }
                 .font(.ccUI(15))
@@ -327,10 +369,21 @@ struct EditChildView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("editChild.remove")
+        } options: {
+            CatechismChoiceList(selection: $programSlug, progress: progressLines())
         }
         .onAppear {
             name = currentName
+            let store = sync.progressStore(in: modelContext)
+            if let slug = store.todayChildren().first(where: { $0.id == childId })?.programSlug {
+                programSlug = slug
+                savedProgramSlug = slug
+            }
             #if DEBUG
+            // Screenshot hook: `-EditChildCatechism CfYC` picks that catechism.
+            if let id = UserDefaults.standard.string(forKey: "EditChildCatechism"), let chosen = programForContentId(id) {
+                programSlug = chosen.slug
+            }
             // Screenshot hook: `-EditChildConfirmRemove YES` opens the confirmation.
             confirmsRemoval = UserDefaults.standard.bool(forKey: "EditChildConfirmRemove")
             #endif
@@ -341,14 +394,27 @@ struct EditChildView: View {
         } message: {
             Text(removal.message)
         }
-        .presentationDetents([.height(350)])
+        .presentationDetents([.large])
+    }
+
+    /// "Q. 12" for each catechism this child has a place in.
+    private func progressLines() -> [String: String] {
+        let store = sync.progressStore(in: modelContext)
+        return Dictionary(uniqueKeysWithValues: ChildCatechism.choices.compactMap { program in
+            store.place(childId: childId, catechismId: program.contentId.rawValue).map { (program.slug, $0) }
+        })
     }
 
     private func save() {
         submitted = true
         guard case .valid(let trimmed) = check else { return }
+        let store = sync.progressStore(in: modelContext)
         if trimmed != current?.name {
-            try? sync.progressStore(in: modelContext).renameChild(childId: childId, name: trimmed)
+            try? store.renameChild(childId: childId, name: trimmed)
+        }
+        if programSlug != savedProgramSlug, let program = getProgram(programSlug) {
+            store.switchCatechism(childId: childId, catechismId: program.contentId.rawValue)
+            ReminderScheduler.shared.refresh(in: modelContext)
         }
         dismiss()
     }
@@ -361,7 +427,7 @@ struct EditChildView: View {
 
 /// The shared look of Add a child and Edit: title, subtitle, one filled field
 /// with errors inline under it, one chapel button, and anything below it.
-private struct ChildNameSheet<Footer: View>: View {
+private struct ChildNameSheet<Footer: View, Options: View>: View {
     let title: String
     let subtitle: String
     let action: String
@@ -370,11 +436,16 @@ private struct ChildNameSheet<Footer: View>: View {
     let submitted: Bool
     let onSubmit: () -> Void
     @ViewBuilder var footer: () -> Footer
+    @ViewBuilder var options: () -> Options
+    /// The keyboard would cover a sheet's options, so only a bare name sheet opens on it.
+    var focusesName = true
     @FocusState private var focused: Bool
 
     init(
         title: String, subtitle: String, action: String, name: Binding<String>, check: ChildName.Check,
-        submitted: Bool, onSubmit: @escaping () -> Void, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }
+        submitted: Bool, onSubmit: @escaping () -> Void, focusesName: Bool = true,
+        @ViewBuilder footer: @escaping () -> Footer = { EmptyView() },
+        @ViewBuilder options: @escaping () -> Options = { EmptyView() }
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -384,6 +455,8 @@ private struct ChildNameSheet<Footer: View>: View {
         self.submitted = submitted
         self.onSubmit = onSubmit
         self.footer = footer
+        self.options = options
+        self.focusesName = focusesName
     }
 
     private var error: String? {
@@ -392,6 +465,7 @@ private struct ChildNameSheet<Footer: View>: View {
     }
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(.ccDisplay(22, semibold: true))
@@ -425,18 +499,81 @@ private struct ChildNameSheet<Footer: View>: View {
                         .foregroundStyle(.ccDanger)
                         .accessibilityAddTraits(.updatesFrequently)
                 }
+                options()
                 Button(action, action: onSubmit)
                     .buttonStyle(ChapelPrimaryButtonStyle())
                 footer()
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, ChapelSpace.gutter)
         .padding(.top, ChapelSpace.xl)
+        .padding(.bottom, ChapelSpace.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear { focused = true }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .scrollBounceBehavior(.basedOnSize)
+        .onAppear { focused = focusesName }
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(ChapelRadius.sheet)
         .presentationBackground(.ccSurface)
+    }
+}
+
+/// The catechism a child learns (TKL-1117): every program as a row, the
+/// chosen one ticked. `progress` adds where the child is in each one they
+/// have started ("Q. 12"), so switching shows it keeps their place.
+private struct CatechismChoiceList: View {
+    @Binding var selection: String
+    var progress: [String: String] = [:]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ChapelSpace.s) {
+            Text("Catechism")
+                .chapelCaps()
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(ChildCatechism.choices.enumerated()), id: \.element.slug) { index, program in
+                    if index > 0 { ChapelRowDivider() }
+                    let chosen = program.slug == selection
+                    Button { selection = program.slug } label: {
+                        ChapelListRow(
+                            title: program.title,
+                            detail: [progress[program.slug], ChildCatechism.choiceDetail(program)]
+                                .compactMap { $0 }.joined(separator: " · "),
+                            trailing: chosen ? .selected : .nothing
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("childCatechism.\(program.contentId.rawValue)")
+                }
+            }
+            .chapelCard(fill: .ccPaper)
+        }
+        .padding(.top, ChapelSpace.s)
+    }
+}
+
+/// "Start at Q. 1" with a stepper (hold to move quickly).
+private struct StartingQuestionRow: View {
+    @Binding var question: Int
+    let total: Int
+
+    var body: some View {
+        Stepper(value: $question, in: 1...max(total, 1)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Start at Q. \(question)")
+                    .font(.ccUI())
+                    .foregroundStyle(.ccInk)
+                Text("Of \(total)")
+                    .font(.ccUI(13))
+                    .foregroundStyle(.ccInk2)
+            }
+        }
+        .padding(.horizontal, ChapelSpace.l)
+        .padding(.vertical, ChapelSpace.m)
+        .chapelCard(fill: .ccPaper)
+        .padding(.bottom, ChapelSpace.s)
+        .accessibilityIdentifier("childCatechism.start")
     }
 }

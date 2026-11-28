@@ -37,7 +37,8 @@ public struct PlannedReminder: Equatable, Sendable {
 
 public enum ReminderPlanner {
     public static func plan(settings: ReminderSettings, now: Date, calendar: Calendar,
-                            entries: [JournalEntry], days: Int = 14, seed: UInt64 = 0) -> [PlannedReminder] {
+                            entries: [JournalEntry], days: Int = 14, seed: UInt64 = 0,
+                            catechismTitles: [String] = []) -> [PlannedReminder] {
         guard days > 0, settings != ReminderSettings() else { return [] }
         let today = calendar.startOfDay(for: now)
         let entries = entries.filter { !$0.cards.isEmpty }.sorted {
@@ -57,7 +58,7 @@ public enum ReminderPlanner {
                   let day = calendar.date(byAdding: .day, value: offset, to: today) else { break }
             var daily: [PlannedReminder] = []
             if let date = fireDate(on: day, time: settings.catechism, after: now, calendar: calendar) {
-                daily.append(PlannedReminder(kind: .catechism, date: date, body: "Continue today's catechism session.",
+                daily.append(PlannedReminder(kind: .catechism, date: date, body: catechismBody(catechismTitles),
                                              sermonID: nil, page: nil, attribution: nil))
             }
 
@@ -81,6 +82,20 @@ public enum ReminderPlanner {
             requests.append(contentsOf: daily.sorted { $0.date < $1.date }.prefix(60 - requests.count))
         }
         return requests
+    }
+
+    /// The catechism reminder's line, naming each child's catechism once
+    /// ("Continue today's Catechism for Young Children session.").
+    public static func catechismBody(_ titles: [String]) -> String {
+        var seen = Set<String>()
+        let unique = titles.filter { seen.insert($0).inserted }
+        switch unique.count {
+        case 0: return "Continue today's catechism session."
+        case 1: return "Continue today's \(unique[0]) session."
+        default:
+            let list = unique.dropLast().joined(separator: ", ") + " and " + unique[unique.count - 1]
+            return "Continue today's \(list) sessions."
+        }
     }
 
     private static func fireDate(on day: Date, time: ReminderTime?, after now: Date, calendar: Calendar) -> Date? {

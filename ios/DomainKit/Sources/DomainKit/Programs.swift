@@ -72,7 +72,8 @@ public func getProgram(_ slug: String) -> ProgramDefinition? {
 
 /// The program (if any) that walks the same catechism as a given content id
 /// string (e.g. Library's `LibraryDocument.documentId`) — lets a Library
-/// document row find its corresponding practice session.
+/// document row find its corresponding practice session. Case-insensitive:
+/// the Library's document id is "CfYC", the program's content id "CFYC".
 public func programForContentId(_ id: String) -> ProgramDefinition? {
-    PROGRAMS.first { $0.contentId.rawValue == id }
+    PROGRAMS.first { $0.contentId.rawValue == id } ?? PROGRAMS.first { $0.contentId.rawValue.uppercased() == id.uppercased() }
 }

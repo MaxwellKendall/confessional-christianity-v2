@@ -23,6 +23,12 @@ export const LIBRARY_DOCUMENTS: LibraryDocument[] = [
     blurb: 'A 1647 primer in question-and-answer form, still used to teach the faith.',
   },
   {
+    slug: 'catechism-for-young-children',
+    documentId: 'CfYC',
+    name: 'Catechism for Young Children',
+    blurb: 'An 1840 first catechism for the youngest, leading to the Shorter.',
+  },
+  {
     slug: 'westminster-confession-of-faith',
     documentId: 'WCoF',
     name: 'Westminster Confession of Faith',

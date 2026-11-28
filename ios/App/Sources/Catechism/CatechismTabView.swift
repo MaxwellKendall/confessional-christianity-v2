@@ -39,13 +39,13 @@ struct CatechismTabView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header.padding(.horizontal, ChapelSpace.gutter)
+                    header(shown(cards)).padding(.horizontal, ChapelSpace.gutter)
                     if cards.isEmpty {
                         emptyState
                     } else {
                         pager(cards)
                         dots(cards)
-                        links
+                        links(shown(cards))
                             .padding(.top, ChapelSpace.s)
                             .padding(.horizontal, ChapelSpace.gutter)
                     }
@@ -71,14 +71,33 @@ struct CatechismTabView: View {
         }
         // Back from a session, the child now due is at the front: show it.
         .onChange(of: cards.first?.id) { _, first in visibleCard = first }
+        #if DEBUG
+        // Screenshot hooks (TKL-1117), with `-StartTab catechism`: `-OpenLibrary YES`
+        // pushes the Library, `-OpenLibraryDocument <slug>` that document's contents,
+        // `-CatechismCard N` swipes to the Nth child's card (0-based).
+        .task {
+            let defaults = UserDefaults.standard
+            if defaults.bool(forKey: "OpenLibrary") { path.append(LibraryRoute.index) }
+            if let slug = defaults.string(forKey: "OpenLibraryDocument") { path.append(LibraryRoute.document(slug: slug)) }
+            if let raw = defaults.string(forKey: "CatechismCard"), let n = Int(raw), cards.indices.contains(n) {
+                visibleCard = cards[n].id
+            }
+        }
+        #endif
+    }
+
+    /// The child card in view (the last child's while the Add card shows):
+    /// the header and "Jump to a question" follow their catechism (TKL-1117).
+    private func shown(_ cards: [TodayChild]) -> TodayChild? {
+        cards.first { $0.id == visibleCard } ?? (visibleCard == Self.addCardId ? cards.last : cards.first)
     }
 
     // MARK: header
 
-    private var header: some View {
+    private func header(_ child: TodayChild?) -> some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: ChapelSpace.xs) {
-                Text("Westminster Shorter Catechism")
+                Text(child?.programTitle ?? "Family Catechesis")
                     .chapelCaps()
                 Text("Catechism")
                     .font(.ccTitle)
@@ -161,12 +180,17 @@ struct CatechismTabView: View {
 
     // MARK: quiet links
 
-    private var links: some View {
-        VStack(spacing: 0) {
+    private func links(_ child: TodayChild?) -> some View {
+        let program = child.flatMap { getProgram($0.programSlug) } ?? ChildCatechism.defaultChoice
+        let document = ChildCatechism.libraryDocument(for: program)?.slug ?? "westminster-shorter-catechism"
+        let detail = ChildCatechism.hasProofTexts(program)
+            ? "Any of the \(program.totalQuestions), with its proof texts"
+            : "Any of the \(program.totalQuestions)"
+        return VStack(spacing: 0) {
             Button {
-                path.append(LibraryRoute.document(slug: "westminster-shorter-catechism"))
+                path.append(LibraryRoute.document(slug: document))
             } label: {
-                ChapelListRow(title: "Jump to a question", detail: "Any of the 107, with its proof texts", done: false) {
+                ChapelListRow(title: "Jump to a question", detail: detail, done: false) {
                     SearchGlyph(color: .ccInk2).frame(width: 17, height: 17)
                 }
             }

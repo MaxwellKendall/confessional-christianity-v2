@@ -3,6 +3,7 @@ import type { ConfessionContent, ConfessionDocumentJson, ContentById } from './d
 import wcf from '../../normalized-data/westminster/wcf.json';
 import wlc from '../../normalized-data/westminster/wlc.json';
 import wsc from '../../normalized-data/westminster/wsc.json';
+import catechismYoungChildren from '../../normalized-data/miscellany/catechism-young-children.json';
 import heidelbergCatechism from '../../normalized-data/three-forms-of-unity/heidelberg-catechism.json';
 import canonsOfDort from '../../normalized-data/three-forms-of-unity/canons-of-dort.json';
 import belgicConfession from '../../normalized-data/three-forms-of-unity/belgic-confession.json';
@@ -18,6 +19,7 @@ const confessionDataByName: Record<string, ConfessionDocumentJson> = {
   'westminster-confession-of-faith': wcf as unknown as ConfessionDocumentJson,
   'westminster-larger-catechism': wlc as unknown as ConfessionDocumentJson,
   'westminster-shorter-catechism': wsc as unknown as ConfessionDocumentJson,
+  'catechism-for-young-children': catechismYoungChildren as unknown as ConfessionDocumentJson,
   'heidelberg-catechism': heidelbergCatechism as unknown as ConfessionDocumentJson,
   'canons-of-dort': canonsOfDort as unknown as ConfessionDocumentJson,
   'the-belgic-confession-of-faith': belgicConfession as unknown as ConfessionDocumentJson,

@@ -69,7 +69,7 @@ export const entryIdToPathSegment = (id: string, documentId: string): string => 
 // resolves a confession id (e.g. "WCoF-1-2") to its canonical per-entry page
 // URL, e.g. "/library/westminster-confession-of-faith/1-2". Returns null when
 // no per-entry page exists for the id's document (id is malformed or belongs
-// to a document without per-entry pages, e.g. CfYC).
+// to a document without per-entry pages).
 export const generateCanonicalEntryLink = (confessionId: string): string | null => {
   const [id, ...rest] = confessionId.split('-');
   const trueDocId = parentIdByAbbreviation[getCanonicalDocId(id)];

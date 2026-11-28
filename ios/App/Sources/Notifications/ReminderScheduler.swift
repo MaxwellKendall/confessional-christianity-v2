@@ -99,7 +99,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 preserveSermonRequests = true
             }
         }
-        let plan = allowed ? ReminderPlanner.plan(settings: settings, now: Date(), calendar: calendar, entries: entries) : []
+        // The catechism reminder names each child's catechism (TKL-1117).
+        let catechismTitles = (allowed && settings.catechism != nil ? context : nil)
+            .map { LocalProgressStore(context: $0).todayChildren().map(\.programShortTitle) } ?? []
+        let plan = allowed
+            ? ReminderPlanner.plan(settings: settings, now: Date(), calendar: calendar, entries: entries,
+                                   catechismTitles: catechismTitles)
+            : []
         let requests = plan.map { Self.request(for: $0, calendar: calendar) }
         let plannedIDs = Set(requests.map(\.identifier))
         let obsolete = pending.map(\.identifier).filter { id in

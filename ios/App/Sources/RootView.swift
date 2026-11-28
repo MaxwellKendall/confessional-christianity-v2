@@ -236,16 +236,15 @@ struct RootView: View {
         return true
     }
 
-    /// Screenshot hook: `-SeedChildren "Samuel:9,Thomas:4"` adds those children
-    /// on the Shorter Catechism at those questions, only when there are none.
+    /// Screenshot hook: `-SeedChildren "Samuel:9:WSC,Thomas:4:CfYC"` adds those
+    /// children at those questions of those catechisms (default the Shorter
+    /// Catechism), only when there are none.
     private func seedChildrenForScreenshots() {
         guard let spec = UserDefaults.standard.string(forKey: "SeedChildren") else { return }
         let store = LocalProgressStore(context: modelContext)
         guard store.todayChildren().isEmpty else { return }
-        for part in spec.split(separator: ",") {
-            let bits = part.split(separator: ":").map(String.init)
-            guard let name = bits.first, let child = try? store.addChild(name: name) else { continue }
-            store.startTrack(childId: child.id, catechismId: "WSC", startingQuestion: Int(bits.dropFirst().first ?? "1") ?? 1)
+        for seed in ChildCatechism.parseSeed(spec) {
+            _ = try? store.addChild(name: seed.name, catechismId: seed.program.contentId.rawValue, startingQuestion: seed.question)
         }
     }
 

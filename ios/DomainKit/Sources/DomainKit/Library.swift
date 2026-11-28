@@ -20,6 +20,11 @@ public let LIBRARY_DOCUMENTS: [LibraryDocument] = [
         blurb: "A 1647 primer in question-and-answer form, still used to teach the faith."
     ),
     LibraryDocument(
+        slug: "catechism-for-young-children", documentId: "CfYC",
+        name: "Catechism for Young Children",
+        blurb: "An 1840 first catechism for the youngest, leading to the Shorter."
+    ),
+    LibraryDocument(
         slug: "westminster-confession-of-faith", documentId: "WCoF",
         name: "Westminster Confession of Faith",
         blurb: "The 1646 confession underlying Presbyterian doctrine."
@@ -77,6 +82,7 @@ private let confessionDataBySlug: [String: ConfessionDocumentJson] = [
     "westminster-confession-of-faith": loadLibraryDocumentJson("normalized-data/westminster/wcf"),
     "westminster-larger-catechism": loadLibraryDocumentJson("normalized-data/westminster/wlc"),
     "westminster-shorter-catechism": loadLibraryDocumentJson("normalized-data/westminster/wsc"),
+    "catechism-for-young-children": loadLibraryDocumentJson("normalized-data/miscellany/catechism-young-children"),
     "heidelberg-catechism": loadLibraryDocumentJson("normalized-data/three-forms-of-unity/heidelberg-catechism"),
     "canons-of-dort": loadLibraryDocumentJson("normalized-data/three-forms-of-unity/canons-of-dort"),
     "the-belgic-confession-of-faith": loadLibraryDocumentJson("normalized-data/three-forms-of-unity/belgic-confession"),

@@ -3,8 +3,8 @@
 // parent (chapter/head-of-doctrine) entries, rows for every leaf entry in
 // canonical document order.
 //
-// For the catechisms that also have a real practice session (WSC/WLC/HC —
-// CFYC isn't part of the Library surface), a leaf row deep-links into that
+// For the catechisms that also have a real practice session (WSC, CfYC, WLC,
+// HC; the Library lists CfYC since TKL-1117), a leaf row deep-links into that
 // SessionView at the tapped question rather than opening a second, read-only
 // copy of the same Q&A — one reading experience, not two.
 //
