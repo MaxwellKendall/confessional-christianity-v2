@@ -128,14 +128,15 @@ struct ReminderDesignTests {
         #expect(!plan.isEmpty)
     }
 
-    @Test func aWeekWithNoNotesKeepsSaturdayWithGenericCopyAndNothingElse() {
-        // Kept Mar 1; nothing on Mar 8. The week of Mar 8 gets only Saturday's reminder.
+    @Test func aWeekWithNoNotesRemindsFromTheLandingPageWithoutResurfacing() {
+        // Kept Mar 1; all six sermon reminders in the week of Mar 8 open the landing page.
         let plan = ReminderPlanner.plan(settings: allOn, now: date(8, 12), calendar: calendar(), entries: [smyrna()], days: 7)
         let lordsDay = plan.filter { $0.kind != .catechism }
-        #expect(lordsDay.map(\.kind) == [.saturday])
-        #expect(lordsDay.first?.body == "Prepare your heart for worship.")
-        #expect(lordsDay.first?.sermonID == nil)
-        #expect(lordsDay.first?.date == date(14, 19))
+        #expect(lordsDay.map(\.kind) == Array(repeating: .weekday, count: 5) + [.saturday])
+        #expect(lordsDay.allSatisfy { $0.sermonID == nil && $0.page == nil })
+        #expect(lordsDay.last?.body == "Prepare your heart for worship.")
+        #expect(lordsDay.last?.sermonID == nil)
+        #expect(lordsDay.last?.date == date(14, 19))
     }
 
     @Test func deniedPermissionPlansNothingAndKeepsTheChoices() {
@@ -189,8 +190,8 @@ struct ReminderDesignTests {
             lead: "Starts after your first Sunday.",
             rest: "Keep a sermon's notes and each weekday brings back that day's card. Catechism practice: today at 5:00 pm."))
         #expect(line(allOn, [smyrna()], now: date(10, 12)) == ReminderStatusLine(
-            lead: "No Lord's Day reminders this week:",
-            rest: "no sermon was kept on Sunday, so nothing from the week, and no earlier line. Saturday at 7:00 pm still comes, to prepare for tomorrow."))
+            lead: "No sermon notes this week.",
+            rest: "Your Lord's Day reminders still arrive at the times below and open the Lord's Day tab. Catechism practice: today at 5:00 pm."))
         // Thursday at noon: next is Friday's key point.
         #expect(line(ReminderSettings(weekday: .init(hour: 8)), [smyrna()]) == ReminderStatusLine(
             lead: "Next: tomorrow at 8:00 am.", rest: "Friday's key point from To the Church at Smyrna."))

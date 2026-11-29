@@ -160,11 +160,12 @@ public enum ReminderPlanner {
                                                      sermonID: sermon.id, page: index + 1, attribution: nil,
                                                      cardKind: card.kind))
                     }
-                } else if weekday == 7, let firstSunday, firstSunday < sunday {
-                    // A week with no notes: only Saturday's, which is about tomorrow (TKL-1073).
-                    daily.append(PlannedReminder(kind: .saturday, date: date, title: saturdayTitle,
-                                                 body: "Prepare your heart for worship.", sermonID: nil, page: nil,
-                                                 attribution: nil, cardKind: nil))
+                } else if let firstSunday, firstSunday < sunday {
+                    let saturday = weekday == 7
+                    daily.append(PlannedReminder(kind: saturday ? .saturday : .weekday, date: date,
+                                                 title: saturday ? saturdayTitle : weekdayNames.string(from: day),
+                                                 body: saturday ? "Prepare your heart for worship." : "Open the Lord's Day to reflect on Sunday.",
+                                                 sermonID: nil, page: nil, attribution: nil, cardKind: nil))
                 }
             }
             requests.append(contentsOf: daily.sorted { $0.date < $1.date }.prefix(60 - requests.count))
@@ -341,9 +342,8 @@ public struct ReminderStatusLine: Equatable, Sendable {
         }
         let sunday = lastSunday(onOrBefore: now, calendar: calendar)
         if settings.anySermonOn, !kept.contains(where: { lastSunday(onOrBefore: $0.serviceDate, calendar: calendar) == sunday }) {
-            let saturday = settings.saturday.map { " Saturday at \($0.label) still comes, to prepare for tomorrow." } ?? ""
-            return ReminderStatusLine(lead: "No Lord's Day reminders this week:",
-                                      rest: "no sermon was kept on Sunday, so nothing from the week, and no earlier line." + saturday)
+            return ReminderStatusLine(lead: "No sermon notes this week.",
+                                      rest: "Your Lord's Day reminders still arrive at the times below and open the Lord's Day tab." + catechismNext)
         }
         guard let next = plan.first else { return nil }
         let lead = "Next: \(when(next.date, now: now, calendar: calendar)) at \(time(next.date, calendar))."

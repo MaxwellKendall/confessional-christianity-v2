@@ -216,7 +216,11 @@ struct LordsDayTabView: View {
     /// card last read there (TKL-1085 pass 2). Closing it returns to the journal,
     /// which stays pushed with its filters and scroll.
     private func openReminder(_ route: ReminderRoute) {
-        guard let id = route.sermonID else { return }
+        guard let id = route.sermonID else {
+            path = NavigationPath()
+            reelStart = nil
+            return
+        }
         refresh()
         guard let index = reel.index(of: id) else { return }
         if route.kind == .resurfaced {

@@ -29,7 +29,7 @@ struct ReminderPlannerTests {
         #expect(first.filter { $0.kind == .saturday }.map(\.date) == [date(7, 11), date(14, 11)])
         let next = ReminderPlanner.plan(settings: settings, now: date(12), calendar: calendar, entries: entries)
         #expect(next.contains { calendar.isDate($0.date, inSameDayAs: date(23)) })
-        #expect(!next.contains { calendar.isDate($0.date, inSameDayAs: date(16)) })
+        #expect(next.contains { $0.kind == .weekday && $0.sermonID == nil && calendar.isDate($0.date, inSameDayAs: date(16)) })
         #expect(ReminderPlanner.plan(settings: .init(), now: date(1), calendar: calendar, entries: entries).isEmpty)
     }
 
