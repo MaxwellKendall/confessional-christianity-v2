@@ -72,9 +72,11 @@ struct LordsDayTabView: View {
             })
         }
         .fullScreenCover(item: $review, onDismiss: refresh) { model in
-            ReviewView(model: model, onClose: { review = nil }, onFinish: {
+            ReviewView(model: model, onClose: { review = nil }, onFinish: { outcome in
                 review = nil
-                ReminderScheduler.shared.refresh(in: context, keptSermon: true)
+                if outcome == .kept {
+                    ReminderScheduler.shared.refresh(in: context, keptSermon: true)
+                }
             })
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in

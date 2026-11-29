@@ -9,9 +9,14 @@ import SwiftData
 import DomainKit
 
 struct ReviewView: View {
+    enum Outcome {
+        case kept
+        case discarded
+    }
+
     @Bindable var model: ReviewModel
     var onClose: () -> Void
-    var onFinish: () -> Void
+    var onFinish: (Outcome) -> Void
     #if DEBUG
     /// Screenshot hook: the card the pager opens at.
     var startAt: String?
@@ -552,7 +557,7 @@ struct ReviewView: View {
                         Button("Discard notes", role: .destructive) {
                             do {
                                 try model.discard()
-                                onFinish()
+                                onFinish(.discarded)
                             } catch {
                                 finishFailed = true
                             }
@@ -566,7 +571,7 @@ struct ReviewView: View {
                 Button {
                     do {
                         try model.finish()
-                        onFinish()
+                        onFinish(.kept)
                     } catch {
                         finishFailed = true
                     }
@@ -936,7 +941,7 @@ struct LordsDayReviewFixture: View {
                 ReviewView(
                     model: model,
                     onClose: {},
-                    onFinish: {
+                    onFinish: { _ in
                         if persistsToAppStore { finished = true }
                     },
                     startAt: d.string(forKey: "LordsDayReviewCard"),
