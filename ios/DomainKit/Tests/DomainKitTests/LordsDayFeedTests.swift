@@ -136,8 +136,8 @@ import XCTest
         try store.appendCard(to: note, kind: .verse, body: "", verseRef: "Romans 8:28")
         let feed = LordsDayFeed(note: note, cards: try store.cards(for: note), today: day(2026, 11, 16), calendar: calendar)
         XCTAssertEqual(feed.cards[0].shareText(), "God's purpose decides what is good.\n\nFrom notes on Romans 8:28–30")
-        XCTAssertEqual(feed.cards[1].shareText(), "“The golden chain has no weak link.”\n\n— Rev. Jones · Romans 8:28–30")
-        XCTAssertEqual(feed.cards[2].shareText(), "“Unattributed.”\n\n— Rev. Smith · Romans 8:28–30")
+        XCTAssertEqual(feed.cards[1].shareText(), "“The golden chain has no weak link.”\n\n— Rev. Jones")
+        XCTAssertEqual(feed.cards[2].shareText(), "“Unattributed.”\n\n— Rev. Smith")
         XCTAssertEqual(feed.cards[3].shareText(verseText: "And we know that for those who love God…"), "And we know that for those who love God…\n\n— Romans 8:28 (ESV)")
         XCTAssertEqual(feed.cards[3].shareText(), "Romans 8:28")
     }
@@ -152,6 +152,42 @@ import XCTest
         XCTAssertEqual(feed.cards[0].attributionLine, "From your notes")
         XCTAssertNil(feed.cards[1].attributionLine)
         XCTAssertEqual(feed.cards[1].shareText(), "“q”")
+    }
+
+    // TKL-1122: a quote's line names where it came from, never the sermon's passage.
+    func testQuoteAttributionNeverFallsBackToTheSermonPassage() throws {
+        let store = try makeStore()
+        let note = LordsDayNote(serviceDate: day(2026, 11, 22), passageRef: "Revelation 2:8-11")
+        try store.save(note)
+        let scripture = try store.appendCard(to: note, kind: .quote, body: "Take up your cross, and follow me.", verseRef: "Matthew 16:24")
+        scripture.attribution = "Jesus"
+        try store.appendCard(to: note, kind: .quote, body: "Take up your cross, and follow me.")
+        let named = try store.appendCard(to: note, kind: .quote, body: "A little faith is still faith.")
+        named.attribution = "  Rev. Jones  "
+        let blankRef = try store.appendCard(to: note, kind: .quote, body: "Blank reference.", verseRef: "  ")
+        blankRef.attribution = "Rev. Jones"
+        let feed = LordsDayFeed(note: note, cards: try store.cards(for: note), today: day(2026, 11, 23), calendar: calendar)
+        // Scripture uses its own reference; the others their speaker; with neither, no line.
+        XCTAssertEqual(feed.cards.map(\.attributionLine), ["Matthew 16:24", nil, "Rev. Jones", "Rev. Jones"])
+        XCTAssertEqual(feed.cards[0].shareText(), "“Take up your cross, and follow me.”\n\n— Matthew 16:24")
+        XCTAssertEqual(feed.cards[1].shareText(), "“Take up your cross, and follow me.”")
+        XCTAssertEqual(feed.cards[0].quoteCardContent().attribution.lines, ["Matthew 16:24"])
+        XCTAssertEqual(feed.cards[1].quoteCardContent().attribution.lines, [])
+        XCTAssertEqual(feed.cards[2].quoteCardContent().attribution.lines, ["Rev. Jones"])
+        for card in feed.cards {
+            XCTAssertFalse(card.shareText().contains("Revelation"))
+            XCTAssertFalse(card.quoteCardContent().attribution.lines.joined().contains("Revelation"))
+        }
+    }
+
+    func testQuoteWithoutItsOwnSpeakerNamesThePreacher() throws {
+        let store = try makeStore()
+        let note = LordsDayNote(serviceDate: day(2026, 11, 22), passageRef: "Revelation 2:8-11", preacher: "Rev. Smith")
+        try store.save(note)
+        try store.appendCard(to: note, kind: .quote, body: "Unset.")
+        let feed = LordsDayFeed(note: note, cards: try store.cards(for: note), today: day(2026, 11, 23), calendar: calendar)
+        XCTAssertEqual(feed.cards[0].attributionLine, "Rev. Smith")
+        XCTAssertEqual(feed.cards[0].quoteCardContent().attribution.lines, ["Rev. Smith"])
     }
 }
 

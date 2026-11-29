@@ -805,7 +805,7 @@ final class LordsDayReviewTests: XCTestCase {
             KeptCard(kind: .quote, body: "Named", verseRef: nil, attribution: "Rev. Jones", editedByUser: true),
         ], for: note)
         let feed = LordsDayFeed(note: note, cards: try store.cards(for: note), today: date)
-        XCTAssertEqual(feed.cards.map(\.attributionLine), ["Romans 8:28-30", "Rev. Smith · Romans 8:28-30", "Rev. Jones · Romans 8:28-30"])
+        XCTAssertEqual(feed.cards.map(\.attributionLine), [nil, "Rev. Smith", "Rev. Jones"])
     }
 
     func testPendingReviewIsReachableForNoteDatedEightDaysAgo() throws {

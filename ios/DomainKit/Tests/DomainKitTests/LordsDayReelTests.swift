@@ -198,6 +198,30 @@ import XCTest
         XCTAssertTrue(more.rail(at: ReelPosition(sermon: 2, page: 0)).hasNext)
     }
 
+    // TKL-1122: the rail shows at most eight dots, a window that slides with the current page,
+    // with its end dots smaller where more pages run past it.
+    func testRailShowsEveryDotUpToEight() {
+        let short = ReelRail(dots: 4, current: 1, hasPrevious: false, hasNext: true)
+        XCTAssertEqual(short.window, 0..<4)
+        XCTAssertEqual(short.windowDots, [.plain, .current, .plain, .plain])
+        let eight = ReelRail(dots: 8, current: 7, hasPrevious: true, hasNext: false)
+        XCTAssertEqual(eight.windowDots, [.plain, .plain, .plain, .plain, .plain, .plain, .plain, .current])
+    }
+
+    func testLongSermonsSlideAnEightDotWindow() {
+        let start = ReelRail(dots: 23, current: 2, hasPrevious: false, hasNext: true)
+        XCTAssertEqual(start.window, 0..<8)
+        XCTAssertEqual(start.windowDots, [.plain, .plain, .current, .plain, .plain, .plain, .plain, .more])
+        let middle = ReelRail(dots: 23, current: 10, hasPrevious: true, hasNext: true)
+        XCTAssertEqual(middle.window, 7..<15)
+        XCTAssertEqual(middle.windowDots, [.more, .plain, .plain, .current, .plain, .plain, .plain, .more])
+        let end = ReelRail(dots: 23, current: 22, hasPrevious: true, hasNext: false)
+        XCTAssertEqual(end.window, 15..<23)
+        XCTAssertEqual(end.windowDots, [.more, .plain, .plain, .plain, .plain, .plain, .plain, .current])
+        // A 40-card sermon takes the same room as an 8-card one.
+        XCTAssertEqual(ReelRail(dots: 41, current: 20, hasPrevious: true, hasNext: true).windowDots.count, 8)
+    }
+
     func testScrubMovesOneCardPerDotSpacingAcrossSermonsAndClamps() {
         XCTAssertEqual(ReelScrub.target(from: 4, dragOffset: 0, pageCount: 16), 4)
         XCTAssertEqual(ReelScrub.target(from: 4, dragOffset: ReelScrub.spacing * 3, pageCount: 16), 7)

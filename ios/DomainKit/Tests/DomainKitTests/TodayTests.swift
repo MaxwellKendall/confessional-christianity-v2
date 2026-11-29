@@ -317,7 +317,7 @@ extension TodayChildrenTests {
         let quote = try #require(store.todaySermon(on: day(18), calendar: calendar, stackMemory: memory).day)
         #expect(quote == TodaySermonDay(
             sermonTitle: "Romans 8:28–30", countLabel: "3 of 3", kind: "Quote", text: "He is not finished.",
-            attribution: "Rev. Smith · Romans 8:28–30"
+            attribution: "Rev. Smith"
         ))
         memory.remember(page: 0, for: note.id)
         let cover = try #require(store.todaySermon(on: day(18), calendar: calendar, stackMemory: memory).day)

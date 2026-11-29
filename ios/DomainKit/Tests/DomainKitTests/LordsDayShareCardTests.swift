@@ -35,13 +35,13 @@ import Testing
         #expect(c.link == QuoteCard.bareDomain)
     }
 
-    @Test func quoteCarriesItsSpeakerAndThePassage() throws {
+    @Test func quoteCarriesOnlyItsSpeaker() throws {
         let cards = try Self.feed().cards
         let own = cards[1].quoteCardContent()
         #expect(own.kind == .quote)
         #expect(own.text == "The golden chain has no weak link.")
-        #expect(own.attribution.lines == ["Rev. Jones", "Romans 8:28–30"])
-        #expect(cards[2].quoteCardContent().attribution.lines == ["Rev. Smith", "Romans 8:28–30"])
+        #expect(own.attribution.lines == ["Rev. Jones"])
+        #expect(cards[2].quoteCardContent().attribution.lines == ["Rev. Smith"])
     }
 
     @Test func verseOpensWithItsLeadAndCitesTheReference() throws {

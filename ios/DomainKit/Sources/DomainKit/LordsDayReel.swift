@@ -125,6 +125,32 @@ public struct ReelRail: Equatable, Sendable {
     public init(dots: Int, current: Int, hasPrevious: Bool, hasNext: Bool) {
         self.dots = dots; self.current = current; self.hasPrevious = hasPrevious; self.hasNext = hasNext
     }
+
+    /// The most dots the rail draws (TKL-1121): a long sermon shows a window that slides with the page.
+    public static let windowSize = 8
+
+    /// The pages the rail draws: up to eight, keeping three before the current one where it can.
+    public var window: Range<Int> {
+        let size = min(Self.windowSize, max(dots, 0))
+        let first = max(0, min(current - 3, dots - size))
+        return first..<(first + size)
+    }
+
+    public enum Dot: Equatable, Sendable {
+        case plain, current
+        /// A smaller end dot: more pages run past the window this way.
+        case more
+    }
+
+    /// One per page in `window`, in order.
+    public var windowDots: [Dot] {
+        let window = window
+        return window.map { index in
+            if index == current { return .current }
+            let continues = (index == window.lowerBound && index > 0) || (index == window.upperBound - 1 && index < dots - 1)
+            return continues ? .more : .plain
+        }
+    }
 }
 
 /// Dragging on the dot rail: one card per dot spacing, across sermons.

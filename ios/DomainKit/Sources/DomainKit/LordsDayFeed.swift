@@ -32,7 +32,8 @@ public struct LordsDayFeedCard: Identifiable, Equatable, Sendable {
     public let attributionLine: String?
     /// The sermon's passage, for the share text.
     public let passage: String?
-    /// A quote's speaker (its own attribution, else the preacher); nil for other cards.
+    /// A quote's source: its Scripture reference, else its speaker (its own attribution, else the
+    /// preacher); nil for other cards and for a quote with neither.
     public let speaker: String?
 
     /// The card as a shareable quote card (TKL-1060): its words, who said it or
@@ -44,7 +45,8 @@ public struct LordsDayFeedCard: Identifiable, Equatable, Sendable {
             return QuoteCardContent(text: body, kind: .plain,
                                     attribution: .init(passage: passage, source: passage == nil ? nil : "Sermon notes"))
         case .quote:
-            return QuoteCardContent(text: body, kind: .quote, attribution: .init(preacher: speaker, passage: passage))
+            // Only where the words came from; the sermon's passage isn't their source (TKL-1122).
+            return QuoteCardContent(text: body, kind: .quote, attribution: .init(source: speaker))
         case .verse:
             let ref = reference ?? ""
             guard let text = verseText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
@@ -135,12 +137,10 @@ public struct LordsDayFeed: Equatable, Sendable {
             let attribution: String? = switch card.kind {
             // Named by the sermon's title when the notes gave one (TKL-1061), else its passage.
             case .keyPoint: (title ?? passage).map { "From your notes on \($0)" } ?? "From your notes"
-            case .quote:
-                // Nil means "the preacher"; empty means the user cleared it in review (TKL-863).
-                [card.attribution == nil ? preacher : normalizedNoteField(card.attribution), passage].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+            case .quote: Self.quoteSource(card, preacher: preacher)
             case .verse: nil
             }
-            let speaker: String? = card.kind == .quote ? (card.attribution == nil ? preacher : normalizedNoteField(card.attribution)) : nil
+            let speaker: String? = card.kind == .quote ? Self.quoteSource(card, preacher: preacher) : nil
             let ref = normalizedNoteField(card.verseRef)
             let osis = card.kind == .verse ? ref.flatMap(Self.osis(for:)) : nil
             return LordsDayFeedCard(
@@ -158,6 +158,14 @@ public struct LordsDayFeed: Equatable, Sendable {
                 speaker: speaker
             )
         }
+    }
+
+    /// A quote's one line (TKL-1122): a Scripture quote's own reference, else its speaker
+    /// (nil means "the preacher"; empty means the user cleared it in review, TKL-863), else none.
+    /// Never the sermon's passage, which belongs to the binding, not to the quote.
+    static func quoteSource(_ card: NoteCard, preacher: String?) -> String? {
+        if let ref = normalizedNoteField(card.verseRef) { return ref }
+        return card.attribution == nil ? preacher : normalizedNoteField(card.attribution)
     }
 
     /// The reader's day dots: one per day from Monday to Saturday (the TKL-838 design).
