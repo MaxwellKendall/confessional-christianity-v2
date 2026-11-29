@@ -286,6 +286,14 @@ describe("account sync", () => {
         Environment: { Variables: { SYNC_TABLE: { Ref: tableLogicalId } } },
       });
       accounts.hasOutput("AccountSyncDeleteFunctionName", {});
+      // TKL-1091: the deletion hook deletes in batches.
+      accounts.hasResourceProperties("AWS::IAM::Policy", {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({ Action: Match.arrayWith(["dynamodb:DeleteItem", "dynamodb:BatchWriteItem"]) }),
+          ]),
+        },
+      });
       const schemas = Object.values(accounts.findResources("AWS::AppSync::GraphQLSchema"));
       expect(schemas).toHaveLength(1);
       const definition = (schemas[0] as { Properties: { Definition: string } }).Properties.Definition;

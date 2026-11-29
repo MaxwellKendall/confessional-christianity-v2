@@ -70,6 +70,7 @@ export function addAccountSync(scope: Construct, auth: AccountSyncAuth, stage: s
       "dynamodb:Query",
       "dynamodb:PutItem",
       "dynamodb:DeleteItem",
+      "dynamodb:BatchWriteItem",
       "dynamodb:ConditionCheckItem",
     ],
     resources: [table.tableArn],

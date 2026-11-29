@@ -1,7 +1,14 @@
+import { setTimeout as delay } from "node:timers/promises";
+
+// BatchWriteItem takes at most 25 requests per call.
+export const BATCH_LIMIT = 25;
+const MAX_BATCH_ATTEMPTS = 8;
+
 export function createDeleteStore(
   client,
   table,
-  { GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand },
+  { GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand },
+  { sleep = delay } = {},
 ) {
   return {
     async get(pk, sk) {
@@ -57,6 +64,22 @@ export function createDeleteStore(
         TableName: table,
         Key: { pk, sk },
       }));
+    },
+
+    // TKL-1091: deletes many items with BatchWriteItem (25 per call) instead of one DeleteItem each,
+    // retrying UnprocessedItems with backoff, so large accounts fit inside the hook's timeout.
+    async removeMany(keys) {
+      for (let start = 0; start < keys.length; start += BATCH_LIMIT) {
+        let pending = keys.slice(start, start + BATCH_LIMIT).map(({ pk, sk }) => ({ DeleteRequest: { Key: { pk, sk } } }));
+        for (let attempt = 0; pending.length; attempt++) {
+          if (attempt >= MAX_BATCH_ATTEMPTS) {
+            throw new Error(`Unprocessed deletes after ${MAX_BATCH_ATTEMPTS} attempts`);
+          }
+          if (attempt > 0) await sleep(Math.min(25 * 2 ** attempt, 1000));
+          const result = await client.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }));
+          pending = result.UnprocessedItems?.[table] ?? [];
+        }
+      }
     },
 
     async commit(writes) {

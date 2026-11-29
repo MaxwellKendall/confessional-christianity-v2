@@ -56,6 +56,10 @@ function createWorld() {
     async remove(pk, sk) {
       rows.delete(key(pk, sk));
     },
+    // Goes through db.remove so failure injection on single removes also covers batches.
+    async removeMany(keys) {
+      for (const { pk, sk } of keys) await db.remove(pk, sk);
+    },
     async commit(items) {
       for (const { pk, sk, expected, del } of items) {
         if (del) continue;
@@ -313,6 +317,73 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
     }
   });
 
+  it("deletes catalog rows and records even when the container's access item is missing (TKL-1091)", async () => {
+    const world = createWorld();
+    await seedFullScenario(world);
+    // Lose both access items while their rows still exist.
+    world.rows.delete(JSON.stringify([`child#${ownedChild}`, "access"]));
+    world.rows.delete(JSON.stringify([`note#${noteId}`, "access"]));
+
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+
+    expect(world.itemsFor(`child#${ownedChild}`)).toEqual([]);
+    expect(world.itemsFor(`note#${noteId}`)).toEqual([]);
+    for (const [table, id] of [
+      ["children", ownedChild], ["catechism_assignments", progress1], ["catechism_pacing", progress2],
+      ["catechism_milestones", progress3], ["lords_day_notes", noteId], ["note_cards", cardId],
+    ]) {
+      expect(await world.db.get(`record#${table}#${id}`, "value")).toBeUndefined();
+    }
+    expect(world.itemsFor(`account#${departing}`).map((i) => i.sk)).toEqual(["disabled"]);
+    // The co-guardian's own data is untouched.
+    expect(await world.db.get(`record#catechism_pacing#${progress4}`, "value")).toBeDefined();
+  });
+
+  it("deletes an account with 2,000+ catalog rows in batched round trips that fit one DeleteAccount call (TKL-1091)", async () => {
+    const world = createWorld();
+    const set = (pk, sk, extra = {}) => world.rows.set(JSON.stringify([pk, sk]), { pk, sk, ...extra });
+    const accountKey = `account#${departing}`;
+    set(accountKey, `owned#${ownedChild}`, { version: "o1" });
+    set(`child#${ownedChild}`, "access", { version: "a1", owner: departing, guardians: {} });
+    set(accountKey, `owned_note#${noteId}`, { version: "o2" });
+    set(`note#${noteId}`, "access", { version: "a2", owner: departing });
+    const rowsPerContainer = 1200;
+    for (let i = 0; i < rowsPerContainer; i++) {
+      const id = `m-${i}`;
+      set(`child#${ownedChild}`, `row#catechism_milestones#${id}`);
+      set(`record#catechism_milestones#${id}`, "value", { payload: "{}" });
+      set(`note#${noteId}`, `row#note_cards#${id}`);
+      set(`record#note_cards#${id}`, "value", { payload: "{}" });
+      set(accountKey, `change#${String(i).padStart(10, "0")}`);
+    }
+    set(accountKey, "sequence", { sequence: rowsPerContainer });
+
+    // One store call is one DynamoDB round trip; a batch of up to 25 deletes is one BatchWriteItem.
+    let roundTrips = 0;
+    for (const name of ["get", "queryPrefix", "putConditional", "remove", "commit"]) {
+      const orig = world.db[name].bind(world.db);
+      world.db[name] = async (...args) => { roundTrips++; return orig(...args); };
+    }
+    let singleRemovesInBatches = 0;
+    world.db.removeMany = async (keys) => {
+      expect(keys.length).toBeLessThanOrEqual(25);
+      roundTrips++;
+      singleRemovesInBatches += keys.length;
+      for (const { pk, sk } of keys) world.rows.delete(JSON.stringify([pk, sk]));
+    };
+
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+
+    expect(world.itemsFor(`child#${ownedChild}`).map((i) => i.sk)).toEqual(["access"]);
+    expect(world.itemsFor(`note#${noteId}`).map((i) => i.sk)).toEqual(["access"]);
+    expect(world.itemsFor(accountKey).map((i) => i.sk)).toEqual(["disabled"]);
+    expect([...world.rows.keys()].some((k) => k.includes("record#"))).toBe(false);
+    expect(singleRemovesInBatches).toBe(5 * rowsPerContainer);
+    // 6,000+ deletes; one at a time that is 6,000+ round trips (~60 s at 10 ms each, over the 25 s timeout).
+    // Batched it is ~300, a few seconds even at 20 ms each.
+    expect(roundTrips).toBeLessThan(400);
+  });
+
   it("refuses invalid sub or wrong product, and never deletes a child owned by someone else", async () => {
     const world = createWorld();
     await seedFullScenario(world);
@@ -339,6 +410,39 @@ describe("sync delete DynamoDB store adapter", () => {
   class PutCommand extends GetCommand {}
   class DeleteCommand extends GetCommand {}
   class TransactWriteCommand extends GetCommand {}
+  class BatchWriteCommand extends GetCommand {}
+
+  it("removes many keys in BatchWriteItem chunks of 25 and retries unprocessed items", async () => {
+    const keys = Array.from({ length: 60 }, (_, i) => ({ pk: "child#c", sk: `row#t#${i}` }));
+    const send = vi.fn()
+      .mockResolvedValueOnce({ UnprocessedItems: { "sync-table": [{ DeleteRequest: { Key: keys[3] } }] } })
+      .mockResolvedValue({});
+    const sleep = vi.fn(async () => {});
+    const store = createDeleteStore({ send }, "sync-table", {
+      GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand,
+    }, { sleep });
+
+    await store.removeMany(keys);
+    const batches = send.mock.calls.map(([cmd]) => cmd.input.RequestItems["sync-table"]);
+    expect(send.mock.calls.every(([cmd]) => cmd instanceof BatchWriteCommand)).toBe(true);
+    const sizes = batches.map((b) => b.length);
+    expect(sizes.filter((n) => n === 25)).toHaveLength(2);
+    expect(sizes).toContain(10);
+    expect(sizes).toContain(1); // the retried unprocessed item
+    expect(batches.flat().map((r) => r.DeleteRequest.Key.sk).sort()).toEqual([...keys.map((k) => k.sk), keys[3].sk].sort());
+    expect(sleep).toHaveBeenCalled();
+    await store.removeMany([]);
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it("throws when unprocessed items never drain", async () => {
+    const key = { pk: "child#c", sk: "row#t#1" };
+    const send = vi.fn().mockResolvedValue({ UnprocessedItems: { "sync-table": [{ DeleteRequest: { Key: key } }] } });
+    const store = createDeleteStore({ send }, "sync-table", {
+      GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand,
+    }, { sleep: async () => {} });
+    await expect(store.removeMany([key])).rejects.toThrow("Unprocessed");
+  });
 
   it("paginates consistent prefix queries, runs conditional puts/commits, and deletes items", async () => {
     const send = vi.fn()

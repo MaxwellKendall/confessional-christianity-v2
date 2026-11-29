@@ -12,6 +12,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_ATTEMPTS = 8;
+// One BatchWriteItem call (TKL-1091).
+const BATCH_SIZE = 25;
 
 const pkForUser = (sub) => `account#${sub}`;
 const pkForChild = (id) => `child#${id}`;
@@ -37,17 +39,27 @@ async function ensureDisabled(db, accountKey) {
   }
 }
 
+function chunks(items, size = BATCH_SIZE) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+// Deletes in batches. Each chunk's record# values go before their row# catalog entries,
+// so an interrupted run never leaves a record without the catalog entry that finds it.
 async function deleteCatalogRows(db, containerPk) {
   const rows = await db.queryPrefix(containerPk, "row#");
-  for (const row of rows) {
-    const rest = row.sk.slice("row#".length);
-    const sep = rest.indexOf("#");
-    if (sep > 0) {
-      const table = rest.slice(0, sep);
-      const rowId = rest.slice(sep + 1);
-      await db.remove(pkForRecord(table, rowId), "value");
+  for (const chunk of chunks(rows)) {
+    const records = [];
+    for (const row of chunk) {
+      const rest = row.sk.slice("row#".length);
+      const sep = rest.indexOf("#");
+      if (sep > 0) {
+        records.push({ pk: pkForRecord(rest.slice(0, sep), rest.slice(sep + 1)), sk: "value" });
+      }
     }
-    await db.remove(containerPk, row.sk);
+    if (records.length) await db.removeMany(records);
+    await db.removeMany(chunk.map((row) => ({ pk: containerPk, sk: row.sk })));
   }
 }
 
@@ -102,7 +114,9 @@ async function deleteOwnedChildren(db, accountKey, subject, sleep) {
         await db.remove(pkForUser(guardianSub), `member#${childId}`);
       }
       await finalizeRetiredAccess(db, childKey, "child", childId, sleep);
-    } else if (retired.state === "finalized") {
+    } else {
+      // "finalized" (a retry) or "missing" (access item lost): still purge any rows left behind
+      // before dropping the index entry that is the only way to find them (TKL-1091).
       await deleteCatalogRows(db, childKey);
     }
 
@@ -120,7 +134,8 @@ async function deleteOwnedNotes(db, accountKey, subject, sleep) {
     if (retired.state === "retired") {
       await deleteCatalogRows(db, noteKey);
       await finalizeRetiredAccess(db, noteKey, "note", noteId, sleep);
-    } else if (retired.state === "finalized") {
+    } else {
+      // "finalized" or "missing": purge leftover rows before dropping the index entry (TKL-1091).
       await deleteCatalogRows(db, noteKey);
     }
 
@@ -173,8 +188,8 @@ async function removeMemberships(db, accountKey, subject, sleep) {
 
 async function purgeStream(db, accountKey) {
   const changes = await db.queryPrefix(accountKey, "change#");
-  for (const entry of changes) {
-    await db.remove(accountKey, entry.sk);
+  for (const chunk of chunks(changes)) {
+    await db.removeMany(chunk.map((entry) => ({ pk: accountKey, sk: entry.sk })));
   }
   await db.remove(accountKey, "sequence");
 }

@@ -1,5 +1,6 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
+  BatchWriteCommand,
   DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
@@ -18,5 +19,6 @@ export const handler = createDeleteHandler(
     PutCommand,
     DeleteCommand,
     TransactWriteCommand,
+    BatchWriteCommand,
   }),
 );
