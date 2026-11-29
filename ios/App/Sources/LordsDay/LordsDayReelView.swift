@@ -361,7 +361,7 @@ struct LordsDayReelView: View {
             Spacer(minLength: 12)
             if let thisWeek, position.sermon != thisWeek.sermon {
                 Button { jump(to: thisWeek) } label: {
-                    Text("This week").font(.system(size: 13, weight: .semibold))
+                    Text("This week").font(.ccUI(13, weight: .semibold))
                         .padding(.horizontal, 12)
                         .frame(height: 34)
                         .background(Color.white.opacity(0.16), in: Capsule())

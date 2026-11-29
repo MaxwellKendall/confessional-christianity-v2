@@ -84,7 +84,7 @@ struct ReminderSettingsView: View {
                       action: (String, () -> Void)?) -> some View {
         HStack(alignment: .top, spacing: ChapelSpace.m) {
             Image(systemName: systemImage)
-                .font(.system(size: 17))
+                .imageScale(.large)
                 .foregroundStyle(danger ? Color.ccDanger : Color.ccChapel)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: ChapelSpace.s) {

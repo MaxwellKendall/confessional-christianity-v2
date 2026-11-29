@@ -181,7 +181,7 @@ struct SermonCardView<Footer: View>: View {
                     if let from {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(from.title).font(.ccDisplay(12)).tracking(12 * 0.14).textCase(.uppercase).foregroundStyle(accent)
-                            Text(from.meta).font(.system(size: 13)).foregroundStyle(muted)
+                            Text(from.meta).font(.ccUI(13)).foregroundStyle(muted)
                         }
                         .padding(.top, 18)
                         .accessibilityIdentifier("lordsDay.resurfaced.from")
