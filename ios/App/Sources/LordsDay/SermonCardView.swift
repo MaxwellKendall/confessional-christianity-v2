@@ -274,11 +274,17 @@ struct SermonCardView<Footer: View>: View {
                         .accessibilityIdentifier("lordsDay.reel.sermonActions")
                     }
                     if card != nil, let cardActions, !cardActions.isRedrafting {
-                        Button(action: cardActions.edit) { pill("Edit", systemImage: "pencil") }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Edit this card")
-                            .accessibilityIdentifier("lordsDay.card.edit")
+                        // A resurfaced card also shows "The whole sermon": Edit joins the menu so Share keeps its label.
+                        if onWholeSermon == nil {
+                            Button(action: cardActions.edit) { pill("Edit", systemImage: "pencil") }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Edit this card")
+                                .accessibilityIdentifier("lordsDay.card.edit")
+                        }
                         Menu {
+                            if onWholeSermon != nil {
+                                Button("Edit", systemImage: "pencil", action: cardActions.edit)
+                            }
                             if let redraft = cardActions.redraft {
                                 Button("Redraft", systemImage: "arrow.triangle.2.circlepath", action: redraft)
                             }
