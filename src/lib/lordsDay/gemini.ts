@@ -59,6 +59,32 @@ export interface DraftPageOptions {
   retries?: number;
   retryDelayMs?: number;
   timeoutMs?: number;
+  /**
+   * Called with each thought summary's headline as the model reads (TKL-1098). Setting it
+   * streams the call (`streamGenerateContent`, SSE) with thought summaries on; a callback that
+   * throws is ignored, so a closed client stream can't break a draft another request shares.
+   */
+  onThought?: (text: string) => void;
+}
+
+const THOUGHT_MAX_CHARS = 90;
+
+/**
+ * The line the app shows for one thought summary: its bold heading (Gemini opens each summary
+ * with one), else its first line, capped on a word. Empty when there is nothing to show.
+ */
+export const summarizeThought = (raw: string): string => {
+  const heading = raw.match(/^\s*\*\*(.+?)\*\*/)?.[1];
+  const line = (heading ?? raw.trim().split('\n')[0] ?? '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+  if (line.length <= THOUGHT_MAX_CHARS) return line;
+  const cut = line.slice(0, THOUGHT_MAX_CHARS - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 40 ? cut.slice(0, space) : cut).trimEnd()}…`;
+};
+
+interface GeminiChunk {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+  usageMetadata?: GeminiUsage;
 }
 
 export interface DraftPageResult {
@@ -100,15 +126,15 @@ const sleep = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : 
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 
 export const draftPage = async (input: PageInput, meta: SermonMeta, options: DraftPageOptions): Promise<DraftPageResult> => {
-  const { apiKey, model, fetchImpl = fetch, retries = 2, retryDelayMs = 500, timeoutMs = 50_000 } = options;
+  const { apiKey, model, fetchImpl = fetch, retries = 2, retryDelayMs = 500, timeoutMs = 50_000, onThought } = options;
   const parts: Record<string, unknown>[] = [];
   if (input.kind === 'image') parts.push({ inlineData: { mimeType: input.mimeType, data: input.data } });
   parts.push({ text: promptFor(input, meta) });
-  const body = JSON.stringify({
-    contents: [{ role: 'user', parts }],
-    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: GENERATION_SCHEMA },
-  });
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', responseJsonSchema: GENERATION_SCHEMA };
+  if (onThought) generationConfig.thinkingConfig = { includeThoughts: true };
+  const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig });
+  const method = onThought ? 'streamGenerateContent?alt=sse' : 'generateContent';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${method}`;
 
   let response: Response | undefined;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -135,20 +161,22 @@ export const draftPage = async (input: PageInput, meta: SermonMeta, options: Dra
     throw new CardsError(502, 'provider_error', `The card generator returned ${response?.status ?? 'nothing'}. Try again.`);
   }
 
-  let data: {
-    candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
-    usageMetadata?: GeminiUsage;
-  };
-  try {
-    data = await response.json();
-  } catch {
-    throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');
+  const chunks = (response.headers.get('content-type') ?? '').includes('text/event-stream')
+    ? await readEventStream(response, onThought)
+    : await readJson(response, onThought);
+  // The streamed reply spreads the answer over chunks; the last finish reason and usage count.
+  let text = '';
+  let finishReason: string | undefined;
+  let usage: GeminiUsage | undefined;
+  for (const chunk of chunks) {
+    const candidate = chunk.candidates?.[0];
+    for (const part of candidate?.content?.parts ?? []) if (!part.thought) text += part.text ?? '';
+    finishReason = candidate?.finishReason ?? finishReason;
+    usage = chunk.usageMetadata ?? usage;
   }
-  const candidate = data.candidates?.[0];
-  if (candidate?.finishReason && ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION'].includes(candidate.finishReason)) {
+  if (finishReason && ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION'].includes(finishReason)) {
     throw new CardsError(422, 'blocked', 'The card generator declined these notes.');
   }
-  const text = candidate?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -166,7 +194,74 @@ export const draftPage = async (input: PageInput, meta: SermonMeta, options: Dra
     extractedText: input.kind === 'text' ? input.text : typeof extractedText === 'string' ? extractedText : '',
     rawCards: cards,
     rawSermon: sermon,
-    usage: data.usageMetadata,
-    costUsd: geminiCost(data.usageMetadata),
+    usage,
+    costUsd: geminiCost(usage),
   };
+};
+
+const reportThoughts = (chunk: GeminiChunk, onThought: ((text: string) => void) | undefined) => {
+  if (!onThought) return;
+  for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+    if (!part.thought || !part.text) continue;
+    const line = summarizeThought(part.text);
+    if (!line) continue;
+    try {
+      onThought(line);
+    } catch {
+      // the listener's stream is gone; the draft carries on
+    }
+  }
+};
+
+const readJson = async (response: Response, onThought: ((text: string) => void) | undefined): Promise<GeminiChunk[]> => {
+  let data: GeminiChunk;
+  try {
+    data = await response.json();
+  } catch {
+    throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');
+  }
+  reportThoughts(data, onThought);
+  return [data];
+};
+
+/** Server-sent events: each `data:` line is one JSON chunk, reported as soon as it arrives. */
+const readEventStream = async (response: Response, onThought: ((text: string) => void) | undefined): Promise<GeminiChunk[]> => {
+  const chunks: GeminiChunk[] = [];
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const takeLine = (line: string) => {
+    const trimmed = line.replace(/\r$/, '');
+    if (!trimmed.startsWith('data:')) return;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    let chunk: GeminiChunk;
+    try {
+      chunk = JSON.parse(payload);
+    } catch {
+      throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');
+    }
+    chunks.push(chunk);
+    reportThoughts(chunk, onThought);
+  };
+  const reader = response.body?.getReader();
+  if (!reader) throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newline = buffer.indexOf('\n');
+      while (newline >= 0) {
+        takeLine(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        newline = buffer.indexOf('\n');
+      }
+    }
+  } catch (error) {
+    if (error instanceof CardsError) throw error;
+    const name = error instanceof Error ? error.name : 'Error';
+    throw new CardsError(502, 'provider_unreachable', `Lost the card generator mid-reply (${name}). Try again.`);
+  }
+  takeLine(buffer + decoder.decode());
+  return chunks;
 };

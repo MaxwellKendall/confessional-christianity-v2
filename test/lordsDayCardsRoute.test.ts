@@ -655,3 +655,61 @@ describe('the stream', () => {
     }
   });
 });
+
+describe('thoughts while reading (TKL-1098)', () => {
+  const sseGemini = (thoughtsFor: (body: Record<string, unknown>) => string[]) =>
+    vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string);
+      geminiCalls.push({ url, body });
+      const chunks = [
+        ...thoughtsFor(body).map((t) => ({ candidates: [{ content: { parts: [{ text: `**${t}**\n\ndetail`, thought: true }] } }] })),
+        {
+          candidates: [{ content: { parts: [{ text: JSON.stringify(pageReply(body)) }] }, finishReason: 'STOP' }],
+          usageMetadata: { promptTokenCount: 2000, candidatesTokenCount: 300, thoughtsTokenCount: 200 },
+        },
+      ];
+      return new Response(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join(''), {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    });
+
+  test("each page's thought summaries arrive as thought events before that page is read", async () => {
+    const fetchImpl = sseGemini((body) => (imageData(body) === 'cGFnZTE=' ? ['Reading the heading', 'Finding the points'] : ['Reading page two']));
+    const events = await readEvents(await handleCardsRequest(request(twoPages), deps({ fetchImpl: fetchImpl as unknown as typeof fetch })));
+    const thoughts = events.filter((e) => e.type === 'thought');
+    expect(thoughts).toEqual(
+      expect.arrayContaining([
+        { type: 'thought', page: 0, text: 'Reading the heading' },
+        { type: 'thought', page: 0, text: 'Finding the points' },
+        { type: 'thought', page: 1, text: 'Reading page two' },
+      ]),
+    );
+    expect(thoughts).toHaveLength(3);
+    for (const page of [0, 1]) {
+      const pageAt = events.findIndex((e) => e.type === 'page' && e.page === page);
+      const lastThought = events.map((e, i) => (e.type === 'thought' && e.page === page ? i : -1)).reduce((a, b) => Math.max(a, b));
+      expect(lastThought).toBeLessThan(pageAt);
+    }
+    expect(geminiCalls.every((c) => c.url.endsWith(':streamGenerateContent?alt=sse'))).toBe(true);
+    expect(events.at(-1).type).toBe('done');
+    expect(events.at(-1).cards).toHaveLength(4);
+  });
+
+  test('a replayed page sends no thoughts and no second call', async () => {
+    const fetchImpl = sseGemini(() => ['Reading the heading']);
+    const d = deps({ fetchImpl: fetchImpl as unknown as typeof fetch });
+    await readEvents(await handleCardsRequest(request(twoPages), d));
+    const again = await readEvents(await handleCardsRequest(request(twoPages), d));
+    expect(again.filter((e) => e.type === 'thought')).toEqual([]);
+    expect(geminiCalls).toHaveLength(2);
+  });
+
+  test('thoughts are never logged', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const fetchImpl = sseGemini(() => ['A private thought about the notes']);
+    await readEvents(await handleCardsRequest(request(twoPages), deps({ fetchImpl: fetchImpl as unknown as typeof fetch })));
+    expect(JSON.stringify(info.mock.calls)).not.toContain('private thought');
+    info.mockRestore();
+  });
+});

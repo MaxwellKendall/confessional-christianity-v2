@@ -15,6 +15,7 @@ import {
   cardsModel,
   draftPage,
   geminiCost,
+  summarizeThought,
 } from '@/lib/lordsDay/gemini';
 
 const SOURCE = `Matthew 5:9. "Blessed are the peacemakers, for they shall be called sons of God."
@@ -267,5 +268,138 @@ describe('draftPage', () => {
     );
     const error = await draftPage(image, {}, opts(fetchImpl as unknown as typeof fetch)).catch((e) => e);
     expect(error).toMatchObject({ status: 422, code: 'blocked' });
+  });
+});
+
+// TKL-1098: while a page is read, the model's thought summaries stream to the app.
+const sseReply = (chunks: unknown[], splitAt?: number) => {
+  const text = chunks.map((c) => `data: ${JSON.stringify(c)}\r\n\r\n`).join('');
+  const encoder = new TextEncoder();
+  const cut = splitAt ?? Math.floor(text.length / 2);
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(text.slice(0, cut)));
+      controller.enqueue(encoder.encode(text.slice(cut)));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+};
+
+const answer = JSON.stringify({ extractedText: 'notes', cards: [{ kind: 'verse', reference: 'Matthew 5:9' }] });
+const thoughtChunks = [
+  { candidates: [{ content: { parts: [{ text: '**Reading the heading**\n\nThe page opens with Matthew 5.', thought: true }] } }] },
+  { candidates: [{ content: { parts: [{ text: '**Finding the main points**\n\nThree points follow.', thought: true }] } }] },
+  { candidates: [{ content: { parts: [{ text: answer.slice(0, 20) }] } }] },
+  {
+    candidates: [{ content: { parts: [{ text: answer.slice(20) }] }, finishReason: 'STOP' }],
+    usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 300, thoughtsTokenCount: 100 },
+  },
+];
+
+describe('draftPage with thoughts (TKL-1098)', () => {
+  const image = { kind: 'image' as const, data: 'aGVsbG8=', mimeType: 'image/jpeg' };
+
+  test('streams from Gemini with thought summaries on, reports each one as it arrives, and still returns the answer', async () => {
+    const fetchImpl = vi.fn(async () => sseReply(thoughtChunks));
+    const thoughts: string[] = [];
+    const result = await draftPage(
+      image,
+      {},
+      { apiKey: 'k', model: 'gemini-3.8-flash', fetchImpl: fetchImpl as unknown as typeof fetch, retryDelayMs: 0, onThought: (t) => thoughts.push(t) },
+    );
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse');
+    const body = JSON.parse(init.body as string);
+    expect(body.generationConfig.thinkingConfig).toEqual({ includeThoughts: true });
+    expect(body.generationConfig.responseJsonSchema).toEqual(GENERATION_SCHEMA);
+    expect(thoughts).toEqual(['Reading the heading', 'Finding the main points']);
+    expect(result.extractedText).toBe('notes');
+    expect(result.rawCards).toEqual([{ kind: 'verse', reference: 'Matthew 5:9' }]);
+    expect(result.costUsd).toBeCloseTo((1000 * 1.5 + 400 * 7.5) / 1_000_000, 9);
+  });
+
+  test('every split point of the stream gives the same result', async () => {
+    const full = thoughtChunks.map((c) => `data: ${JSON.stringify(c)}\r\n\r\n`).join('');
+    for (let cut = 1; cut < full.length; cut += 37) {
+      const thoughts: string[] = [];
+      const result = await draftPage(
+        image,
+        {},
+        { apiKey: 'k', model: 'm', fetchImpl: (async () => sseReply(thoughtChunks, cut)) as unknown as typeof fetch, onThought: (t) => thoughts.push(t) },
+      );
+      expect(thoughts).toHaveLength(2);
+      expect(result.rawCards).toHaveLength(1);
+    }
+  });
+
+  test('a callback that throws never breaks the draft', async () => {
+    const result = await draftPage(
+      image,
+      {},
+      {
+        apiKey: 'k',
+        model: 'm',
+        fetchImpl: (async () => sseReply(thoughtChunks)) as unknown as typeof fetch,
+        onThought: () => {
+          throw new Error('stream closed');
+        },
+      },
+    );
+    expect(result.rawCards).toHaveLength(1);
+  });
+
+  test('thought parts are never read as the answer, even in a plain JSON reply', async () => {
+    const reply = new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: 'thinking {', thought: true }, { text: answer }] }, finishReason: 'STOP' }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+    const result = await draftPage(image, {}, { apiKey: 'k', model: 'm', fetchImpl: (async () => reply) as unknown as typeof fetch });
+    expect(result.rawCards).toHaveLength(1);
+  });
+
+  test('a safety block mid-stream is still a typed 422', async () => {
+    const chunks = [thoughtChunks[0], { candidates: [{ finishReason: 'SAFETY' }] }];
+    const error = await draftPage(
+      image,
+      {},
+      { apiKey: 'k', model: 'm', fetchImpl: (async () => sseReply(chunks)) as unknown as typeof fetch, onThought: () => {} },
+    ).catch((e) => e);
+    expect(error).toMatchObject({ status: 422, code: 'blocked' });
+  });
+
+  test('a stream that breaks off becomes a typed 502', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(thoughtChunks[0])}\n\n`));
+        controller.error(new TypeError('terminated'));
+      },
+    });
+    const fetchImpl = async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    const error = await draftPage(image, {}, { apiKey: 'k', model: 'm', fetchImpl: fetchImpl as unknown as typeof fetch, onThought: () => {} }).catch(
+      (e) => e,
+    );
+    expect(error).toMatchObject({ status: 502, code: 'provider_unreachable' });
+  });
+});
+
+describe('summarizeThought', () => {
+  test('takes the bold heading a thought summary opens with', () => {
+    expect(summarizeThought('**Reading the heading**\n\nThe page opens with Matthew 5.')).toBe('Reading the heading');
+  });
+
+  test('without a heading, the first line, trimmed and capped at 90 characters on a word', () => {
+    expect(summarizeThought('  I am looking at the verse references.\nMore.')).toBe('I am looking at the verse references.');
+    const long = summarizeThought('word '.repeat(40));
+    expect(long.length).toBeLessThanOrEqual(90);
+    expect(long.endsWith('…')).toBe(true);
+    expect(long).not.toContain('wor…');
+  });
+
+  test('blank or markup-only thoughts give nothing', () => {
+    expect(summarizeThought('')).toBe('');
+    expect(summarizeThought('**  **\n\n')).toBe('');
   });
 });

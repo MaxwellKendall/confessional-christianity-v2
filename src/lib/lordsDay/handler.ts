@@ -22,6 +22,7 @@ import { pageReplayKey, type CachedPage, type CachedPageCard, type PageReplayCac
 // Otherwise a 200 NDJSON stream, one event per line, so the app fills cards in
 // as each page finishes instead of waiting on a spinner:
 //   { type: "started", pages, model }
+//   { type: "thought", page, text }   (the model's thought-summary headline while it reads that page; TKL-1098)
 //   { type: "page", page, extractedText, rejected, cardCount, generationId }
 //   { type: "sermon", page, sermon }   (only when that page names something; TKL-1061)
 //   { type: "card", card } per card
@@ -193,7 +194,12 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
 
             const generatePage = async (): Promise<{ page: CachedPage; costUsd: number }> => {
               // the preacher is never sent: attribution is metadata, not model output
-              const result = await draftPage(input, { passage, title }, { apiKey: geminiApiKey, model, fetchImpl, retryDelayMs });
+              // thought summaries go to this stream only: never logged or cached (TKL-1098)
+              const result = await draftPage(
+                input,
+                { passage, title },
+                { apiKey: geminiApiKey, model, fetchImpl, retryDelayMs, onThought: (text) => send({ type: 'thought', page, text }) },
+              );
               const { cards: validated, rejected: pageRejected } = validateGeneratedCards(result.rawCards, {
                 sourceText: result.extractedText,
                 preacher,

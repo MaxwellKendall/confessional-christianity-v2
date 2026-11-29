@@ -22,6 +22,9 @@ final class BatchImportModel {
     private(set) var edits: [UUID: SermonDetailsEdit] = [:]
     private(set) var retryingPage: UUID?
     private(set) var failure: CardsGeneratorError?
+    /// What the model says it is doing while it reads (TKL-1098): the newest thought summary of
+    /// the chunk being read, so a 15-second read shows its progress instead of a bare bar.
+    private(set) var thought: String?
     private(set) var saveFailed = false
     /// The notes made from the groups, in order.
     private(set) var noteIds: [UUID] = []
@@ -100,14 +103,17 @@ final class BatchImportModel {
         guard step != .reading, !pages.isEmpty else { return }
         task?.cancel()
         failure = nil
+        thought = nil
         step = .reading
         task = Task { [weak self] in
             guard let self else { return }
+            defer { self.thought = nil }
             for chunk in self.draft.pendingChunks {
                 do {
                     var reader = BatchChunkReader(chunk: chunk)
                     for try await event in self.generator.draft(try self.draft.request(for: chunk)) {
                         reader.apply(event)
+                        if let latest = reader.latestThought, latest != self.thought { self.thought = latest }
                     }
                     try self.draft.record(reader)
                     self.pages = self.draft.pages

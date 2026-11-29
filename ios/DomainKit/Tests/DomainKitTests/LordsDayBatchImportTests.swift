@@ -331,4 +331,50 @@ final class LordsDayBatchImportTests: XCTestCase {
         let decoded = try JSONDecoder().decode(LordsDayReview.self, from: JSONSerialization.data(withJSONObject: json))
         XCTAssertFalse(decoded.dateIsGuess)
     }
+
+    // MARK: Thoughts while reading (TKL-1098)
+
+    func testThoughtEventsParse() throws {
+        XCTAssertEqual(try LordsDayCardsEvent.parse(line: #"{"type":"thought","page":2,"text":"Reading the heading"}"#), .thought(2, "Reading the heading"))
+        XCTAssertNil(try LordsDayCardsEvent.parse(line: #"{"type":"thought","page":2}"#))
+        XCTAssertNil(try LordsDayCardsEvent.parse(line: #"{"type":"thought","text":"no page"}"#))
+    }
+
+    func testTheReaderShowsTheNewestThoughtAndKeepsItUntilTheNext() {
+        var reader = BatchChunkReader(chunk: 0..<2)
+        XCTAssertNil(reader.latestThought)
+        reader.apply(.started(pages: 2))
+        reader.apply(.thought(0, "Reading the heading"))
+        XCTAssertEqual(reader.latestThought, "Reading the heading")
+        reader.apply(.thought(1, "   "))
+        XCTAssertEqual(reader.latestThought, "Reading the heading", "a blank thought never blanks the line")
+        reader.apply(.page(0, cardCount: 0, extractedText: "notes"))
+        XCTAssertEqual(reader.latestThought, "Reading the heading")
+        reader.apply(.thought(1, "  Finding the\nmain points "))
+        XCTAssertEqual(reader.latestThought, "Finding the main points")
+        reader.apply(.thought(7, "Not this chunk"))
+        XCTAssertEqual(reader.latestThought, "Finding the main points")
+        reader.apply(.done(failedPages: []))
+        reader.apply(.thought(1, "After done"))
+        XCTAssertEqual(reader.latestThought, "Finding the main points")
+    }
+
+    func testThoughtsChangeNothingThatIsRecorded() throws {
+        var plain = BatchChunkReader(chunk: 0..<1)
+        var thinking = BatchChunkReader(chunk: 0..<1)
+        let card = DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "Peace")
+        for event: LordsDayCardsEvent in [.started(pages: 1), .page(0, cardCount: 1, extractedText: "notes"), .card(card), .done(failedPages: [])] {
+            plain.apply(event)
+            thinking.apply(event)
+            thinking.apply(.thought(0, "Thinking"))
+        }
+        XCTAssertEqual(try plain.results(), try thinking.results())
+    }
+
+    func testAReviewIgnoresThoughts() throws {
+        var review = LordsDayReview(noteId: UUID(), pageCount: 1)
+        let before = review
+        review.apply(.thought(0, "Reading the heading"))
+        XCTAssertEqual(review, before)
+    }
 }

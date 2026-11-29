@@ -32,6 +32,9 @@ public struct DraftCardPayload: Codable, Equatable, Sendable {
 /// The events of the generator's NDJSON stream that the review uses.
 public enum LordsDayCardsEvent: Equatable, Sendable {
     case started(pages: Int)
+    /// A headline of what the model is thinking while it reads that page (TKL-1098). Shown while
+    /// reading, never kept.
+    case thought(Int, String)
     /// That page was read; `cardCount` (when supplied by the server) tells how many card events follow,
     /// and `extractedText` is the model's transcription of it, shown while the rest is still drafting.
     case page(Int, cardCount: Int? = nil, extractedText: String? = nil, generationId: String? = nil)
@@ -55,6 +58,7 @@ public enum LordsDayCardsEvent: Equatable, Sendable {
         let card: DraftCardPayload?
         let failedPages: [Int]?
         let sermon: SermonDetails?
+        let text: String?
     }
 
     /// Nil for a blank line or an event type this app doesn't know (the server may add some).
@@ -65,6 +69,9 @@ public enum LordsDayCardsEvent: Equatable, Sendable {
         case "started": return .started(pages: event.pages ?? 0)
         case "page": return event.page.map { .page($0, cardCount: event.cardCount, extractedText: event.extractedText, generationId: event.generationId) }
         case "card": return event.card.map(LordsDayCardsEvent.card)
+        case "thought":
+            guard let page = event.page, let text = event.text else { return nil }
+            return .thought(page, text)
         case "sermon":
             guard let page = event.page, let sermon = event.sermon else { return nil }
             return .sermon(page, sermon)
@@ -383,7 +390,7 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public mutating func apply(_ event: LordsDayCardsEvent) {
         guard phase == .drafting else { return }
         switch event {
-        case .started:
+        case .started, .thought:
             break
         case .page(let requestPage, let cardCount, let extractedText, let generationId):
             guard let page = notePage(requestPage), !rejectedGenerationPages.contains(page) else { return }

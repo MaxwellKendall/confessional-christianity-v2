@@ -201,7 +201,18 @@ struct BatchImportView: View {
                         Text("Reading your notes · \(model.readCount) of \(model.pages.count) pages")
                             .font(.ccUI(13))
                             .foregroundStyle(.ccInk2)
+                        if let thought = model.thought {
+                            // the model's own headline for what it is doing (TKL-1098)
+                            Text(thought)
+                                .font(.ccUI(13).italic())
+                                .foregroundStyle(.ccInk3)
+                                .lineLimit(2)
+                                .id(thought)
+                                .transition(.opacity)
+                                .accessibilityIdentifier("batch.thought")
+                        }
                     }
+                    .animation(.easeInOut(duration: 0.25), value: model.thought)
                     .accessibilityIdentifier("batch.reading")
                 }
             }
@@ -782,6 +793,9 @@ final class BatchFixtureGenerator: CardsGenerator, @unchecked Sendable {
         self.pageDelay = pageDelay
     }
 
+    /// What the model "thinks" while reading each page, as thought events (TKL-1098).
+    static let thoughts = ["Reading the heading", "Finding the main points", "Checking the verse references"]
+
     /// What each of the seven pages names.
     static let sermons: [SermonDetails?] = [
         SermonDetails(title: "Triumph of the Lamb", preacher: nil, passage: "Revelation 1:1-3", church: nil, serviceDate: "2026-11-15"),
@@ -812,7 +826,10 @@ final class BatchFixtureGenerator: CardsGenerator, @unchecked Sendable {
             let task = Task {
                 continuation.yield(.started(pages: count))
                 for i in 0..<count {
-                    try? await Task.sleep(for: self.pageDelay)
+                    for thought in Self.thoughts {
+                        continuation.yield(.thought(i, thought))
+                        try? await Task.sleep(for: self.pageDelay / Self.thoughts.count)
+                    }
                     let page = start + i
                     if page == self.failsPage {
                         continuation.yield(.pageFailed(i))

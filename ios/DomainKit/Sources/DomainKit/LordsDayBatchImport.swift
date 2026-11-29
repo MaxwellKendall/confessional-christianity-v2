@@ -209,6 +209,9 @@ public enum BatchImportError: Error, Equatable { case chunkNotDone, unknownGroup
 public struct BatchChunkReader: Sendable {
     public let chunk: Range<Int>
     public private(set) var isDone = false
+    /// The newest thing the model said it was doing on this chunk (TKL-1098), for the reading
+    /// screen. It stays until the next one, so the line never flickers empty; never recorded.
+    public private(set) var latestThought: String?
     private var reads: [Int: BatchPageRead] = [:]
     private var expected: [Int: Int] = [:]
     private var failed: Set<Int> = []
@@ -219,6 +222,10 @@ public struct BatchChunkReader: Sendable {
         guard !isDone else { return }
         switch event {
         case .started: break
+        case .thought(let i, let text):
+            let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard (0..<chunk.count).contains(i), !line.isEmpty else { return }
+            latestThought = line
         case .page(let i, let cardCount, let text, let generationId):
             guard (0..<chunk.count).contains(i) else { return }
             var read = reads[i] ?? BatchPageRead(extractedText: nil, generationId: nil, sermon: nil, cards: [], failed: false)
