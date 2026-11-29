@@ -22,7 +22,7 @@ struct ReminderSettingsView: View {
                     row(.saturday, title: "Preparing for the Lord's Day", detail: "Saturday, to get ready for tomorrow")
                 }
                 if !scheduler.hasKeptSermon, !scheduler.isDenied {
-                    foot("These start the week after you keep your first Sunday's notes.")
+                    foot("These start after you keep your first Sunday's notes.")
                         .accessibilityIdentifier("reminders.firstSunday")
                 }
                 section("Catechism")
@@ -119,6 +119,7 @@ struct ReminderSettingsView: View {
 
     private func row(_ slot: ReminderSlot, title: String, detail: String) -> some View {
         let denied = scheduler.isDenied
+        let awaitingFirstSermon = slot != .catechism && (!scheduler.isReady || !scheduler.hasKeptSermon)
         let on = scheduler.settings[keyPath: slot.keyPath] && !denied
         return VStack(spacing: 0) {
             Toggle(isOn: Binding(get: { on }, set: { scheduler.set(slot, on: $0) })) {
@@ -129,8 +130,8 @@ struct ReminderSettingsView: View {
                 }
             }
             .tint(.ccChapel)
-            .disabled(denied)
-            .opacity(denied ? 0.5 : 1)
+            .disabled(denied || awaitingFirstSermon)
+            .opacity(denied || awaitingFirstSermon ? 0.5 : 1)
             .padding(.horizontal, ChapelSpace.l)
             .padding(.vertical, 14)
             if on {

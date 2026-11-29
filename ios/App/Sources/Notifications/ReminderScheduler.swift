@@ -95,6 +95,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// Turning a reminder on before iOS has been asked asks now: the user chose it.
     func set(_ slot: ReminderSlot, on: Bool) {
+        guard !on || slot == .catechism || hasKeptSermon else { return }
         var next = settings
         next[keyPath: slot.keyPath] = on
         guard on, authorization == .notDetermined, !isFixture else { return update(next) }
@@ -179,7 +180,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         if needsPermissionOffer {
             needsPermissionOffer = false
             if !defaults.bool(forKey: Self.offeredKey), !defaults.bool(forKey: "SkipNotificationOffer"),
-               !isDenied, !settings.anySermonOn {
+               hasKeptSermon, !isDenied, !settings.anySermonOn {
                 defaults.set(true, forKey: Self.offeredKey)
                 ask = ReminderAsk(cardCount: entries.first?.cards.count ?? 0)
             }
