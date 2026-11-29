@@ -46,7 +46,7 @@ struct ReminderPlannerTests {
         #expect(resurfaced.first?.sermonID == first.id)
         #expect(resurfaced.first?.body == "First")
 
-        #expect(resurfaced.first?.attribution == "Mar 1, 2026 · John Smith")
+        #expect(resurfaced.first?.attribution == "March 1 · John Smith")
         #expect(resurfaced.first?.body != resurfaced.last?.body)
         let refill = ReminderPlanner.plan(settings: settings, now: date(8), calendar: calendar,
                                           entries: entries, seed: 7)
