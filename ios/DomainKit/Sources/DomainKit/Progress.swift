@@ -311,7 +311,7 @@ public final class LocalProgressStore {
             let others = try context.fetch(FetchDescriptor<LocalChild>(sortBy: [SortDescriptor(\.createdAt)]))
             settings.activeChildId = others.first(where: { $0.id != childId })?.id
         }
-        try enqueueChildDeletionTombstones(child: child, tracks: childTracks, deletedAt: stamped)
+        try enqueueChildDeletionTombstone(child: child, deletedAt: stamped)
         for track in childTracks { context.delete(track) }
         context.delete(child)
         try commitChanges(didSyncWrite: syncSubject != nil)
@@ -621,59 +621,20 @@ public final class LocalProgressStore {
         )
     }
 
-    private func enqueueChildDeletionTombstones(
-        child: LocalChild, tracks: [ChildCatechismTrack], deletedAt: Date
+    private func enqueueChildDeletionTombstone(
+        child: LocalChild, deletedAt: Date
     ) throws {
         guard let subject = syncSubject else { return }
         let cid = child.id.uuidString.lowercased()
-        // The profile goes first: the server refuses a co-guardian's profile tombstone and then
-        // every progress tombstone with the same deletedAt, so a shared child's progress survives
-        // a removal only its owner may make (TKL-1116).
+        // Removing a child is one server operation (TKL-1116): only the profile tombstone is sent.
+        // From the owner, the server tombstones every progress row it holds for the child, even
+        // rows this device never pulled, and refuses later writes to it. From a co-guardian it is
+        // refused and nothing else is sent, so the owner keeps the child and its progress.
         try SyncMetaStore.enqueueOutbox(
             subject: subject, table: SyncTable.children, rowId: cid, childId: cid,
             payload: nil, updatedAt: deletedAt, deletedAt: deletedAt, in: context
         )
-        var tombstoned = Set<String>()
-        for track in tracks {
-            for key in track.milestones.keys.compactMap(Int.init).sorted() {
-                let nat = SyncTable.milestoneNaturalKey(childId: child.id, catechismId: track.catechismId, question: key)
-                let rowId = try SyncMetaStore.resolvedRowId(
-                    table: SyncTable.catechismMilestones, naturalKey: nat, in: context
-                )
-                tombstoned.insert("\(SyncTable.catechismMilestones):\(rowId)")
-                try SyncMetaStore.enqueueOutbox(
-                    subject: subject, table: SyncTable.catechismMilestones, rowId: rowId, childId: cid,
-                    payload: nil, updatedAt: deletedAt, deletedAt: deletedAt, in: context
-                )
-            }
-            let pacingNat = SyncTable.pacingNaturalKey(childId: child.id, catechismId: track.catechismId)
-            let pacingId = try SyncMetaStore.resolvedRowId(
-                table: SyncTable.catechismPacing, naturalKey: pacingNat, in: context
-            )
-            tombstoned.insert("\(SyncTable.catechismPacing):\(pacingId)")
-            try SyncMetaStore.enqueueOutbox(
-                subject: subject, table: SyncTable.catechismPacing, rowId: pacingId, childId: cid,
-                payload: nil, updatedAt: deletedAt, deletedAt: deletedAt, in: context
-            )
-
-            let assignNat = SyncTable.assignmentNaturalKey(childId: child.id, catechismId: track.catechismId)
-            let assignId = try SyncMetaStore.resolvedRowId(
-                table: SyncTable.catechismAssignments, naturalKey: assignNat, in: context
-            )
-            tombstoned.insert("\(SyncTable.catechismAssignments):\(assignId)")
-            try SyncMetaStore.enqueueOutbox(
-                subject: subject, table: SyncTable.catechismAssignments, rowId: assignId, childId: cid,
-                payload: nil, updatedAt: deletedAt, deletedAt: deletedAt, in: context
-            )
-        }
-        // Any remaining persisted meta rows for this child (e.g. pulled rows).
         for meta in try SyncMetaStore.allMeta(forChildId: child.id, in: context) {
-            if meta.table != SyncTable.children, !tombstoned.contains(meta.lookupKey) {
-                try SyncMetaStore.enqueueOutbox(
-                    subject: subject, table: meta.table, rowId: meta.rowId, childId: cid,
-                    payload: nil, updatedAt: deletedAt, deletedAt: deletedAt, in: context
-                )
-            }
             context.delete(meta)
         }
     }

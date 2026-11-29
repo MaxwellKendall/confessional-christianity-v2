@@ -219,32 +219,33 @@ async function applyChange(db, subject, record, sleep) {
     if (!creating && !canAccess(access, subject)) {
       return { status: "REJECTED", reason: "UNAUTHORIZED" };
     }
-    if (record.deleted_at && access.owner !== subject) {
-      // Only the owner may remove a whole child. A co-guardian's removal sends the profile
-      // tombstone first, then its progress tombstones with the same deleted_at: remember the
-      // refused removal so none of its progress tombstones apply, in this batch or a later one.
-      const deniedKey = `removal_denied#${subject}`;
-      if (record.table === "children") {
-        const denied = await db.get(childKey, deniedKey);
-        if (denied?.deleted_at !== record.deleted_at) {
-          await db.commit([write(childKey, deniedKey, denied, { version: randomUUID(), deleted_at: record.deleted_at })]);
-        }
-        return { status: "REJECTED", reason: "UNAUTHORIZED" };
+    if (access?.removed_at) {
+      // The owner removed this child. Writes can't bring it or its progress back; tombstones
+      // are no-ops, and the owner's replayed removal finishes any cascade left undone.
+      if (!record.deleted_at) return { status: "REJECTED", reason: "UNAUTHORIZED" };
+      if (record.table === "children" && access.owner === subject) {
+        return cascadeChildRemoval(db, record.child_id, access.removed_at, sleep);
       }
-      const denied = await db.get(childKey, deniedKey);
-      if (denied?.deleted_at === record.deleted_at) {
-        return { status: "REJECTED", reason: "UNAUTHORIZED" };
-      }
-    }
-    if (previous && previous.record.updated_at >= record.updated_at) {
       return { status: "ACCEPTED", reason: null };
     }
+    const removing = record.table === "children" && Boolean(record.deleted_at);
+    // Only the owner may remove a whole child. Nothing is recorded for a refused removal: the
+    // app sends only the profile tombstone, and the server removes the progress itself.
+    if (removing && access.owner !== subject) return { status: "REJECTED", reason: "UNAUTHORIZED" };
+    if (!removing && previous && previous.record.updated_at >= record.updated_at) {
+      return { status: "ACCEPTED", reason: null };
+    }
+    // A removal always lands, even against a newer profile edit, so its updated_at must win.
+    const stored = removing ? { ...record, updated_at: laterOf(record.updated_at, previous?.record.updated_at) } : record;
 
     const revision = randomUUID();
+    const accessValue = creating
+      ? { version: revision, owner: subject, guardians: {} }
+      : removing ? { ...stripKeys(access), version: revision, removed_at: record.deleted_at } : undefined;
     const changes = [
       write(accountKey, "disabled", undefined),
-      write(childKey, "access", access, creating ? { version: revision, owner: subject, guardians: {} } : undefined),
-      write(recordKey, "value", previous, { version: revision, record }),
+      write(childKey, "access", access, accessValue),
+      write(recordKey, "value", previous, { version: revision, record: stored }),
     ];
     if (creating) {
       changes.push(write(accountKey, `owned#${record.child_id}`, undefined, { version: revision }));
@@ -269,10 +270,66 @@ async function applyChange(db, subject, record, sleep) {
       );
     }
     // A competing write, access change or account disable invalidates the entire transaction.
-    if (await db.commit(changes)) return { status: "ACCEPTED", reason: null };
+    if (await db.commit(changes)) {
+      return removing ? cascadeChildRemoval(db, record.child_id, record.deleted_at, sleep) : { status: "ACCEPTED", reason: null };
+    }
     await sleep(Math.random() * Math.min(10 * 2 ** attempt, 250));
   }
   return { status: "RETRY", reason: "CONTENTION" };
+}
+
+const laterOf = (a, b) => (b && b > a ? new Date(Date.parse(b) + 1).toISOString() : a);
+const stripKeys = ({ pk, sk, ...rest }) => rest;
+
+// Tombstones every row the server holds for a removed child, including rows the removing device
+// never pulled, and publishes each to every guardian. Each row is its own transaction (a child can
+// hold hundreds of milestones), so this is idempotent: the owner's retried removal resumes it.
+async function cascadeChildRemoval(db, childId, removedAt, sleep) {
+  const childKey = pkForChild(childId);
+  let after = "row";
+  for (;;) {
+    const entries = await db.query(childKey, after, "row$", 100);
+    if (entries.length === 0) return { status: "ACCEPTED", reason: null };
+    after = entries.at(-1).sk;
+    for (const entry of entries) {
+      const [, table, id] = entry.sk.split("#");
+      if (table === "children") continue;
+      if (!(await tombstoneRow(db, childKey, pkForRecord(table, id), removedAt, sleep))) {
+        return { status: "RETRY", reason: "CONTENTION" };
+      }
+    }
+  }
+}
+
+async function tombstoneRow(db, childKey, recordKey, removedAt, sleep) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const [access, previous] = await Promise.all([db.get(childKey, "access"), db.get(recordKey, "value")]);
+    if (!previous || previous.record.deleted_at) return true;
+    const revision = randomUUID();
+    const record = {
+      ...previous.record, payload: null, deleted_at: removedAt,
+      updated_at: laterOf(removedAt, previous.record.updated_at),
+    };
+    const changes = [
+      write(childKey, "access", access),
+      write(recordKey, "value", previous, { version: revision, record }),
+    ];
+    const recipients = [...new Set([access.owner, ...Object.values(access.guardians ?? {})])];
+    const counters = await Promise.all(recipients.map(sub => db.get(pkForUser(sub), "sequence")));
+    for (const [index, recipient] of recipients.entries()) {
+      const next = BigInt(counters[index]?.sequence ?? "0") + 1n;
+      if (next > maxCursor) throw new Error("Sync sequence exhausted");
+      changes.push(
+        write(pkForUser(recipient), "sequence", counters[index], { sequence: next.toString(), version: revision }),
+        write(pkForUser(recipient), cursorKey(record.table, next), undefined, {
+          version: revision, recordKey, childId: record.child_id, changeId: next.toString(),
+        }),
+      );
+    }
+    if (await db.commit(changes)) return true;
+    await sleep(Math.random() * Math.min(10 * 2 ** attempt, 250));
+  }
+  return false;
 }
 
 async function pull(db, subject, { table, after = "0", limit = 50 }) {
@@ -300,6 +357,8 @@ async function pull(db, subject, { table, after = "0", limit = 50 }) {
         return canAccessNote(access, subject) ? { ...row.record, change_id: entry.changeId } : null;
       }
       const access = await db.get(pkForChild(entry.childId), "access");
+      // A removed child's rows are served only as tombstones, even mid-cascade.
+      if (access?.removed_at && !row.record.deleted_at) return null;
       return canAccess(access, subject) ? { ...row.record, change_id: entry.changeId } : null;
     }));
     page.push(...records.filter(record => record !== null));

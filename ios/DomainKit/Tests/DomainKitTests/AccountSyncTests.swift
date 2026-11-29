@@ -438,6 +438,7 @@ private final class FakeAppSyncServer: @unchecked Sendable {
     private var guardiansByChild: [String: Set<String>] = [:]
     private var streamBySubject: [String: [SyncRecord]] = [:]
     private var seqBySubject: [String: Int64] = [:]
+    private var removedChildren: Set<String> = []
 
     func grantCoGuardian(childId: UUID, guardianSubject: String) {
         lock.withLock {
@@ -485,6 +486,9 @@ private final class FakeAppSyncServer: @unchecked Sendable {
                 } else if change.table == SyncTable.children && change.deletedAt != nil && ownerByChild[cid] != subject {
                     acked.insert(change.id) // co-guardian cannot tombstone child profile
                     continue
+                } else if removedChildren.contains(cid) {
+                    acked.insert(change.id) // removed child: upserts refused, tombstones no-ops
+                    continue
                 }
 
                 let existing = rows[change.table]?[rowId]?.record
@@ -508,6 +512,20 @@ private final class FakeAppSyncServer: @unchecked Sendable {
                 if let owner = ownerByChild[cid] { recipients.insert(owner) }
                 for recipient in recipients {
                     publish(record, to: recipient)
+                }
+                if change.table == SyncTable.children, let deletedAt = change.deletedAt {
+                    // Like the real service: the owner's removal tombstones every progress row.
+                    removedChildren.insert(cid)
+                    for (table, tableRows) in rows where table != SyncTable.children {
+                        for (id, stored) in tableRows where stored.record.childId == cid && stored.record.deletedAt == nil {
+                            var tomb = stored.record
+                            tomb.payload = nil
+                            tomb.deletedAt = deletedAt
+                            tomb.updatedAt = max(deletedAt, stored.record.updatedAt.addingTimeInterval(0.001))
+                            rows[table]?[id] = StoredRow(record: tomb)
+                            for recipient in recipients { publish(tomb, to: recipient) }
+                        }
+                    }
                 }
                 acked.insert(change.id)
             }
@@ -612,10 +630,11 @@ struct ChildProgressSyncTests {
         #expect(try ctx1.fetch(FetchDescriptor<ChildCatechismTrack>()).isEmpty)
     }
 
-    @Test("removing a child sends its profile tombstone before its progress tombstones, all with one deleted_at")
-    func removingAChildSendsTheProfileTombstoneFirst() async throws {
-        // The server refuses a co-guardian's profile tombstone and then every progress tombstone
-        // carrying the same deleted_at, so the profile must reach it first (TKL-1116).
+    @Test("removing a child sends only its profile tombstone; the server removes the progress")
+    func removingAChildSendsOnlyTheProfileTombstone() async throws {
+        // Whole-child removal is one server operation: the owner's profile tombstone cascades to
+        // every progress row the server holds, and a co-guardian's is refused with nothing else
+        // sent, so their removal can't erase the owner's progress (TKL-1116).
         let subject = "11111111-1111-4111-8111-111111111111"
         let ctx = try makeProgressContext()
         let store = LocalProgressStore(context: ctx, syncSubject: subject)
@@ -635,11 +654,12 @@ struct ChildProgressSyncTests {
 
         try store.deleteChild(childId: samuel.id)
         let pending = try engine.pendingChanges()
-        #expect(pending.count > 1)
+        #expect(pending.count == 1)
         let first = try #require(pending.first)
         #expect(first.table == SyncTable.children)
         #expect(first.rowId.lowercased() == samuel.id.uuidString.lowercased())
-        #expect(pending.allSatisfy { $0.deletedAt != nil && $0.deletedAt == first.deletedAt })
+        #expect(first.deletedAt != nil && first.payload == nil)
+        #expect(try ctx.fetch(FetchDescriptor<ChildCatechismTrack>()).isEmpty)
     }
 
     @Test("a child shared by a co-guardian appears and edits sync both ways using the server's row IDs")

@@ -547,38 +547,81 @@ it("records ownership and row catalog entries for account deletion and blocks re
   await expect(push(owner, { ...noteChange, row_id: secondNoteId, note_id: secondNoteId })).rejects.toThrow("Not authorized");
 });
 
-it("refuses a co-guardian's whole-child removal without touching the profile or its progress", async () => {
-  const { push, pull, grant } = fixture();
+it("refuses a co-guardian's whole-child removal from any device without touching the profile or its progress", async () => {
+  const { db, push, pull, grant } = fixture();
   await expect(push(owner, profile)).resolves.toEqual([accepted()]);
   await expect(push(owner, { ...assignment, id: secondOperation })).resolves.toEqual([accepted(secondOperation)]);
-  await expect(push(owner, { ...assignment, id: thirdOperation, row_id: secondProgress, table: "catechism_pacing",
-    payload: JSON.stringify({ catechism_slug: "shorter", current_question: 4 }) }))
-    .resolves.toEqual([accepted(thirdOperation)]);
   grant();
 
-  // The app sends the profile tombstone first, then the progress tombstones of the same removal,
-  // possibly in a later batch.
-  const removedAt = later;
-  const tombstone = { payload: null, updated_at: removedAt, deleted_at: removedAt };
-  await expect(push(guardian, { ...profile, ...tombstone }, { ...assignment, ...tombstone, id: secondOperation }))
-    .resolves.toEqual([rejected("UNAUTHORIZED"), rejected("UNAUTHORIZED", secondOperation)]);
-  await expect(push(guardian, { ...assignment, ...tombstone, id: thirdOperation, row_id: secondProgress,
-    table: "catechism_pacing" })).resolves.toEqual([rejected("UNAUTHORIZED", thirdOperation)]);
-
-  // The owner still pulls a live profile and live progress, with no tombstone published.
+  // Two of the co-guardian's devices each try to remove the child, with different deleted_at.
+  for (const removedAt of [later, "2026-11-21T10:02:00.000Z"]) {
+    await expect(push(guardian, { ...profile, payload: null, updated_at: removedAt, deleted_at: removedAt }))
+      .resolves.toEqual([rejected("UNAUTHORIZED")]);
+  }
+  // Nothing is recorded per refusal, so there is no marker to overwrite or lose.
   await expect(pull(owner, "children")).resolves.toMatchObject([{ id: child, deleted_at: null }]);
   await expect(pull(owner, "catechism_assignments")).resolves.toMatchObject([{ id: progress, deleted_at: null }]);
-  await expect(pull(owner, "catechism_pacing")).resolves.toMatchObject([{ id: secondProgress, deleted_at: null }]);
-
-  // A co-guardian's own later row-level tombstone (e.g. clearing progress) still applies.
-  const unmarkAt = "2026-11-21T10:02:00.000Z";
-  await expect(push(guardian, { ...assignment, payload: null, updated_at: unmarkAt, deleted_at: unmarkAt }))
+  await expect(db.get(`child#${child}`, "access")).resolves.not.toHaveProperty("removed_at");
+  // A co-guardian's row-level tombstone (clearing progress) still applies.
+  const clearAt = "2026-11-21T10:03:00.000Z";
+  await expect(push(guardian, { ...assignment, payload: null, updated_at: clearAt, deleted_at: clearAt }))
     .resolves.toEqual([accepted()]);
+});
 
-  // The owner can still remove the child and its progress.
-  const ownerAt = "2026-11-21T10:03:00.000Z";
-  const ownerTombstone = { payload: null, updated_at: ownerAt, deleted_at: ownerAt };
-  await expect(push(owner, { ...profile, ...ownerTombstone },
-    { ...assignment, ...ownerTombstone, id: secondOperation, row_id: secondProgress, table: "catechism_pacing" }))
-    .resolves.toEqual([accepted(), accepted(secondOperation)]);
+it("removes a whole child on the owner's profile tombstone, including progress the owner's device never pulled", async () => {
+  const { db, push, pull, grant } = fixture();
+  await expect(push(owner, profile)).resolves.toEqual([accepted()]);
+  grant();
+  // The co-guardian (or another of the owner's devices) syncs progress the removing device hasn't seen.
+  const pacing = { ...assignment, id: secondOperation, row_id: secondProgress, table: "catechism_pacing",
+    updated_at: "2026-11-21T10:05:00.000Z", payload: JSON.stringify({ catechism_slug: "shorter", current_question: 4 }) };
+  await expect(push(guardian, { ...assignment }, pacing)).resolves.toEqual([accepted(), accepted(secondOperation)]);
+
+  // The owner removes the child by sending only the profile tombstone, older than the pacing write.
+  const removedAt = "2026-11-21T10:02:00.000Z";
+  const removal = { ...profile, payload: null, updated_at: removedAt, deleted_at: removedAt };
+  await expect(push(owner, removal)).resolves.toEqual([accepted()]);
+
+  for (const subject of [owner, guardian]) {
+    await expect(pull(subject, "children")).resolves.toMatchObject([{ id: child, deleted_at: removedAt }]);
+    const [assigned] = await pull(subject, "catechism_assignments");
+    expect(assigned).toMatchObject({ id: progress, deleted_at: removedAt, payload: null });
+    const [paced] = await pull(subject, "catechism_pacing");
+    // The cascaded tombstone outranks the newer live write under last-write-wins.
+    expect(paced).toMatchObject({ id: secondProgress, deleted_at: removedAt, payload: null });
+    expect(paced.updated_at > pacing.updated_at).toBe(true);
+  }
+
+  // Later writes cannot revive the child or its progress, from either guardian.
+  const revive = "2026-11-21T10:30:00.000Z";
+  await expect(push(guardian, { ...pacing, updated_at: revive })).resolves.toEqual([rejected("UNAUTHORIZED", secondOperation)]);
+  await expect(push(owner, { ...profile, updated_at: revive })).resolves.toEqual([rejected("UNAUTHORIZED")]);
+  const newRow = "66666666-6666-4666-8666-666666666668";
+  await expect(push(owner, { ...assignment, row_id: newRow, updated_at: revive })).resolves.toEqual([rejected("UNAUTHORIZED")]);
+  for (const table of ["children", "catechism_assignments", "catechism_pacing"]) {
+    const rows = await pull(owner, table);
+    expect(rows.every(row => row.deleted_at !== null)).toBe(true);
+  }
+  // Replaying the removal is an accepted no-op.
+  await expect(push(owner, removal)).resolves.toEqual([accepted()]);
+  await expect(db.get(`record#catechism_assignments#${newRow}`, "value")).resolves.toBeUndefined();
+});
+
+it("finishes an interrupted owner removal when the profile tombstone is retried", async () => {
+  const { db, push, pull } = fixture();
+  await expect(push(owner, profile, { ...assignment, id: secondOperation })).resolves.toEqual([accepted(), accepted(secondOperation)]);
+  const removedAt = later;
+  const removal = { ...profile, payload: null, updated_at: removedAt, deleted_at: removedAt };
+
+  // Every write after the profile tombstone loses its transaction: the removal must not be acknowledged.
+  const commit = db.commit;
+  let commits = 0;
+  db.commit = async items => (++commits === 1 ? commit(items) : false);
+  await expect(push(owner, removal)).resolves.toEqual([retry()]);
+  // Until it finishes, the half-removed child's live progress is never served.
+  await expect(pull(owner, "catechism_assignments")).resolves.toEqual([]);
+
+  db.commit = commit;
+  await expect(push(owner, removal)).resolves.toEqual([accepted()]);
+  await expect(pull(owner, "catechism_assignments")).resolves.toMatchObject([{ id: progress, deleted_at: removedAt }]);
 });
