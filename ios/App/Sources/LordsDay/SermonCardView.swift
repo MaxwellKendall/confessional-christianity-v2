@@ -85,10 +85,10 @@ struct SermonCardView<Footer: View>: View {
             bindingRow
             Rectangle().fill(frame).frame(height: 1)
             bodyBlock
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: card == nil ? .bottomLeading : .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.horizontal, 22)
                 .padding(.top, 18)
-                .padding(.bottom, card == nil ? 26 : 18)
+                .padding(.bottom, 18)
             Rectangle().fill(frame).frame(height: 1)
             footerRow
         }
