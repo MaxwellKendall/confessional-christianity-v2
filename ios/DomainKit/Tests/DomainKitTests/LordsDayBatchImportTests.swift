@@ -35,6 +35,30 @@ final class LordsDayBatchImportTests: XCTestCase {
         grouping.groups.map { group in group.pageIds.map { id in pages.firstIndex { $0.id == id }! } }
     }
 
+    func testRequestedReadingAndCompletedChunksSurviveReopen() throws {
+        let draft = try BatchImportDraft(root: root)
+        for byte in UInt8(1)...7 { try draft.addPage(jpeg(byte), takenAt: nil) }
+        XCTAssertFalse(draft.hasRequestedReading)
+        try draft.requestReading()
+
+        let interrupted = try BatchImportDraft(root: root)
+        XCTAssertTrue(interrupted.hasRequestedReading)
+        XCTAssertEqual(interrupted.pendingChunks, [0..<6, 6..<7])
+
+        var first = BatchChunkReader(chunk: 0..<6)
+        first.apply(.done(failedPages: Array(0..<6)))
+        try interrupted.record(first)
+
+        let resumed = try BatchImportDraft(root: root)
+        XCTAssertTrue(resumed.hasRequestedReading)
+        XCTAssertEqual(resumed.pendingChunks, [6..<7])
+        XCTAssertEqual(try resumed.data(for: resumed.pages[6].id), jpeg(7))
+        let groups = try resumed.proposeGroups()
+        let grouped = try BatchImportDraft(root: root)
+        XCTAssertFalse(grouped.hasRequestedReading)
+        XCTAssertEqual(grouped.grouping, groups)
+    }
+
     func testMoveToNewGroupAndBackRemovesEmptyGroup() {
         let pages = [page(), page(), page()]
         var grouping = SermonGrouping.propose(pages)

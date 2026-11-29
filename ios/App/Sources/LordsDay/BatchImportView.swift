@@ -10,6 +10,7 @@ struct BatchImportView: View {
     var onKeep: () -> Void = {}
     var onJournal: () -> Void = {}
 
+    @Environment(AuthService.self) private var auth
     @Environment(\.colorScheme) private var colorScheme
     @State private var reviewing: ReviewModel?
     @State private var selectedSermon = 0
@@ -34,6 +35,7 @@ struct BatchImportView: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var showsPicker = false
     @State private var showsCancel = false
+    @State private var showsSignIn = false
     @State private var finishFailed = false
     #if DEBUG
     @State private var appliedFixture = false
@@ -79,6 +81,22 @@ struct BatchImportView: View {
             }
         }
         #endif
+        .task {
+            // Try once on reopening even when offline so the saved request has visible status.
+            model.resumeReading(online: true)
+            for await online in NetworkConnectivity.shared.onlineUpdates() {
+                model.resumeReading(online: online)
+            }
+        }
+        .onChange(of: auth.phase.isSignedIn) { _, signedIn in
+            if signedIn && model.failure == .accountNeeded {
+                showsSignIn = false
+                model.read()
+            }
+        }
+        .sheet(isPresented: $showsSignIn, onDismiss: { auth.cancelCode() }) {
+            SignInSheet()
+        }
         .sheet(item: $detailsRequest) { request in
             EditSermonDetailsSheet(initial: request.initial, readFromNotes: request.readFromNotes,
                                    dateIsGuess: request.dateIsGuess, initialFocus: request.focus, onSave: request.save)
@@ -93,7 +111,7 @@ struct BatchImportView: View {
             Task { await model.add(items) }
         }
         .confirmationDialog("Leave this import?", isPresented: $showsCancel, titleVisibility: .visible) {
-            Button("Keep for later") { onClose() }
+            Button("Keep for later") { model.suspend(); onClose() }
             Button("Discard photos", role: .destructive) { model.discard(); onClose() }
         } message: {
             Text("The photos stay on this iPhone until you finish or discard them.")
@@ -232,7 +250,10 @@ struct BatchImportView: View {
                             .accessibilityIdentifier("batch.choose")
                     }
                     if !model.pages.isEmpty {
-                        primaryButton(model.readCount > 0 ? "Read the rest" : "Read \(model.pages.count) photos") { model.read() }
+                        primaryButton(model.failure == .accountNeeded ? "Sign in" : model.readCount > 0 ? "Read the rest" : "Read \(model.pages.count) photos") {
+                            if model.failure == .accountNeeded { showsSignIn = true }
+                            else { model.read() }
+                        }
                             .accessibilityIdentifier("batch.read")
                     }
                 }
@@ -278,9 +299,9 @@ struct BatchImportView: View {
     private func failureText(_ failure: CardsGeneratorError) -> String {
         switch failure {
         case .accountNeeded: "Sign in to read notes."
-        case .offline: "You're offline. What was read is saved; read the rest when you're back online."
+        case .offline: "Your photos are saved. Reading resumes when you're back online."
         case .rateLimited: "That's a lot of notes for one hour. What was read is saved; read the rest later."
-        default: "Some photos couldn't be read. What was read is saved; try the rest again."
+        default: "The notes service is unavailable. Your photos are saved. Try again in a moment."
         }
     }
 

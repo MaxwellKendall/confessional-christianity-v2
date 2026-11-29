@@ -45,6 +45,15 @@ final class BatchImportModel {
     var remainingPhotos: Int { BatchImportDraft.maxPhotos - pages.count }
     var readCount: Int { draft.readCount }
 
+    func resumeReading(online: Bool) {
+        guard online, draft.hasRequestedReading, failure == nil || failure == .offline else { return }
+        read()
+    }
+
+    func suspend() {
+        task?.cancel()
+    }
+
     /// Resumes the batch in progress, if there is one.
     init(
         context: ModelContext,
@@ -72,13 +81,15 @@ final class BatchImportModel {
 
     func add(_ items: [PhotosPickerItem]) async {
         for item in items {
-            guard draft.canAddPage, let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            guard canAddPhotos, !Task.isCancelled else { return }
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
             add(data)
         }
     }
 
     /// One photo: its EXIF time is kept for grouping and dating; the upload copy is resized.
     func add(_ original: Data, takenAt: Date? = nil) {
+        guard canAddPhotos else { return }
         guard let image = UIImage(data: original), let jpeg = CaptureModel.jpegForUpload(image) else { saveFailed = true; return }
         do {
             let id = try draft.addPage(jpeg, takenAt: takenAt ?? photoTakenAt(original))
@@ -104,7 +115,9 @@ final class BatchImportModel {
 
     /// Reads every chunk not yet read, one cards call each, then proposes the sermons.
     func read() {
-        guard step != .reading, !pages.isEmpty else { return }
+        guard step == .picking, !pages.isEmpty else { return }
+        do { try draft.requestReading() }
+        catch { saveFailed = true; return }
         task?.cancel()
         failure = nil
         thought = nil
@@ -121,6 +134,7 @@ final class BatchImportModel {
                         reader.apply(event)
                         if let latest = reader.latestThought, latest != self.thought { self.thought = latest }
                     }
+                    try Task.checkCancellation()
                     try self.draft.record(reader)
                     self.pages = self.draft.pages
                 } catch {
@@ -130,6 +144,7 @@ final class BatchImportModel {
                     return
                 }
             }
+            guard !Task.isCancelled else { return }
             do {
                 self.grouping = try self.draft.proposeGroups()
                 self.step = .grouping

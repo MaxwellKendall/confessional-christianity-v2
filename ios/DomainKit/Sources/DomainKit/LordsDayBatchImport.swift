@@ -285,6 +285,7 @@ public final class BatchImportDraft {
         var grouping: SermonGrouping?
         var materialized: Set<UUID> = []
         var editedDetails: [UUID: SermonDetailsEdit]?
+        var readingRequested: Bool?
     }
 
     public let root: URL
@@ -329,7 +330,10 @@ public final class BatchImportDraft {
         guard state.materialized.isEmpty, let index = state.pages.firstIndex(where: { $0.id == id }) else { throw CaptureError.noSuchPage }
         state.pages.remove(at: index)
         state.grouping?.remove(id)
-        if state.pages.isEmpty { state.grouping = nil }
+        if state.pages.isEmpty {
+            state.grouping = nil
+            state.readingRequested = nil
+        }
         try save()
         try? FileManager.default.removeItem(at: url(for: id))
     }
@@ -340,6 +344,19 @@ public final class BatchImportDraft {
     }
 
     // MARK: Reading
+
+    public var hasRequestedReading: Bool {
+        state.readingRequested == true && !state.pages.isEmpty && state.grouping == nil
+    }
+
+    /// Persist the request before starting the first network call.
+    public func requestReading() throws {
+        guard !hasRequestedReading else { return }
+        let previous = state.readingRequested
+        state.readingRequested = true
+        do { try save() }
+        catch { state.readingRequested = previous; throw error }
+    }
 
     /// The batch in runs of up to six pages: one cards call each.
     public var chunks: [Range<Int>] {
@@ -357,10 +374,12 @@ public final class BatchImportDraft {
     }
 
     public func record(_ reader: BatchChunkReader) throws {
+        let previous = state
         for (index, read) in try reader.results() where state.pages.indices.contains(index) {
             state.pages[index].read = read
         }
-        try save()
+        do { try save() }
+        catch { state = previous; throw error }
     }
 
     // MARK: Grouping
@@ -369,8 +388,11 @@ public final class BatchImportDraft {
     @discardableResult public func proposeGroups(gap: TimeInterval = SermonGrouping.defaultGap) throws -> SermonGrouping {
         if let grouping = state.grouping { return grouping }
         let grouping = SermonGrouping.propose(state.pages.map { GroupingPage(id: $0.id, takenAt: $0.takenAt, sermon: $0.read?.sermon) }, gap: gap)
+        let previous = state
         state.grouping = grouping
-        try save()
+        state.readingRequested = nil
+        do { try save() }
+        catch { state = previous; throw error }
         return grouping
     }
 
