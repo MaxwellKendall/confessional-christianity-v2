@@ -59,7 +59,7 @@ extension LordsDayNote {
     /// when it is plausible: not after the note was made, and within a year before it,
     /// or before the photos when they are older (a misread year must not move the week).
     @discardableResult
-    public func fill(with details: SermonDetails, photoDates: [Date?] = [], calendar: Calendar = .current) -> Bool {
+    public func fill(with details: SermonDetails, photoDates: [Date?] = [], calendar: Calendar = .current, now: Date = Date()) -> Bool {
         var changed = false
         func fill(_ field: ReferenceWritableKeyPath<LordsDayNote, String?>, _ value: String?) {
             guard let value, normalizedNoteField(self[keyPath: field]) == nil else { return }
@@ -82,7 +82,7 @@ extension LordsDayNote {
                 changed = true
             }
         }
-        if changed { updatedAt = SyncTimestamp.monotonic(Date(), after: updatedAt) }
+        if changed { updatedAt = SyncTimestamp.monotonic(now, after: updatedAt) }
         return changed
     }
 

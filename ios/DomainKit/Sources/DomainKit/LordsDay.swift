@@ -171,6 +171,14 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         if syncSubject != nil { onLocalWrite?() }
     }
 
+    /// Fills the note's empty sermon fields from what the notes named, stamped with this
+    /// store's clock (TKL-1111). Doesn't save; returns whether anything changed.
+    @discardableResult
+    public func fill(_ note: LordsDayNote, with details: SermonDetails, photoDates: [Date?] = [],
+                     calendar: Calendar = .current) -> Bool {
+        note.fill(with: details, photoDates: photoDates, calendar: calendar, now: now())
+    }
+
     public func update(_ note: LordsDayNote, _ mutate: (LordsDayNote) -> Void) throws {
         mutate(note)
         note.updatedAt = stampedNow(after: note.updatedAt)

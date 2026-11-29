@@ -490,10 +490,45 @@ struct LordsDayNoteSyncPayload: Codable {
     var extracted_text: String?
     let created_at: String
 
-    // Match Buffer.byteLength(payload) in infra/lambda/sync/service.mjs.
+    /// The sync service's payload cap. Match Buffer.byteLength(payload) in infra/lambda/sync/service.mjs.
+    static let byteLimit = 65_536
+
+    private static let logger = Logger(subsystem: "com.confessionalchristianity.app", category: "sync")
+
+    /// Logs a trimmed note under category `sync` (TKL-1111): the account copy is shorter.
+    static func logTrim(_ trim: LordsDayNoteTrim) {
+        logger.notice("\(trim.logMessage, privacy: .public)")
+    }
+
     @MainActor
-    static func encode(_ note: LordsDayNote) throws -> Data {
-        let limit = 65_536
+    static func encode(_ note: LordsDayNote, onTrim: (LordsDayNoteTrim) -> Void = logTrim) throws -> Data {
+        let best = try encodeBounded(note)
+        if let trim = best.trim(noteId: note.id) { onTrim(trim) }
+        return best.data
+    }
+
+    private struct Bounded {
+        let data: Data
+        let originalBytes: Int
+        func trim(noteId: UUID) -> LordsDayNoteTrim? {
+            guard originalBytes > data.count else { return nil }
+            return LordsDayNoteTrim(noteId: noteId.uuidString.lowercased(), originalBytes: originalBytes, sentBytes: data.count)
+        }
+    }
+
+    /// True when `payload` was trimmed to the cap from a longer `local` text: its text is a
+    /// strict prefix of `local` and one more character of `local` would not have fit.
+    static func wasTrimmed(_ payload: LordsDayNoteSyncPayload, from local: String?) throws -> Bool {
+        guard let local, let sent = payload.extracted_text, sent.count < local.count,
+              local.hasPrefix(sent) else { return false }
+        var longer = payload
+        longer.extracted_text = String(local.prefix(sent.count + 1))
+        return try JSONEncoder().encode(longer).count > byteLimit
+    }
+
+    @MainActor
+    private static func encodeBounded(_ note: LordsDayNote) throws -> Bounded {
+        let limit = byteLimit
         let encoder = JSONEncoder()
         var payload = Self(
             service_date: SyncTimestamp.format(note.serviceDate),
@@ -505,7 +540,9 @@ struct LordsDayNoteSyncPayload: Codable {
             created_at: SyncTimestamp.format(note.createdAt)
         )
         let full = try encoder.encode(payload)
-        guard full.count > limit, let text = payload.extracted_text else { return full }
+        guard full.count > limit, let text = payload.extracted_text else {
+            return Bounded(data: full, originalBytes: full.count)
+        }
 
         payload.extracted_text = nil
         var best = try encoder.encode(payload)
@@ -524,7 +561,18 @@ struct LordsDayNoteSyncPayload: Codable {
                 upper = length - 1
             }
         }
-        return best
+        return Bounded(data: best, originalBytes: full.count)
+    }
+}
+
+/// A note whose `extracted_text` was cut to fit the sync payload cap (TKL-1111).
+struct LordsDayNoteTrim: Equatable, Sendable {
+    let noteId: String
+    let originalBytes: Int
+    let sentBytes: Int
+
+    var logMessage: String {
+        "lords_day_notes \(noteId): extracted_text trimmed to fit the sync cap, \(originalBytes) bytes -> \(sentBytes) bytes sent"
     }
 }
 
@@ -678,13 +726,15 @@ final class LordsDayNotesSyncAdapter: SyncTableAdapter {
         let createdAt = SyncTimestamp.parse(payload.created_at) ?? record.updatedAt
         let predicate = #Predicate<LordsDayNote> { $0.id == uuid }
         if let existing = try context.fetch(FetchDescriptor(predicate: predicate)).first {
+            // A copy trimmed at the cap must not cut the full text this device still has (TKL-1111).
+            let keepLocalText = try LordsDayNoteSyncPayload.wasTrimmed(payload, from: existing.extractedText)
             existing.applySynced(
                 serviceDate: serviceDate,
                 passageRef: payload.passage_ref,
                 sermonTitle: payload.sermon_title,
                 preacher: payload.preacher,
                 church: payload.church,
-                extractedText: payload.extracted_text,
+                extractedText: keepLocalText ? existing.extractedText : payload.extracted_text,
                 createdAt: createdAt,
                 updatedAt: record.updatedAt,
                 deletedAt: nil

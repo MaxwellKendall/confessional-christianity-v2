@@ -282,7 +282,7 @@ final class ReviewModel {
     /// What the notes named fills only what the person left empty.
     private func fillNote(from sermon: SermonDetails) {
         let photoDates = (try? CaptureDraft(noteId: note.id, root: root))?.photoDates ?? []
-        let changed = note.fill(with: sermon, photoDates: photoDates)
+        let changed = storeProvider().fill(note, with: sermon, photoDates: photoDates)
         // A date the notes name, even the Sunday already shown, is no longer a guess.
         if review.dateIsGuess, let raw = sermon.serviceDate, let read = isoServiceDay(raw),
            Calendar.current.isDate(read, inSameDayAs: note.serviceDate) {

@@ -144,6 +144,89 @@ struct LordsDaySyncTests {
         #expect(note.extractedText == text)
     }
 
+    @Test("a trimmed note reports its id and the original and sent byte counts (TKL-1111)")
+    func reportsTrimmedExtractedText() throws {
+        let text = String(repeating: "The Word preached. ", count: 4_000)
+        let note = LordsDayNote(serviceDate: ldStamp(0), sermonTitle: "Sermon", extractedText: text)
+        var trims: [LordsDayNoteTrim] = []
+        let payload = try LordsDayNoteSyncPayload.encode(note, onTrim: { trims.append($0) })
+        let trim = try #require(trims.first)
+        #expect(trims.count == 1)
+        #expect(trim.noteId == note.id.uuidString.lowercased())
+        #expect(trim.sentBytes == payload.count)
+        #expect(trim.originalBytes > 65_536)
+        #expect(trim.originalBytes > trim.sentBytes)
+        #expect(trim.logMessage.contains(trim.noteId))
+        #expect(trim.logMessage.contains("\(trim.originalBytes)"))
+        #expect(trim.logMessage.contains("\(trim.sentBytes)"))
+
+        let small = LordsDayNote(serviceDate: ldStamp(0), extractedText: "Short notes.")
+        _ = try LordsDayNoteSyncPayload.encode(small, onTrim: { trims.append($0) })
+        #expect(trims.count == 1)
+    }
+
+    @Test("a pulled note trimmed at the cap keeps the longer local text; other edits still apply (TKL-1111)")
+    func pulledTrimmedTextKeepsFullLocalText() throws {
+        let ctx = try makeLordsDayContext()
+        let text = String(repeating: "Grace upon grace. ", count: 4_000)
+        let note = LordsDayNote(
+            serviceDate: ldStamp(0), sermonTitle: "Old title", extractedText: text,
+            createdAt: ldStamp(0), updatedAt: ldStamp(1)
+        )
+        ctx.insert(note)
+
+        // Device B renames the note and pushes the trimmed copy it pulled.
+        let remote = LordsDayNote(
+            id: note.id, serviceDate: ldStamp(0), sermonTitle: "New title",
+            extractedText: text, createdAt: ldStamp(0), updatedAt: ldStamp(2)
+        )
+        let payload = try LordsDayNoteSyncPayload.encode(remote, onTrim: { _ in })
+        let sent = try #require(try JSONDecoder().decode(LordsDayNoteSyncPayload.self, from: payload).extracted_text)
+        #expect(sent.count < text.count)
+        let record = SyncRecord(
+            table: SyncTable.lordsDayNotes, id: note.id.uuidString.lowercased(),
+            payload: payload, updatedAt: ldStamp(2)
+        )
+        try LordsDayNotesSyncAdapter().apply(record, in: ctx)
+
+        #expect(note.extractedText == text)
+        #expect(note.sermonTitle == "New title")
+        #expect(note.updatedAt == ldStamp(2))
+    }
+
+    @Test("a pulled note that is shorter but under the cap replaces the local text (TKL-1111)")
+    func pulledShorterTextUnderCapWins() throws {
+        let ctx = try makeLordsDayContext()
+        let note = LordsDayNote(
+            serviceDate: ldStamp(0), extractedText: "Fear not. Be faithful unto death.",
+            createdAt: ldStamp(0), updatedAt: ldStamp(1)
+        )
+        ctx.insert(note)
+        let remote = LordsDayNote(
+            id: note.id, serviceDate: ldStamp(0), extractedText: "Fear not.",
+            createdAt: ldStamp(0), updatedAt: ldStamp(2)
+        )
+        let record = SyncRecord(
+            table: SyncTable.lordsDayNotes, id: note.id.uuidString.lowercased(),
+            payload: try LordsDayNoteSyncPayload.encode(remote), updatedAt: ldStamp(2)
+        )
+        try LordsDayNotesSyncAdapter().apply(record, in: ctx)
+        #expect(note.extractedText == "Fear not.")
+    }
+
+    @Test("filling sermon details stamps the note with the store's clock (TKL-1111)")
+    func fillUsesStoreClock() throws {
+        let ctx = try makeLordsDayContext()
+        let pinned = ldStamp(500)
+        let store = LordsDayStore(context: ctx, now: { pinned })
+        let note = LordsDayNote(serviceDate: ldStamp(0), createdAt: ldStamp(0), updatedAt: ldStamp(1))
+        try store.save(note)
+        let details = SermonDetails(title: "Smyrna", preacher: nil, passage: nil, church: nil, serviceDate: nil)
+        #expect(store.fill(note, with: details))
+        #expect(note.sermonTitle == "Smyrna")
+        #expect(note.updatedAt == pinned)
+    }
+
     @Test("successive note updates from the same clock millisecond advance on the wire")
     func sameMillisecondNoteUpdatesAdvance() throws {
         let ctx = try makeLordsDayContext()
