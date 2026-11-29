@@ -149,8 +149,10 @@ struct SermonCardView<Footer: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(binding.count).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1)
-                .accessibilityIdentifier("lordsDay.cardCount")
+            if !binding.count.isEmpty {
+                Text(binding.count).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1)
+                    .accessibilityIdentifier("lordsDay.cardCount")
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
@@ -344,14 +346,15 @@ extension SermonCardView where Footer == EmptyView {
 
 extension SermonCardView where Footer == EmptyView {
     /// Page `page` of a kept sermon.
-    init(sermon: ReelSermon, page: Int, large: Bool = false, resurfaced: Bool = false,
+    /// `showsCount` false drops "N of M" from the binding: the reel's top bar already says it (TKL-1122).
+    init(sermon: ReelSermon, page: Int, large: Bool = false, resurfaced: Bool = false, showsCount: Bool = true,
          onWholeSermon: (() -> Void)? = nil, hint: String? = nil, allowsNetwork: Bool = false,
          onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
         let card = sermon.card(atPage: page)
         let resurfaced = resurfaced && card != nil
         self.init(
             page: card.map(SermonPage.card) ?? .cover(SermonCover(sermon: sermon)),
-            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: sermon.countLabel(atPage: page),
+            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: showsCount ? sermon.countLabel(atPage: page) : "",
                                        eyebrow: resurfaced ? "FROM AN EARLIER SUNDAY" : nil),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
             readerSource: card.flatMap(sermon.readerSource(for:)),

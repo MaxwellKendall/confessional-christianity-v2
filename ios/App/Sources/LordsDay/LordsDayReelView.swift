@@ -2,9 +2,12 @@
 // card from every kept sermon, newest first, each sermon a cover then its
 // cards. Earlier sermons join the pager as you near its end (all from the
 // local store, so never a spinner). The top bar names the current sermon and
-// "date · N OF M"; the dot rail inside the card shows the current sermon's
-// cards, with faint marks for the sermons either side. Dragging on the rail
-// scrubs card by card across sermons, and only then a bubble names the sermon.
+// "date · N OF M"; the dot rail sits in the margin right of the card (TKL-1122,
+// design TKL-1121): at most eight dots of the current sermon in a sliding
+// window, with faint marks for the sermons either side. It shows while paging
+// or scrubbing and fades 1.5 s after (always shown under Reduce Motion).
+// Dragging on it scrubs card by card across sermons, and only then a bubble
+// names the sermon.
 import SwiftUI
 import SwiftData
 import DomainKit
@@ -43,8 +46,10 @@ struct LordsDayReelView: View {
     @State private var scrubStart: Int?
     @State private var bubbleVisible = false
     @State private var bubbleHide: Task<Void, Never>?
+    @State private var railVisible = true
+    @State private var railHide: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var safeInsets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
-    @Environment(\.colorScheme) private var colorScheme
 
     init(reel: LordsDayReel, start: ReelPosition, resurfaced: ReelPosition? = nil, thisWeek: ReelPosition? = nil,
          allowsNetwork: Bool = true, editsCards: Bool = false, generator: CardsGenerator? = nil,
@@ -76,10 +81,6 @@ struct LordsDayReelView: View {
     private var flat: Int { current ?? reel.flatIndex(of: start) }
     private var position: ReelPosition { window.position(at: flat) }
     private var sermon: ReelSermon? { window.sermons.indices.contains(position.sermon) ? window.sermons[position.sermon] : nil }
-    private var ink: Color {
-        guard let sermon else { return .white }
-        return Color(hex: LordsDayFeed.palette(sermon.palette(atPage: position.page), dark: colorScheme == .dark).ink)
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -88,7 +89,10 @@ struct LordsDayReelView: View {
                 pager
                 topBar
             }
-            .overlay(alignment: .trailing) { railWithBubble.padding(.trailing, 14 + 12) }
+            // Centred on the card beside it (the card's insets, in safe-area terms).
+            .overlay(alignment: .trailing) {
+                railWithBubble.padding(.top, 58).padding(.bottom, max(safeInsets.bottom, 18) - safeInsets.bottom)
+            }
             .overlay(alignment: .bottom) { undoBanner }
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations(path: $path)
@@ -100,8 +104,10 @@ struct LordsDayReelView: View {
                 }
             }
         }
+        .onAppear { showRail() }
         .onChange(of: current) { _, new in
             guard let new else { return }
+            showRail()
             let more = reel.sermonsToLoad(loaded: loaded, atFlat: new)
             if more > loaded { loaded = more }
             let pos = window.position(at: new)
@@ -321,6 +327,7 @@ struct LordsDayReelView: View {
             page: pos.page,
             large: true,
             resurfaced: isResurfaced,
+            showsCount: false,
             onWholeSermon: isResurfaced ? { jump(to: ReelPosition(sermon: pos.sermon, page: 0)) } : nil,
             allowsNetwork: allowsNetwork && index == flat,
             onEditDetails: pos.page == 0 ? {
@@ -331,7 +338,8 @@ struct LordsDayReelView: View {
             onDeleteSermon: { requestDeletion(sermon) },
             cardActions: cardActions(sermon, page: pos.page)
         )
-        .padding(EdgeInsets(top: safeInsets.top + 58, leading: 14, bottom: max(safeInsets.bottom, 18), trailing: 14))
+        // The right margin holds the rail, so it never covers the card (TKL-1122).
+        .padding(EdgeInsets(top: safeInsets.top + 58, leading: 6, bottom: max(safeInsets.bottom, 18), trailing: ReelDotRail.margin))
         .accessibilityIdentifier("lordsDay.reel.page.\(index)")
     }
 
@@ -385,20 +393,43 @@ struct LordsDayReelView: View {
 
     private var railWithBubble: some View {
         let rail = window.rail(at: position)
-        return ReelDotRail(rail: rail, ink: ink)
+        let shown = railVisible || reduceMotion || bubbleVisible
+        return ReelDotRail(rail: rail, animated: !reduceMotion)
             .overlay(alignment: .trailing) {
                 if bubbleVisible, let sermon {
                     ReelBubble(date: position.sermon == 0 ? "THIS WEEK" : sermon.dateCaps, title: sermon.title)
                         .fixedSize()
-                        .offset(x: -30, y: ReelDotRail.offset(of: rail))
+                        .offset(x: -(ReelDotRail.margin + 4), y: ReelDotRail.offset(of: rail))
                         .transition(.opacity)
                         .allowsHitTesting(false)
                 }
             }
+            .opacity(shown ? 1 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: shown)
             .gesture(scrub)
             .accessibilityElement()
-            .accessibilityLabel("Card \(position.page + 1) of \(rail.dots)")
+            .accessibilityLabel("Reel position")
+            .accessibilityValue("\(sermon?.title ?? ""), \(position.page + 1) of \(rail.dots)")
+            .accessibilityAdjustableAction { direction in
+                let step = direction == .increment ? 1 : direction == .decrement ? -1 : 0
+                let target = min(max(flat + step, 0), reel.pageCount - 1)
+                let more = reel.sermonsToLoad(loaded: loaded, atFlat: target)
+                if more > loaded { loaded = more }
+                current = min(target, window.pageCount - 1)
+            }
             .accessibilityIdentifier("lordsDay.reel.rail")
+    }
+
+    /// Shows the rail, then fades it 1.5 s after the last page change unless a scrub is under way.
+    private func showRail() {
+        railHide?.cancel()
+        railVisible = true
+        guard scrubStart == nil else { return }
+        railHide = Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled, scrubStart == nil else { return }
+            railVisible = false
+        }
     }
 
     private var scrub: some Gesture {
@@ -407,8 +438,10 @@ struct LordsDayReelView: View {
                 let from = scrubStart ?? flat
                 if scrubStart == nil {
                     scrubStart = from
+                    railHide?.cancel()
+                    railVisible = true
                     bubbleHide?.cancel()
-                    withAnimation(.easeOut(duration: 0.2)) { bubbleVisible = true }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { bubbleVisible = true }
                 }
                 // Load ahead so the scrub can run past what's on screen.
                 var target = ReelScrub.target(from: from, dragOffset: value.translation.height, pageCount: reel.pageCount)
@@ -419,7 +452,9 @@ struct LordsDayReelView: View {
             }
             .onEnded { _ in
                 scrubStart = nil
+                showRail()
                 bubbleHide?.cancel()
+                guard !reduceMotion else { bubbleVisible = false; return }
                 bubbleHide = Task {
                     try? await Task.sleep(for: .milliseconds(500))
                     guard !Task.isCancelled else { return }
@@ -441,38 +476,45 @@ private struct ScrubScroller: View {
     }
 }
 
-/// The app's DotRail (TKL-862) for the reel: a dot per page of the current sermon, the
-/// current one a longer pill, with two faint marks for the sermon before and after.
+/// The reel's DotRail (TKL-862, revised in TKL-1121): in the black margin right of the card, at most
+/// eight dots of the current sermon (the current one a longer gilt pill, smaller end dots where the
+/// sermon runs on), with two faint marks for the sermon before and after.
 struct ReelDotRail: View {
     let rail: ReelRail
-    let ink: Color
+    var animated = true
 
+    /// The margin right of the card that holds the rail and its scrub target.
+    static let margin: CGFloat = 30
     static let spacing: CGFloat = 7
     static let dot: CGFloat = 6
     static let on: CGFloat = 20
     static let near: CGFloat = 4
-    static let gap: CGFloat = 6
+    static let gap: CGFloat = 3
 
     var body: some View {
         VStack(spacing: Self.spacing) {
             if rail.hasPrevious { nearMarks; Color.clear.frame(width: 1, height: Self.gap) }
-            ForEach(0..<rail.dots, id: \.self) { k in
+            ForEach(Array(zip(rail.window, rail.windowDots)), id: \.0) { _, kind in
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(ink.opacity(k == rail.current ? 1 : 0.35))
-                    .frame(width: Self.dot, height: k == rail.current ? Self.on : Self.dot)
+                    .fill(kind == .current ? Color.ccGilt : Color.ccInk.opacity(kind == .more ? 0.36 : 0.55))
+                    .frame(width: Self.dot, height: kind == .current ? Self.on : Self.dot)
+                    .scaleEffect(kind == .more ? 0.65 : 1)
             }
-            if rail.hasNext { Color.clear.frame(width: 1, height: Self.gap); nearMarks }
+            Color.clear.frame(width: 1, height: Self.gap)
+            if rail.hasNext { nearMarks }
         }
-        .padding(.vertical, 10)
-        .frame(width: 24)
+        .padding(.vertical, 12)
+        .frame(width: Self.margin)
         .contentShape(Rectangle())
-        .animation(.easeOut(duration: 0.2), value: rail)
+        // The margin is always black: draw with the dark Chapel ink and gilt in either appearance.
+        .environment(\.colorScheme, .dark)
+        .animation(animated ? .easeOut(duration: 0.2) : nil, value: rail)
     }
 
     private var nearMarks: some View {
         VStack(spacing: Self.spacing) {
             ForEach(0..<2, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 2).fill(ink.opacity(0.18)).frame(width: Self.near, height: Self.near)
+                RoundedRectangle(cornerRadius: 2).fill(Color.ccInk.opacity(0.28)).frame(width: Self.near, height: Self.near)
             }
         }
     }
@@ -482,12 +524,14 @@ struct ReelDotRail: View {
         var items: [CGFloat] = []
         if rail.hasPrevious { items += [near * 2 + spacing, gap] }
         let first = items.count
-        items += (0..<rail.dots).map { $0 == rail.current ? on : dot }
-        if rail.hasNext { items += [gap, near * 2 + spacing] }
+        items += rail.windowDots.map { $0 == .current ? on : dot }
+        items += [gap]
+        if rail.hasNext { items += [near * 2 + spacing] }
         let total = items.reduce(0, +) + spacing * CGFloat(max(items.count - 1, 0))
+        let currentIndex = rail.current - rail.window.lowerBound
         var y: CGFloat = 0
         for (i, h) in items.enumerated() {
-            if i == first + rail.current { return y + h / 2 - total / 2 }
+            if i == first + currentIndex { return y + h / 2 - total / 2 }
             y += h + spacing
         }
         return 0

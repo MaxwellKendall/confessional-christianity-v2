@@ -685,7 +685,7 @@ private extension View {
 /// draws the landing page in that state from an in-memory store (this week's sermon is the
 /// Revelation 2:8-11 note; earlier ones are samples). `-LordsDayStackPage 4` puts the stack on that
 /// page; `-LordsDayStackSermon 2` starts the stack swiped to sermon 2 (TKL-1096); `-LordsDayReelAt 0:4` opens the reel at sermon 0, page 4; `-LordsDayReelBubble YES`
-/// shows the scrub bubble as if the rail were being dragged.
+/// shows the scrub bubble as if the rail were being dragged; `-LordsDayReelCards 22` pads this week's sermon to 22 cards.
 struct LordsDayLandingFixture: View {
     let scene: String
     @State private var reel = LordsDayReel(testSermonPageCounts: [])
@@ -830,6 +830,17 @@ struct LordsDayLandingFixture: View {
             quote.attribution = "Margaret Wilson"
             try! store.appendCard(to: note, kind: .keyPoint, body: "“Do not fear”: Christ walks among his lampstands; he is with us in his Church.")
             try! store.appendCard(to: note, kind: .verse, body: "", verseRef: "Matthew 16:24")
+            // `-LordsDayReelCards 22` pads the sermon to that many cards (a 23-page reel, TKL-1122), among
+            // them a Scripture quote that names its own reference and an unattributed one under the preacher.
+            let target = UserDefaults.standard.integer(forKey: "LordsDayReelCards")
+            for k in 6..<max(target, 6) {
+                switch k % 4 {
+                case 0: try! store.appendCard(to: note, kind: .quote, body: "Take up your cross, and follow me.", verseRef: "Matthew 16:24")
+                case 1: try! store.appendCard(to: note, kind: .quote, body: "A little faith is still faith in a great Christ.")
+                case 2: try! store.appendCard(to: note, kind: .keyPoint, body: "Christ knows our tribulation and our poverty, and calls us rich.")
+                default: try! store.appendCard(to: note, kind: .verse, body: "", verseRef: "Revelation 2:10")
+                }
+            }
         }
         let earlier: [(String, String)] = [
             ("Grace upon Grace", "John 1:14-18"), ("The Golden Chain", "Romans 8:28-30"),
