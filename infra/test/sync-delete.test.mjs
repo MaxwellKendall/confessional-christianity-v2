@@ -384,6 +384,135 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
     expect(roundTrips).toBeLessThan(400);
   });
 
+  // The verify probe (TKL-1091 round 2): rows spread over realistic notes, not packed into two containers.
+  function seedManyNotes(world, notes = 500, cardsPerNote = 3) {
+    const set = (pk, sk, extra = {}) => world.rows.set(JSON.stringify([pk, sk]), { pk, sk, ...extra });
+    const accountKey = `account#${departing}`;
+    let catalogRows = 0;
+    for (let n = 0; n < notes; n++) {
+      const id = `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, "0")}`;
+      set(accountKey, `owned_note#${id}`, { version: `o${n}` });
+      set(`note#${id}`, "access", { version: `a${n}`, owner: departing });
+      set(`note#${id}`, `row#lords_day_notes#${id}`);
+      set(`record#lords_day_notes#${id}`, "value", { payload: "{}" });
+      catalogRows++;
+      for (let c = 0; c < cardsPerNote; c++) {
+        set(`note#${id}`, `row#note_cards#${id}-${c}`);
+        set(`record#note_cards#${id}-${c}`, "value", { payload: "{}" });
+        catalogRows++;
+      }
+      set(accountKey, `change#${String(n).padStart(10, "0")}`);
+    }
+    set(accountKey, "sequence", { sequence: notes });
+    return catalogRows;
+  }
+
+  function withLatency(world, ms) {
+    let calls = 0;
+    for (const name of ["get", "queryPrefix", "putConditional", "remove", "removeMany", "commit"]) {
+      const orig = world.db[name].bind(world.db);
+      world.db[name] = async (...args) => {
+        calls++;
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        return orig(...args);
+      };
+    }
+    return () => calls;
+  }
+
+  it("deletes 2,000 catalog rows spread over 500 notes well inside one call at real per-call latency (TKL-1091)", async () => {
+    const world = createWorld();
+    expect(seedManyNotes(world)).toBe(2000);
+    // What one 1 ms timer really costs on this machine (often 2-3 ms on the loaded build Mac).
+    let probe = performance.now();
+    for (let i = 0; i < 50; i++) await new Promise((resolve) => setTimeout(resolve, 1));
+    const perCall = (performance.now() - probe) / 50;
+    const calls = withLatency(world, 1);
+
+    const started = performance.now();
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+    const elapsed = performance.now() - started;
+
+    expect([...world.rows.keys()].some((k) => k.includes("record#") || k.includes("row#"))).toBe(false);
+    expect(world.itemsFor(`account#${departing}`).map((i) => i.sk)).toEqual(["disabled"]);
+    // ~4,000 store calls. One after another that is a 4,000-call critical path: 40+ s at a real 10 ms per
+    // DynamoDB call (the verify probe). Working on notes in parallel, the critical path must be under 1,000
+    // calls (10 s at 10 ms each, well inside the 25 s timeout).
+    expect(calls()).toBeGreaterThan(3500);
+    expect(elapsed / perCall).toBeLessThan(1000);
+  });
+
+  it("stops before its deadline with a resumable 'not finished' error, and the retry finishes (TKL-1091)", async () => {
+    const world = createWorld();
+    seedManyNotes(world);
+    let calls = 0;
+    for (const name of ["get", "queryPrefix", "putConditional", "remove", "removeMany", "commit"]) {
+      const orig = world.db[name].bind(world.db);
+      world.db[name] = async (...args) => { calls++; return orig(...args); };
+    }
+    const handler = createDeleteHandler(world.db, { sleep: async () => {} });
+    // A 25 s budget where every store call costs 10 ms: ~2,500 calls fit, the account needs ~4,000.
+    const context = (budgetMs) => {
+      const start = calls;
+      return { getRemainingTimeInMillis: () => budgetMs - (calls - start) * 10 };
+    };
+
+    const first = context(25_000);
+    const error = await handler({ sub: departing, product: "confessional" }, first).catch((e) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe("SyncDeleteNotFinished");
+    expect(error.message).toMatch(/not finished/);
+    // It stopped with time to spare rather than being killed by the timeout.
+    expect(first.getRemainingTimeInMillis()).toBeGreaterThan(1000);
+    // Partway: sync is off, some notes are gone, others still indexed for the retry.
+    expect(await world.db.get(`account#${departing}`, "disabled")).toBeDefined();
+    const indexed = world.itemsFor(`account#${departing}`).filter((i) => i.sk.startsWith("owned_note#")).length;
+    expect(indexed).toBeGreaterThan(0);
+    expect(indexed).toBeLessThan(500);
+    // Every note still holding rows is still indexed, so nothing is orphaned.
+    for (const key of world.rows.keys()) {
+      const [pk, sk] = JSON.parse(key);
+      if (pk.startsWith("note#") && sk.startsWith("row#")) {
+        expect(await world.db.get(`account#${departing}`, `owned_note#${pk.slice("note#".length)}`)).toBeDefined();
+      }
+    }
+
+    // The caller (studio DeleteAccount) records the failure as pending and retries it; the retry finishes.
+    // Each retry makes progress and the account is gone within a few tries.
+    let result;
+    let remaining = indexed;
+    for (let attempt = 0; attempt < 5 && !result; attempt++) {
+      try {
+        result = await handler({ sub: departing, product: "confessional" }, context(25_000));
+      } catch (e) {
+        expect(e.name).toBe("SyncDeleteNotFinished");
+        const now = world.itemsFor(`account#${departing}`).filter((i) => i.sk.startsWith("owned_note#")).length;
+        expect(now).toBeLessThan(remaining);
+        remaining = now;
+      }
+    }
+    expect(result).toEqual({ ok: true, sub: departing });
+    expect([...world.rows.keys()].some((k) => k.includes("record#") || k.includes("row#"))).toBe(false);
+    expect(world.itemsFor(`account#${departing}`).map((i) => i.sk)).toEqual(["disabled"]);
+  });
+
+  it("finishes what is in flight and reports the first error when one container fails (TKL-1091)", async () => {
+    const world = createWorld();
+    seedManyNotes(world, 40, 1);
+    const orig = world.db.putConditional.bind(world.db);
+    world.db.putConditional = async (pk, sk, expected, value) => {
+      if (pk === "note#bbbbbbbb-bbbb-4bbb-8bbb-000000000007") throw new Error("boom");
+      return orig(pk, sk, expected, value);
+    };
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).rejects.toThrow("boom");
+    // The failed note keeps its rows and its index entry.
+    expect(world.itemsFor("note#bbbbbbbb-bbbb-4bbb-8bbb-000000000007").length).toBe(3);
+    expect(await world.db.get(`account#${departing}`, "owned_note#bbbbbbbb-bbbb-4bbb-8bbb-000000000007")).toBeDefined();
+    world.db.putConditional = orig;
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+    expect(world.itemsFor(`account#${departing}`).map((i) => i.sk)).toEqual(["disabled"]);
+  });
+
   it("refuses invalid sub or wrong product, and never deletes a child owned by someone else", async () => {
     const world = createWorld();
     await seedFullScenario(world);

@@ -7,6 +7,9 @@
 //    and delete owned_note#<id>.
 // 4. Atomically remove departing sub from other owners' child#<id>/access.guardians and delete member#<id>.
 // 5. Purge account#<sub>/change#* references and delete account#<sub>/sequence.
+// TKL-1091: children, notes, memberships and stream batches are worked on CONCURRENCY at a time, and the hook
+// checks its Lambda deadline between units of work. Short of time, it throws SyncDeleteNotFinished; the studio
+// caller records the deletion as pending and retries it (its next call or the 15-minute sweep), which resumes here.
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -14,6 +17,36 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_ATTEMPTS = 8;
 // One BatchWriteItem call (TKL-1091).
 const BATCH_SIZE = 25;
+// Containers in flight at once. Each owns disjoint keys, so their order doesn't matter.
+const CONCURRENCY = 16;
+// Stop starting new work with this much time left (a batch can spend ~2 s in retry backoff).
+const DEADLINE_MARGIN_MS = 5000;
+
+export class SyncDeleteNotFinished extends Error {
+  constructor() {
+    super("Sync deletion not finished before the deadline; retry to resume");
+    this.name = "SyncDeleteNotFinished";
+  }
+}
+
+// Runs fn over items, `limit` at a time. After the first failure no new item starts; the ones in flight finish,
+// then the first error is thrown, so nothing keeps running after the handler returns.
+async function forEachLimited(items, limit, fn) {
+  let next = 0;
+  let failure;
+  const worker = async () => {
+    while (failure === undefined && next < items.length) {
+      const item = items[next++];
+      try {
+        await fn(item);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  if (failure) throw failure.error;
+}
 
 const pkForUser = (sub) => `account#${sub}`;
 const pkForChild = (id) => `child#${id}`;
@@ -47,9 +80,10 @@ function chunks(items, size = BATCH_SIZE) {
 
 // Deletes in batches. Each chunk's record# values go before their row# catalog entries,
 // so an interrupted run never leaves a record without the catalog entry that finds it.
-async function deleteCatalogRows(db, containerPk) {
+async function deleteCatalogRows(db, containerPk, checkpoint) {
   const rows = await db.queryPrefix(containerPk, "row#");
   for (const chunk of chunks(rows)) {
+    checkpoint();
     const records = [];
     for (const row of chunk) {
       const rest = row.sk.slice("row#".length);
@@ -100,15 +134,16 @@ async function finalizeRetiredAccess(db, containerPk, kind, id, sleep) {
   throw new Error(`Contention finalizing ${kind} ${id}`);
 }
 
-async function deleteOwnedChildren(db, accountKey, subject, sleep) {
+async function deleteOwnedChildren(db, accountKey, subject, sleep, checkpoint) {
   const owned = await db.queryPrefix(accountKey, "owned#");
-  for (const entry of owned) {
+  await forEachLimited(owned, CONCURRENCY, async (entry) => {
+    checkpoint();
     const childId = entry.sk.slice("owned#".length);
     const childKey = pkForChild(childId);
     const retired = await retireOwnedAccess(db, childKey, subject, "child", childId, sleep);
 
     if (retired.state === "retired") {
-      await deleteCatalogRows(db, childKey);
+      await deleteCatalogRows(db, childKey, checkpoint);
       const guardians = [...new Set(Object.values(retired.access.guardians ?? {}))];
       for (const guardianSub of guardians) {
         await db.remove(pkForUser(guardianSub), `member#${childId}`);
@@ -117,35 +152,37 @@ async function deleteOwnedChildren(db, accountKey, subject, sleep) {
     } else {
       // "finalized" (a retry) or "missing" (access item lost): still purge any rows left behind
       // before dropping the index entry that is the only way to find them (TKL-1091).
-      await deleteCatalogRows(db, childKey);
+      await deleteCatalogRows(db, childKey, checkpoint);
     }
 
     await db.remove(accountKey, entry.sk);
-  }
+  });
 }
 
-async function deleteOwnedNotes(db, accountKey, subject, sleep) {
+async function deleteOwnedNotes(db, accountKey, subject, sleep, checkpoint) {
   const owned = await db.queryPrefix(accountKey, "owned_note#");
-  for (const entry of owned) {
+  await forEachLimited(owned, CONCURRENCY, async (entry) => {
+    checkpoint();
     const noteId = entry.sk.slice("owned_note#".length);
     const noteKey = pkForNote(noteId);
     const retired = await retireOwnedAccess(db, noteKey, subject, "note", noteId, sleep);
 
     if (retired.state === "retired") {
-      await deleteCatalogRows(db, noteKey);
+      await deleteCatalogRows(db, noteKey, checkpoint);
       await finalizeRetiredAccess(db, noteKey, "note", noteId, sleep);
     } else {
       // "finalized" or "missing": purge leftover rows before dropping the index entry (TKL-1091).
-      await deleteCatalogRows(db, noteKey);
+      await deleteCatalogRows(db, noteKey, checkpoint);
     }
 
     await db.remove(accountKey, entry.sk);
-  }
+  });
 }
 
-async function removeMemberships(db, accountKey, subject, sleep) {
+async function removeMemberships(db, accountKey, subject, sleep, checkpoint) {
   const memberships = await db.queryPrefix(accountKey, "member#");
-  for (const entry of memberships) {
+  await forEachLimited(memberships, CONCURRENCY, async (entry) => {
+    checkpoint();
     const childId = entry.sk.slice("member#".length);
     const childKey = pkForChild(childId);
     let done = false;
@@ -183,19 +220,21 @@ async function removeMemberships(db, accountKey, subject, sleep) {
     if (!done) {
       throw new Error(`Contention removing membership for child ${childId}`);
     }
-  }
+  });
 }
 
-async function purgeStream(db, accountKey) {
+async function purgeStream(db, accountKey, checkpoint) {
   const changes = await db.queryPrefix(accountKey, "change#");
-  for (const chunk of chunks(changes)) {
+  await forEachLimited(chunks(changes), CONCURRENCY, async (chunk) => {
+    checkpoint();
     await db.removeMany(chunk.map((entry) => ({ pk: accountKey, sk: entry.sk })));
-  }
+  });
+  checkpoint();
   await db.remove(accountKey, "sequence");
 }
 
 export function createDeleteHandler(db, { sleep = delay } = {}) {
-  return async (event) => {
+  return async (event, context) => {
     const subject = event?.sub;
     if (typeof subject !== "string" || !uuidPattern.test(subject)) {
       throw new Error("Invalid subject");
@@ -205,16 +244,20 @@ export function createDeleteHandler(db, { sleep = delay } = {}) {
     }
 
     const accountKey = pkForUser(subject);
+    const checkpoint = () => {
+      const left = context?.getRemainingTimeInMillis?.();
+      if (left !== undefined && left < DEADLINE_MARGIN_MS) throw new SyncDeleteNotFinished();
+    };
     // Step 1: disable account before enumerating data so in-flight pushes/pulls stop immediately.
     await ensureDisabled(db, accountKey);
     // Step 2: retire and purge owned children, their rows and co-guardian reverse memberships.
-    await deleteOwnedChildren(db, accountKey, subject, sleep);
+    await deleteOwnedChildren(db, accountKey, subject, sleep, checkpoint);
     // Step 3: retire and purge owned Lord's Day notes and their cards.
-    await deleteOwnedNotes(db, accountKey, subject, sleep);
+    await deleteOwnedNotes(db, accountKey, subject, sleep, checkpoint);
     // Step 4: remove departing subject from other owners' children atomically with member# entries.
-    await removeMemberships(db, accountKey, subject, sleep);
+    await removeMemberships(db, accountKey, subject, sleep, checkpoint);
     // Step 5: purge departing subject's change stream and sequence (keep disabled marker).
-    await purgeStream(db, accountKey);
+    await purgeStream(db, accountKey, checkpoint);
 
     return { ok: true, sub: subject };
   };
