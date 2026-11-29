@@ -32,7 +32,7 @@ final class LordsDayReelEditDetailsUITests: XCTestCase {
         let edit = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier == %@ OR label == %@", "lordsDay.cover.editDetails", "Edit sermon details")).firstMatch
         if edit.waitForExistence(timeout: 5) { edit.tap() }
-        else { app.staticTexts["Edit"].firstMatch.tap() }
+        else { app.staticTexts["Edit details"].firstMatch.tap() }
         let field = app.textFields["sermonDetails.title"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the details sheet didn't open")
         field.tap()

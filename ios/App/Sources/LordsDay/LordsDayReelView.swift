@@ -13,8 +13,13 @@ struct LordsDayReelView: View {
     let reel: LordsDayReel
     let start: ReelPosition
     var allowsNetwork = true
+    /// Each kept card offers Edit, Redraft and Remove (TKL-1114); off for fixtures not on the app's store.
+    var editsCards = false
+    /// Redraft's generator; nil hides Redraft.
+    var generator: CardsGenerator?
     var onPage: (ReelSermon, Int) -> Void = { _, _ in }
-    var onDetailsUpdated: () -> Void = {}
+    /// A sermon's details or one of its cards changed: rebuild the reel.
+    var onChanged: () -> Void = {}
     var onDeleted: (UUID) -> Void
     let onClose: () -> Void
 
@@ -25,6 +30,12 @@ struct LordsDayReelView: View {
     @State private var path = NavigationPath()
     @State private var editingNote: LordsDayNote?
     @State private var deletion: SermonDeletion?
+    @State private var editingCard: KeptCardEdit?
+    @State private var redrafting: Set<UUID> = []
+    @State private var redraftFailure: CardsGeneratorError?
+    @State private var removed: NoteCard?
+    @State private var removedHide: Task<Void, Never>?
+    @State private var cardActionFailed = false
     @State private var scrubStart: Int?
     @State private var bubbleVisible = false
     @State private var bubbleHide: Task<Void, Never>?
@@ -32,15 +43,18 @@ struct LordsDayReelView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     init(reel: LordsDayReel, start: ReelPosition, allowsNetwork: Bool = true,
+         editsCards: Bool = false, generator: CardsGenerator? = nil,
          onPage: @escaping (ReelSermon, Int) -> Void = { _, _ in },
-         onDetailsUpdated: @escaping () -> Void = {},
+         onChanged: @escaping () -> Void = {},
          onDeleted: @escaping (UUID) -> Void = { _ in },
          onClose: @escaping () -> Void) {
         self.reel = reel
         self.start = start
         self.allowsNetwork = allowsNetwork
+        self.editsCards = editsCards
+        self.generator = generator
         self.onPage = onPage
-        self.onDetailsUpdated = onDetailsUpdated
+        self.onChanged = onChanged
         self.onDeleted = onDeleted
         self.onClose = onClose
         let loaded = reel.sermonsToLoad(loaded: min(LordsDayReel.initialSermons, reel.sermons.count), through: start.sermon)
@@ -69,6 +83,7 @@ struct LordsDayReelView: View {
                 topBar
             }
             .overlay(alignment: .trailing) { railWithBubble.padding(.trailing, 14 + 12) }
+            .overlay(alignment: .bottom) { undoBanner }
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations(path: $path)
             .background {
@@ -95,18 +110,154 @@ struct LordsDayReelView: View {
             if UserDefaults.standard.bool(forKey: "LordsDayConfirmDelete"), position.page == 0, let sermon {
                 requestDeletion(sermon)
             }
+            // Screenshot hooks (TKL-1114), on a card page: `-LordsDayReelEditCard YES` opens its editor,
+            // `-LordsDayReelRedrafting YES` shows it redrafting, `-LordsDayReelRemoveCard YES` removes it (Undo showing).
+            let d = UserDefaults.standard
+            guard editsCards, let sermon, let card = sermon.card(atPage: position.page) else { return }
+            if d.bool(forKey: "LordsDayReelEditCard") { beginEdit(card.id, sermon: sermon, page: position.page) }
+            if d.bool(forKey: "LordsDayReelRedrafting") { redrafting.insert(card.id) }
+            if d.bool(forKey: "LordsDayReelRemoveCard") { remove(card.id, sermon: sermon) }
         }
         #endif
         .sheet(item: $editingNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
                 try sync.lordsDayStore(in: context).updateDetails(edit, for: note)
-                onDetailsUpdated()
+                onChanged()
+            }
+        }
+        .sheet(item: $editingCard) { edit in
+            KeptCardEditSheet(edit: edit) { kept in
+                let store = sync.lordsDayStore(in: context)
+                guard let card = try store.card(id: edit.id) else { return }
+                try store.editCard(card, to: kept)
+                onChanged()
+            }
+        }
+        .alert("Couldn't redraft the card", isPresented: Binding(
+            get: { redraftFailure != nil },
+            set: { if !$0 { redraftFailure = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(redraftFailure == .noCard
+                 ? "Nothing new came back for that card. The one you have is unchanged."
+                 : redraftFailure == .offline
+                 ? "You're offline. The card you have is unchanged."
+                 : "That card couldn't be drafted again. The one you have is unchanged.")
+        }
+        .alert("Couldn't change the card", isPresented: $cardActionFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
+        }
+    }
+
+    private func requestDeletion(_ sermon: ReelSermon, lastCard: Bool = false) {
+        deletion = SermonDeletion(id: sermon.id, title: sermon.title, date: sermon.serviceDate, cardCount: sermon.cardCount,
+                                  lastCard: lastCard)
+    }
+
+    // MARK: a kept card's actions (TKL-1114)
+
+    private func cardActions(_ sermon: ReelSermon, page: Int) -> KeptCardActions? {
+        guard editsCards, let card = sermon.card(atPage: page) else { return nil }
+        return KeptCardActions(
+            isRedrafting: redrafting.contains(card.id),
+            edit: { beginEdit(card.id, sermon: sermon, page: page) },
+            redraft: generator == nil ? nil : { redraft(card.id) },
+            remove: { remove(card.id, sermon: sermon) }
+        )
+    }
+
+    private func beginEdit(_ id: UUID, sermon: ReelSermon, page: Int) {
+        let store = sync.lordsDayStore(in: context)
+        guard let card = try? store.card(id: id), let note = try? store.note(id: card.noteId) else { return }
+        editingCard = KeptCardEdit(card: card, palette: sermon.palette(atPage: page), preacher: normalizedNoteField(note.preacher),
+                                   passage: normalizedNoteField(note.passageRef))
+    }
+
+    /// Asks for another card in this one's place from the kept note alone; on any failure the card stays.
+    private func redraft(_ id: UUID) {
+        guard let generator, !redrafting.contains(id) else { return }
+        let store = sync.lordsDayStore(in: context)
+        guard let card = try? store.card(id: id), let note = try? store.note(id: card.noteId),
+              let cards = try? store.cards(for: note),
+              let request = LordsDayRedraftRequest.keptCard(card, of: note, among: cards) else {
+            redraftFailure = .failed
+            return
+        }
+        redrafting.insert(id)
+        Task {
+            defer { redrafting.remove(id) }
+            do {
+                let kept = try KeptCard(redraft: try await generator.redraft(request))
+                let store = sync.lordsDayStore(in: context)
+                // Removed while it redrafted: nothing to replace.
+                guard let card = try store.card(id: id) else { return }
+                try store.editCard(card, to: kept)
+                onChanged()
+            } catch {
+                redraftFailure = (error as? CardsGeneratorError) ?? .failed
             }
         }
     }
 
-    private func requestDeletion(_ sermon: ReelSermon) {
-        deletion = SermonDeletion(id: sermon.id, title: sermon.title, date: sermon.serviceDate, cardCount: sermon.cardCount)
+    /// Remove with Undo; the last card asks first, since the sermon goes with it.
+    private func remove(_ id: UUID, sermon: ReelSermon) {
+        let store = sync.lordsDayStore(in: context)
+        guard let card = try? store.card(id: id), let note = try? store.note(id: card.noteId),
+              let live = try? store.cards(for: note) else { return }
+        if LordsDayStore.removingDropsSermon(remaining: live.count) {
+            requestDeletion(sermon, lastCard: true)
+            return
+        }
+        do {
+            try store.removeCard(card)
+        } catch {
+            cardActionFailed = true
+            return
+        }
+        withAnimation(.easeOut(duration: 0.2)) { removed = card }
+        removedHide?.cancel()
+        removedHide = Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { removed = nil }
+        }
+        onChanged()
+    }
+
+    private func undoRemove() {
+        guard let card = removed else { return }
+        removedHide?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { removed = nil }
+        do {
+            try sync.lordsDayStore(in: context).restoreCard(card)
+            onChanged()
+        } catch {
+            cardActionFailed = true
+        }
+    }
+
+    @ViewBuilder private var undoBanner: some View {
+        if removed != nil {
+            HStack(spacing: 12) {
+                Text("Card removed").font(.ccUI(14, weight: .medium))
+                Spacer(minLength: 8)
+                Button("Undo", action: undoRemove)
+                    .font(.ccUI(14, weight: .semibold))
+                    .foregroundStyle(.ccGilt)
+                    .accessibilityIdentifier("lordsDay.reel.undoRemove")
+            }
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 18)
+            .frame(height: 48)
+            .background(Color.black.opacity(0.82), in: Capsule())
+            .padding(.horizontal, 28)
+            .padding(.bottom, max(safeInsets.bottom, 18) + 64)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityIdentifier("lordsDay.reel.removedBanner")
+        }
     }
 
     // MARK: pager
@@ -168,7 +319,8 @@ struct LordsDayReelView: View {
                     editingNote = note
                 }
             } : nil,
-            onDeleteSermon: { requestDeletion(sermon) }
+            onDeleteSermon: { requestDeletion(sermon) },
+            cardActions: cardActions(sermon, page: pos.page)
         )
         .padding(EdgeInsets(top: safeInsets.top + 58, leading: 14, bottom: max(safeInsets.bottom, 18), trailing: 14))
         .accessibilityIdentifier("lordsDay.reel.page.\(index)")
@@ -347,9 +499,15 @@ struct SermonDeletion {
     let title: String
     let date: Date
     let cardCount: Int
+    /// Removing a sermon's only card (TKL-1114): the sermon goes with it.
+    var lastCard = false
+
+    var alertTitle: String { lastCard ? "Remove the last card?" : "Delete sermon?" }
+    var confirmTitle: String { lastCard ? "Remove card and sermon" : "Delete sermon" }
 
     var message: String {
         let day = date.formatted(date: .long, time: .omitted)
+        if lastCard { return "\(title) · \(day)\n\nIt's this sermon's only card, so the sermon leaves your stack too." }
         let cards = cardCount == 1 ? "1 card will also be deleted." : "All \(cardCount) cards will also be deleted."
         return "\(title) · \(day)\n\n\(cards)"
     }
@@ -364,11 +522,11 @@ struct ConfirmSermonDeletion: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Delete sermon?", isPresented: Binding(
+            .alert(target?.alertTitle ?? "Delete sermon?", isPresented: Binding(
                 get: { target != nil },
                 set: { if !$0 { target = nil } }
             ), presenting: target) { sermon in
-                Button("Delete sermon", role: .destructive) {
+                Button(sermon.confirmTitle, role: .destructive) {
                     do {
                         let store = sync.lordsDayStore(in: context)
                         if let note = try store.note(id: sermon.id) { try store.removeNote(note) }

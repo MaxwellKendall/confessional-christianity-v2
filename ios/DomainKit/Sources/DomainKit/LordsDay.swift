@@ -126,7 +126,7 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public enum LordsDayError: Error, Equatable { case invalidVerse, invalidOrder, invalidPassage }
+public enum LordsDayError: Error, Equatable { case invalidVerse, invalidOrder, invalidPassage, emptyCard, cardNotRemoved }
 
 /// Sunday selects the first card; Monday through Saturday advance and clamp.
 /// A new Sunday belongs to a new week. Calendar days, rather than seconds, handle DST.
@@ -359,6 +359,49 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         try context.fetch(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.deletedAt == nil }))
     }
     func allCards() throws -> [NoteCard] { try context.fetch(FetchDescriptor<NoteCard>()) }
+
+    /// A kept card changed after keep (TKL-1114): an edit from the reel's card editor, or a
+    /// redraft (`KeptCard(redraft:)`, unedited). Validated first; saves and syncs as an upsert.
+    public func editCard(_ card: NoteCard, to kept: KeptCard) throws {
+        let body = kept.kind == .verse ? "" : kept.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let verseRef = kept.kind == .verse ? normalizedNoteField(kept.verseRef) : nil
+        if kept.kind != .verse && body.isEmpty { throw LordsDayError.emptyCard }
+        try validate(kind: kept.kind, body: body, verseRef: kept.kind == .verse ? (verseRef ?? "") : nil)
+        let ts = stampedNow(after: card.updatedAt)
+        card.update(kind: kept.kind, body: body, verseRef: verseRef, updatedAt: ts)
+        card.attribution = kept.kind == .quote ? kept.attribution : nil
+        card.editedByUser = kept.editedByUser
+        try enqueueCardUpsert(card)
+        try context.save()
+        if syncSubject != nil { onLocalWrite?() }
+    }
+
+    /// Undo of a removed kept card (TKL-1114): a copy goes back in the same place on the
+    /// insert path (the removed row's tombstone stands, so devices never revive a delete).
+    @discardableResult public func restoreCard(_ removed: NoteCard) throws -> NoteCard {
+        guard removed.deletedAt != nil else { throw LordsDayError.cardNotRemoved }
+        let ts = stampedNow(after: removed.updatedAt)
+        let copy = NoteCard(
+            noteId: removed.noteId, userId: removed.userId, kind: removed.kind, body: removed.body, verseRef: removed.verseRef,
+            position: removed.position, attribution: removed.attribution, palette: removed.palette,
+            editedByUser: removed.editedByUser, now: ts
+        )
+        // Same position as the cards beside it: break the tie on creation so it sorts back in place.
+        copy.createdAt = removed.createdAt
+        context.insert(copy)
+        try enqueueCardUpsert(copy)
+        try context.save()
+        if syncSubject != nil { onLocalWrite?() }
+        return copy
+    }
+
+    /// A live card by id.
+    public func card(id: UUID) throws -> NoteCard? {
+        try context.fetch(FetchDescriptor<NoteCard>()).first { $0.id == id && $0.deletedAt == nil }
+    }
+
+    /// Removing a kept card that leaves none drops the sermon (TKL-1114), so it asks first.
+    public static func removingDropsSermon(remaining: Int) -> Bool { remaining <= 1 }
 
     public func removeCard(_ card: NoteCard) throws {
         let ts = stampedNow(after: card.updatedAt)

@@ -103,6 +103,7 @@
 		F6B941A744D11BA50D05F8DE /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0DEE3A1FB42239248ABA0E9F /* Cinzel-Regular.ttf */; };
 		F6BD68695901B958DA0164D7 /* BatchImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB001545AD08CE9E2B986E27 /* BatchImportView.swift */; };
 		F9A6A194E510D0FB131952FF /* ReflectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826FFB63796815E34180F9FC /* ReflectionDetailView.swift */; };
+		FA0B96C10D7C9DC91E92D7F7 /* CardEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD976A97671B9724E12BA8AD /* CardEditor.swift */; };
 		FF630E068B55F6BCC10ECE07 /* SearchRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1355BBE9BF8900B5FE2A2F86 /* SearchRoute.swift */; };
 /* End PBXBuildFile section */
 
@@ -199,6 +200,7 @@
 		A968AF70AD49E41C42492E83 /* DomainKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DomainKit; path = ../DomainKit; sourceTree = SOURCE_ROOT; };
 		AA107B8B544A9F504E2D6E4F /* SiteHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteHeaderView.swift; sourceTree = "<group>"; };
 		AB7F70EE071B78E71DA8082E /* SignInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInSheet.swift; sourceTree = "<group>"; };
+		AD976A97671B9724E12BA8AD /* CardEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEditor.swift; sourceTree = "<group>"; };
 		AFC0F6EBEA55CD22AC8831B1 /* FloatingTabBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTabBarView.swift; sourceTree = "<group>"; };
 		B1E2539D38EE0CFDBF173259 /* VerseReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseReaderView.swift; sourceTree = "<group>"; };
 		B311EBE166E5671F929E97A1 /* AppDestinations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDestinations.swift; sourceTree = "<group>"; };
@@ -410,6 +412,7 @@
 				B457BF311BED9BFB4321BC0F /* CameraController.swift */,
 				DFB100594401DF03A33600E0 /* CaptureModel.swift */,
 				E00C25ED916B66A447B8C411 /* CaptureView.swift */,
+				AD976A97671B9724E12BA8AD /* CardEditor.swift */,
 				52EFEC9F374B7B3FE8384E73 /* CardsGenerator.swift */,
 				8E2259E4F77065489C79EEE1 /* EditSermonDetailsSheet.swift */,
 				0BF4EBFFAF6B1CC5D8878AFE /* JournalSermonView.swift */,
@@ -717,6 +720,7 @@
 				8B6C145E341F77C8E643D573 /* CameraController.swift in Sources */,
 				E05748719EA05C3738219BC2 /* CaptureModel.swift in Sources */,
 				D0AEC860FC03BD3CCA1EC43C /* CaptureView.swift in Sources */,
+				FA0B96C10D7C9DC91E92D7F7 /* CardEditor.swift in Sources */,
 				7B246BA5EFD0AB22AE029116 /* CardsGenerator.swift in Sources */,
 				735B92C856F999EE4F7294F6 /* CatechismTabView.swift in Sources */,
 				D7FD205440856F87ABC90190 /* ClauseLabel.swift in Sources */,

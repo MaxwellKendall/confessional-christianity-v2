@@ -52,6 +52,8 @@ struct SermonCardView<Footer: View>: View {
     /// Opens the focused details sheet for a kept sermon's cover card (TKL-1085).
     var onEditDetails: (() -> Void)?
     var onDeleteSermon: (() -> Void)?
+    /// A kept card's own actions in the reel (TKL-1114): Edit, Redraft (nil when it can't) and Remove.
+    var cardActions: KeptCardActions?
     /// Replaces Read and Share (the draft cover's Review button).
     let footerOverride: Footer?
     @State private var verseText: String?
@@ -60,12 +62,13 @@ struct SermonCardView<Footer: View>: View {
 
     init(page: SermonPage, binding: SermonCardBinding, palette: QuoteCardPalette, large: Bool = false, hint: String? = nil,
          allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareText: String? = nil,
-         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil,
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil,
          @ViewBuilder footer: () -> Footer) {
         self.page = page; self.binding = binding; self.palette = palette; self.large = large; self.hint = hint
         self.allowsNetwork = allowsNetwork; self.readerSource = readerSource; self.coverShareText = coverShareText
         self.onEditDetails = onEditDetails
         self.onDeleteSermon = onDeleteSermon
+        self.cardActions = cardActions
         self.footerOverride = footer()
         if case .card(let card) = page {
             _verseText = State(initialValue: card.verseOsis.flatMap(bundledEsvText).flatMap(Self.nonEmpty))
@@ -154,9 +157,14 @@ struct SermonCardView<Footer: View>: View {
                 if let who = cover.who { Text(who).font(.system(size: 13)).foregroundStyle(muted).padding(.top, 6) }
             }
         case .card(let card):
-            VStack(alignment: .leading, spacing: 0) {
-                kindLabel(card.kind).padding(.bottom, 16)
-                content(card)
+            if cardActions?.isRedrafting == true {
+                RedraftShimmerBody(kindLabel: card.kind.label, ink: ink, accent: accent, muted: muted)
+                    .accessibilityIdentifier("lordsDay.card.redrafting")
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    kindLabel(card.kind).padding(.bottom, 16)
+                    content(card)
+                }
             }
         }
     }
@@ -223,7 +231,7 @@ struct SermonCardView<Footer: View>: View {
                             .accessibilityIdentifier("lordsDay.read")
                     }
                     if card == nil, let onEditDetails {
-                        Button(action: onEditDetails) { pill("Edit", systemImage: "pencil") }
+                        Button(action: onEditDetails) { pill("Edit details", systemImage: "pencil") }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Edit sermon details")
                             .accessibilityIdentifier("lordsDay.cover.editDetails")
@@ -237,6 +245,23 @@ struct SermonCardView<Footer: View>: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Sermon actions")
                         .accessibilityIdentifier("lordsDay.reel.sermonActions")
+                    }
+                    if card != nil, let cardActions, !cardActions.isRedrafting {
+                        Button(action: cardActions.edit) { pill("Edit", systemImage: "pencil") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Edit this card")
+                            .accessibilityIdentifier("lordsDay.card.edit")
+                        Menu {
+                            if let redraft = cardActions.redraft {
+                                Button("Redraft", systemImage: "arrow.triangle.2.circlepath", action: redraft)
+                            }
+                            Button("Remove card", systemImage: "trash", role: .destructive, action: cardActions.remove)
+                        } label: {
+                            pill("", systemImage: "ellipsis")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Card actions")
+                        .accessibilityIdentifier("lordsDay.card.actions")
                     }
                     shareButton.accessibilityLabel("Share this card")
                 }
@@ -277,17 +302,17 @@ struct SermonCardView<Footer: View>: View {
 extension SermonCardView where Footer == EmptyView {
     init(page: SermonPage, binding: SermonCardBinding, palette: QuoteCardPalette, large: Bool = false, hint: String? = nil,
          allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareText: String? = nil,
-         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil) {
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
         self.init(page: page, binding: binding, palette: palette, large: large, hint: hint, allowsNetwork: allowsNetwork,
                   readerSource: readerSource, coverShareText: coverShareText, onEditDetails: onEditDetails,
-                  onDeleteSermon: onDeleteSermon) { EmptyView() }
+                  onDeleteSermon: onDeleteSermon, cardActions: cardActions) { EmptyView() }
     }
 }
 
 extension SermonCardView where Footer == EmptyView {
     /// Page `page` of a kept sermon.
     init(sermon: ReelSermon, page: Int, large: Bool = false, hint: String? = nil, allowsNetwork: Bool = false,
-         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil) {
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
         let card = sermon.card(atPage: page)
         self.init(
             page: card.map(SermonPage.card) ?? .cover(SermonCover(sermon: sermon)),
@@ -296,9 +321,19 @@ extension SermonCardView where Footer == EmptyView {
             readerSource: card.flatMap(sermon.readerSource(for:)),
             coverShareText: page == 0 ? [sermon.title, sermon.meta].compactMap { $0 }.joined(separator: "\n") : nil,
             onEditDetails: page == 0 ? onEditDetails : nil,
-            onDeleteSermon: page == 0 ? onDeleteSermon : nil
+            onDeleteSermon: page == 0 ? onDeleteSermon : nil,
+            cardActions: page == 0 ? nil : cardActions
         )
     }
+}
+
+/// What a kept card's Edit, Redraft and Remove do (TKL-1114).
+struct KeptCardActions {
+    var isRedrafting = false
+    let edit: () -> Void
+    /// Nil hides Redraft.
+    let redraft: (() -> Void)?
+    let remove: () -> Void
 }
 
 struct SermonPill: View {

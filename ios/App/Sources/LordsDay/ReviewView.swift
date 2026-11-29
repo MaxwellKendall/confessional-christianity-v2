@@ -633,21 +633,7 @@ private struct ReviewCardView: View {
     private var muted: Color { Color(hex: palette.muted) }
     private var frame: Color { Color(hex: palette.frame) }
 
-    private var canSaveEdit: Bool {
-        if editKind == .verse {
-            if case .valid = validateSermonPassage(editVerseRef) { return true }
-            return false
-        }
-        return !editWords.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var verseEditError: String? {
-        guard editKind == .verse else { return nil }
-        let trimmed = editVerseRef.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        if case .invalid(let msg) = validateSermonPassage(trimmed) { return msg }
-        return nil
-    }
+    private var canSaveEdit: Bool { CardEditorFields.canSave(kind: editKind, words: editWords, verseRef: editVerseRef) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -731,79 +717,8 @@ private struct ReviewCardView: View {
 
     private var inPlaceEditor: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
-                    ForEach(CardKind.allCases, id: \.self) { kind in
-                        Button {
-                            editKind = kind
-                        } label: {
-                            Text(kind.label)
-                                .font(.ccUI(12, weight: editKind == kind ? .semibold : .regular))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(editKind == kind ? ink : ink.opacity(0.10), in: Capsule())
-                                .foregroundStyle(editKind == kind ? field : ink)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                if editKind == .verse {
-                    Text("Reference")
-                        .font(.ccUI(11.5, weight: .medium))
-                        .foregroundStyle(muted)
-                    TextField("e.g. Revelation 2:10", text: $editVerseRef)
-                        .font(.ccUI(16))
-                        .foregroundStyle(ink)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                        .focused($editFocused)
-                        .padding(10)
-                        .background(ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(frame, lineWidth: 1))
-                        .accessibilityIdentifier("review.edit.verseRef")
-                    if let verseEditError {
-                        Text(verseEditError)
-                            .font(.ccUI(12))
-                            .foregroundStyle(.ccDanger)
-                    }
-                    Button(action: onPickVerse) {
-                        Label("Pick in Bible", systemImage: "book")
-                            .font(.ccUI(13, weight: .semibold))
-                            .foregroundStyle(accent)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 2)
-                } else {
-                    Text("Text")
-                        .font(.ccUI(11.5, weight: .medium))
-                        .foregroundStyle(muted)
-                    TextField("Card words", text: $editWords, axis: .vertical)
-                        .font(.ccBody(17))
-                        .lineSpacing(3)
-                        .lineLimit(3...6)
-                        .foregroundStyle(ink)
-                        .focused($editFocused)
-                        .padding(10)
-                        .background(ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(frame, lineWidth: 1))
-                        .accessibilityIdentifier("review.edit.words")
-
-                    if editKind == .quote {
-                        Text("Who said it")
-                            .font(.ccUI(11.5, weight: .medium))
-                            .foregroundStyle(muted)
-                        TextField("Preacher or author", text: $editAttribution)
-                            .font(.ccUI(15))
-                            .foregroundStyle(ink)
-                            .textInputAutocapitalization(.words)
-                            .padding(10)
-                            .background(ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(frame, lineWidth: 1))
-                            .accessibilityIdentifier("review.edit.attribution")
-                    }
-                }
-            }
+            CardEditorFields(kind: $editKind, words: $editWords, attribution: $editAttribution, verseRef: $editVerseRef,
+                             focused: $editFocused, colors: CardEditorColors(palette), onPickVerse: onPickVerse)
         }
     }
 
@@ -925,44 +840,6 @@ private struct ReviewCardView: View {
 
     private func osis(_ ref: String) -> String? {
         ReaderChapter.chapterOSIS(for: ref) != nil ? ref : citationToOsis(ref)
-    }
-}
-
-/// Shimmer placeholder inside a card while it redrafts; sibling cards stay interactive.
-private struct RedraftShimmerBody: View {
-    let kindLabel: String
-    let ink: Color
-    let accent: Color
-    let muted: Color
-    @State private var pulse = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Spacer(minLength: 0)
-            Text(kindLabel)
-                .font(.ccDisplay(10.5))
-                .tracking(10.5 * 0.22)
-                .textCase(.uppercase)
-                .foregroundStyle(accent)
-            ForEach([0.90, 0.75, 0.55], id: \.self) { fraction in
-                GeometryReader { geo in
-                    Capsule()
-                        .fill(ink.opacity(pulse ? 0.18 : 0.08))
-                        .frame(width: geo.size.width * fraction)
-                }
-                .frame(height: 15)
-            }
-            Text("Redrafting from your notes…")
-                .font(.ccUI(13))
-                .foregroundStyle(muted)
-                .padding(.top, 6)
-            Spacer(minLength: 0)
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
-        }
     }
 }
 

@@ -79,7 +79,8 @@ struct LordsDayTabView: View {
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in
             LordsDayReelView(reel: reel, start: opening.position, allowsNetwork: scenePhase == .active,
-                             onPage: remember, onDetailsUpdated: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
+                             editsCards: true, generator: makeGenerator(),
+                             onPage: remember, onChanged: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
         }
         .sheet(item: $editingSermonNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
@@ -99,7 +100,9 @@ struct LordsDayTabView: View {
                     try? await Task.sleep(for: .milliseconds(250))
                     refresh()
                 }
-                if reel.sermons.indices.contains(n) { reelStart = ReelOpening(position: ReelPosition(sermon: n, page: 0)) }
+                // `-LordsDayOpenReelPage P` opens it on that page instead (TKL-1114).
+                let page = UserDefaults.standard.integer(forKey: "LordsDayOpenReelPage")
+                if reel.sermons.indices.contains(n) { reelStart = ReelOpening(position: ReelPosition(sermon: n, page: page)) }
             }
         }
         #endif

@@ -191,6 +191,38 @@ public struct KeptCard: Equatable, Sendable {
     }
 }
 
+extension KeptCard {
+    /// A redraft reply (TKL-1053) as a card: the review's replacement and a kept card's (TKL-1114).
+    public init(redraft draft: DraftCardPayload) throws {
+        guard let kind = CardKind(rawValue: draft.kind) else { throw LordsDayReviewError.noSuchCard }
+        let reference = normalizedNoteField(draft.osis) ?? normalizedNoteField(draft.reference)
+        if kind == .verse && reference == nil { throw LordsDayReviewError.verseNeedsReference }
+        let words = kind == .verse ? "" : (draft.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if kind != .verse && words.isEmpty { throw LordsDayReviewError.versesHaveNoWords }
+        self.init(kind: kind, body: words, verseRef: kind == .verse ? reference : nil,
+                  attribution: kind == .quote ? draft.attribution : nil, editedByUser: false)
+    }
+}
+
+extension LordsDayRedraftRequest {
+    /// Redrafting a card after its sermon is kept (TKL-1114). The review's page transcriptions
+    /// live only in memory and are gone after keep, so this needs only the kept note: its typed
+    /// notes when it has them, else the sermon's own kept cards, one per line. Every kept card
+    /// goes in `avoid`, so the answer is a new one. Nil when there is nothing to send.
+    @MainActor public static func keptCard(_ card: NoteCard, of note: LordsDayNote, among cards: [NoteCard]) -> LordsDayRedraftRequest? {
+        let fingerprints = cards.map { $0.kind == .verse ? ($0.verseRef ?? "") : $0.body }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard let text = normalizedNoteField(note.extractedText) ?? normalizedNoteField(fingerprints.joined(separator: "\n")) else {
+            return nil
+        }
+        return LordsDayRedraftRequest(
+            extractedText: text, kind: card.kind, avoid: fingerprints,
+            passage: normalizedNoteField(note.passageRef), title: normalizedNoteField(note.sermonTitle),
+            preacher: normalizedNoteField(note.preacher)
+        )
+    }
+}
+
 public struct LordsDayReview: Codable, Equatable, Sendable {
     public enum Phase: String, Codable, Sendable {
         /// Nothing has been sent yet.
@@ -552,16 +584,12 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     /// work, not the reader's, so `editedByUser` is cleared and `redrafted` is set.
     public mutating func replace(_ id: String, with draft: DraftCardPayload) throws {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { throw LordsDayReviewError.noSuchCard }
-        guard let kind = CardKind(rawValue: draft.kind) else { throw LordsDayReviewError.noSuchCard }
-        let reference = normalizedNoteField(draft.osis) ?? normalizedNoteField(draft.reference)
-        if kind == .verse && reference == nil { throw LordsDayReviewError.verseNeedsReference }
-        let words = kind == .verse ? "" : (draft.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if kind != .verse && words.isEmpty { throw LordsDayReviewError.versesHaveNoWords }
+        let kept = try KeptCard(redraft: draft)
         var card = cards[index]
-        card.kind = kind
-        card.words = words
-        card.verseRef = kind == .verse ? reference : nil
-        card.attribution = kind == .quote ? draft.attribution : nil
+        card.kind = kept.kind
+        card.words = kept.body
+        card.verseRef = kept.verseRef
+        card.attribution = kept.attribution
         card.editedByUser = false
         card.redrafted = true
         cards[index] = card
