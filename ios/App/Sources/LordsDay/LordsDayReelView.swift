@@ -12,6 +12,10 @@ import DomainKit
 struct LordsDayReelView: View {
     let reel: LordsDayReel
     let start: ReelPosition
+    /// A resurfaced line's page, drawn with the "From an earlier Sunday" binding (TKL-1073).
+    var resurfaced: ReelPosition?
+    /// This week's card, for the top bar's "This week" when the reel opened on an earlier sermon.
+    var thisWeek: ReelPosition?
     var allowsNetwork = true
     /// Each kept card offers Edit, Redraft and Remove (TKL-1114); off for fixtures not on the app's store.
     var editsCards = false
@@ -42,14 +46,16 @@ struct LordsDayReelView: View {
     @State private var safeInsets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
     @Environment(\.colorScheme) private var colorScheme
 
-    init(reel: LordsDayReel, start: ReelPosition, allowsNetwork: Bool = true,
-         editsCards: Bool = false, generator: CardsGenerator? = nil,
+    init(reel: LordsDayReel, start: ReelPosition, resurfaced: ReelPosition? = nil, thisWeek: ReelPosition? = nil,
+         allowsNetwork: Bool = true, editsCards: Bool = false, generator: CardsGenerator? = nil,
          onPage: @escaping (ReelSermon, Int) -> Void = { _, _ in },
          onChanged: @escaping () -> Void = {},
          onDeleted: @escaping (UUID) -> Void = { _ in },
          onClose: @escaping () -> Void) {
         self.reel = reel
         self.start = start
+        self.resurfaced = resurfaced
+        self.thisWeek = thisWeek
         self.allowsNetwork = allowsNetwork
         self.editsCards = editsCards
         self.generator = generator
@@ -309,10 +315,13 @@ struct LordsDayReelView: View {
     private func page(_ index: Int) -> some View {
         let pos = window.position(at: index)
         let sermon = window.sermons[pos.sermon]
+        let isResurfaced = pos == resurfaced
         return SermonCardView(
             sermon: sermon,
             page: pos.page,
             large: true,
+            resurfaced: isResurfaced,
+            onWholeSermon: isResurfaced ? { jump(to: ReelPosition(sermon: pos.sermon, page: 0)) } : nil,
             allowsNetwork: allowsNetwork && index == flat,
             onEditDetails: pos.page == 0 ? {
                 if let note = try? sync.lordsDayStore(in: context).note(id: sermon.id) {
@@ -326,6 +335,13 @@ struct LordsDayReelView: View {
         .accessibilityIdentifier("lordsDay.reel.page.\(index)")
     }
 
+    /// Scrolls the pager to `target`, loading sermons up to it first.
+    private func jump(to target: ReelPosition) {
+        let more = reel.sermonsToLoad(loaded: loaded, through: target.sermon)
+        if more > loaded { loaded = more }
+        withAnimation(.easeInOut(duration: 0.35)) { current = reel.flatIndex(of: target) }
+    }
+
     // MARK: top bar
 
     private var topBar: some View {
@@ -337,12 +353,21 @@ struct LordsDayReelView: View {
                     .id(sermon?.id)
                     .transition(.opacity.combined(with: .offset(y: 4)))
                     .accessibilityIdentifier("lordsDay.reel.title")
-                Text(window.topBarSubtitle(position))
+                Text(position == resurfaced ? "FROM AN EARLIER SUNDAY" : window.topBarSubtitle(position))
                     .font(.ccDisplay(12)).tracking(12 * 0.16).opacity(0.85)
                     .accessibilityIdentifier("lordsDay.reel.subtitle")
             }
             .animation(.easeOut(duration: 0.45), value: sermon?.id)
             Spacer(minLength: 12)
+            if let thisWeek, position.sermon != thisWeek.sermon {
+                Button { jump(to: thisWeek) } label: {
+                    Text("This week").font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 12)
+                        .frame(height: 34)
+                        .background(Color.white.opacity(0.16), in: Capsule())
+                }
+                .accessibilityIdentifier("lordsDay.reel.thisWeek")
+            }
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 15, weight: .semibold))
                     .frame(width: 34, height: 34)

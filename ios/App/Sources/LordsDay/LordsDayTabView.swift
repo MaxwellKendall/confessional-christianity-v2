@@ -78,7 +78,8 @@ struct LordsDayTabView: View {
             })
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in
-            LordsDayReelView(reel: reel, start: opening.position, allowsNetwork: scenePhase == .active,
+            LordsDayReelView(reel: reel, start: opening.position, resurfaced: opening.resurfaced, thisWeek: opening.thisWeek,
+                             allowsNetwork: scenePhase == .active,
                              editsCards: true, generator: makeGenerator(),
                              onPage: remember, onChanged: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
         }
@@ -219,10 +220,12 @@ struct LordsDayTabView: View {
         refresh()
         guard let index = reel.index(of: id) else { return }
         if route.kind == .resurfaced {
-            reelStart = nil
-            var journalPath = NavigationPath()
-            journalPath.append(JournalRoute.sermon(id))
-            path = journalPath
+            // The earlier sermon opens directly in the reel at the line, not in this week's stack (TKL-1073).
+            path = NavigationPath()
+            let page = min(max(1, route.page ?? 1), reel.sermons[index].pageCount - 1)
+            let position = ReelPosition(sermon: index, page: page)
+            let thisWeek = reel.thisWeek(today: Date(), calendar: calendar).flatMap { reel.opening(sermon: $0.id, memory: memory) }
+            reelStart = ReelOpening(position: position, resurfaced: position, thisWeek: index == thisWeek?.sermon ? nil : thisWeek)
         } else if let page = route.page {
             path = NavigationPath()
             reelStart = ReelOpening(position: ReelPosition(sermon: index, page: min(max(0, page), reel.sermons[index].pageCount - 1)))
@@ -313,6 +316,10 @@ struct LordsDayTabView: View {
 private struct ReelOpening: Identifiable {
     let id = UUID()
     let position: ReelPosition
+    /// A resurfaced line's page (TKL-1073): that card wears "From an earlier Sunday".
+    var resurfaced: ReelPosition?
+    /// Where "This week" in the top bar goes back to.
+    var thisWeek: ReelPosition?
 }
 
 private struct PendingReviewItem: Identifiable, Equatable {

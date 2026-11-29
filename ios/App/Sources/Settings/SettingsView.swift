@@ -214,12 +214,34 @@ struct SettingsView: View {
         }
     }
 
+    /// The three reminders, each with its time or "Off" (TKL-1073); any row opens Reminders.
     private var reminders: some View {
-        list {
-            Button { showsReminders = true } label: {
-                ChapelListRow(title: "Reminders", detail: nil, trailing: .chevron)
+        let scheduler = ReminderScheduler.shared
+        let rows: [(String, String, ReminderSlot)] = [
+            ("Today's card from Sunday", "Monday to Friday", .weekday),
+            ("Preparing for the Lord's Day", "Saturday", .saturday),
+            ("Catechism practice", "Every day", .catechism),
+        ]
+        return VStack(alignment: .leading, spacing: 0) {
+            list {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 { ChapelRowDivider() }
+                    let on = scheduler.settings[keyPath: row.2.keyPath] && !scheduler.isDenied
+                    Button { showsReminders = true } label: {
+                        ChapelListRow(title: row.0, detail: row.1,
+                                      trailing: .valueChevron(on ? scheduler.settings[keyPath: row.2.timeKeyPath].label : "Off"))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings.reminder.\(index)")
+                }
             }
-            .buttonStyle(.plain)
+            if scheduler.isDenied {
+                Text("Notifications are off for this app in iOS Settings.")
+                    .font(.ccUI(13))
+                    .foregroundStyle(Color.ccDanger)
+                    .padding(.top, ChapelSpace.s)
+                    .padding(.horizontal, ChapelSpace.xs)
+            }
         }
     }
 

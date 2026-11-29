@@ -11,6 +11,14 @@ struct SermonCardBinding {
     var title: String?
     var meta: String?
     var count: String
+    /// Caps in place of the title: "FROM AN EARLIER SUNDAY" on a resurfaced line (TKL-1073).
+    var eyebrow: String?
+}
+
+/// Under a resurfaced line: its sermon's title, then "date · preacher · passage".
+struct SermonFromLine {
+    var title: String
+    var meta: String
 }
 
 struct SermonCover {
@@ -56,6 +64,10 @@ struct SermonCardView<Footer: View>: View {
     var cardActions: KeptCardActions?
     /// Replaces Read and Share (the draft cover's Review button).
     let footerOverride: Footer?
+    /// A resurfaced line's sermon, under its words (TKL-1073).
+    var from: SermonFromLine?
+    /// "The whole sermon": a resurfaced line's way to its sermon's cover.
+    var onWholeSermon: (() -> Void)?
     @State private var verseText: String?
     @State private var shareImage: SermonShareImage?
     @Environment(\.colorScheme) private var colorScheme
@@ -125,7 +137,9 @@ struct SermonCardView<Footer: View>: View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
-                if let title = binding.title {
+                if let eyebrow = binding.eyebrow {
+                    Text(eyebrow).font(.ccDisplay(12)).tracking(12 * 0.16).lineLimit(1)
+                } else if let title = binding.title {
                     Text(title).font(.ccDisplay(15, semibold: true)).lineLimit(1)
                     if let meta = binding.meta {
                         Text(meta).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1)
@@ -164,6 +178,14 @@ struct SermonCardView<Footer: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     kindLabel(card.kind).padding(.bottom, 16)
                     content(card)
+                    if let from {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(from.title).font(.ccDisplay(12)).tracking(12 * 0.14).textCase(.uppercase).foregroundStyle(accent)
+                            Text(from.meta).font(.system(size: 13)).foregroundStyle(muted)
+                        }
+                        .padding(.top, 18)
+                        .accessibilityIdentifier("lordsDay.resurfaced.from")
+                    }
                 }
             }
         }
@@ -220,6 +242,11 @@ struct SermonCardView<Footer: View>: View {
 
     private var footerRow: some View {
         HStack(spacing: 10) {
+            if let onWholeSermon {
+                Button(action: onWholeSermon) { SermonPill(title: "The whole sermon", systemImage: "arrow.up.to.line", ink: ink) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("lordsDay.resurfaced.wholeSermon")
+            }
             if let hint { Text(hint).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.8) }
             Spacer(minLength: 0)
             if let footerOverride, !(footerOverride is EmptyView) {
@@ -311,12 +338,15 @@ extension SermonCardView where Footer == EmptyView {
 
 extension SermonCardView where Footer == EmptyView {
     /// Page `page` of a kept sermon.
-    init(sermon: ReelSermon, page: Int, large: Bool = false, hint: String? = nil, allowsNetwork: Bool = false,
+    init(sermon: ReelSermon, page: Int, large: Bool = false, resurfaced: Bool = false,
+         onWholeSermon: (() -> Void)? = nil, hint: String? = nil, allowsNetwork: Bool = false,
          onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
         let card = sermon.card(atPage: page)
+        let resurfaced = resurfaced && card != nil
         self.init(
             page: card.map(SermonPage.card) ?? .cover(SermonCover(sermon: sermon)),
-            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: sermon.countLabel(atPage: page)),
+            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: sermon.countLabel(atPage: page),
+                                       eyebrow: resurfaced ? "FROM AN EARLIER SUNDAY" : nil),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
             readerSource: card.flatMap(sermon.readerSource(for:)),
             coverShareText: page == 0 ? [sermon.title, sermon.meta].compactMap { $0 }.joined(separator: "\n") : nil,
@@ -324,6 +354,14 @@ extension SermonCardView where Footer == EmptyView {
             onDeleteSermon: page == 0 ? onDeleteSermon : nil,
             cardActions: page == 0 ? nil : cardActions
         )
+        if resurfaced {
+            // "November 8 · preacher · passage", the preacher left out when unknown.
+            let date = sermon.longDate.components(separatedBy: ", ").last ?? sermon.shortDate
+            from = SermonFromLine(title: sermon.title,
+                                  meta: [date, sermon.preacher, sermon.title == sermon.passage ? nil : sermon.passage]
+                                      .compactMap { $0 }.joined(separator: " · "))
+            self.onWholeSermon = onWholeSermon
+        }
     }
 }
 

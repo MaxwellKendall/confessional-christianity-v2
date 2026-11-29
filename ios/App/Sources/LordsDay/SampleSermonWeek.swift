@@ -35,5 +35,18 @@ enum SampleSermonWeek {
         try! store.appendCard(to: note, kind: .keyPoint, body: "The Lord's Day is a gift before it is a duty.")
         return note
     }
+
+    /// The real Rev 2:8-11 note as a journal entry, for the Reminders screen's fixtures (`-ReminderFixture`, TKL-1074).
+    static func journalEntry(serviceDate: Date, calendar: Calendar = .current) -> JournalEntry {
+        JournalEntry(id: UUID(), serviceDate: serviceDate, passage: "Revelation 2:8–11", title: "To the Church at Smyrna",
+                     preacher: nil, transcript: nil, cards: [
+                        JournalCard(kind: .keyPoint, body: "The hatred of the world is part of our heritage with Christ."),
+                        JournalCard(kind: .verse, body: "", reference: "Revelation 2:10"),
+                        JournalCard(kind: .keyPoint, body: "True union with Christ is a matter of the heart, by the Spirit."),
+                        JournalCard(kind: .quote, body: "I see Christ wrestling there.", attribution: "Margaret Wilson"),
+                        JournalCard(kind: .keyPoint, body: "“Do not fear”: Christ walks among his lampstands; he is with us in his Church."),
+                        JournalCard(kind: .verse, body: "", reference: "Matthew 16:24"),
+                     ], calendar: calendar)
+    }
 }
 #endif

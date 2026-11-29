@@ -369,7 +369,7 @@ struct ChapelHeroCard: View {
 /// then a chevron, a gilt tick when it's done, a chapel tick when it's the one
 /// selected, or a value (a reminder's time).
 struct ChapelListRow<Lead: View>: View {
-    enum Trailing: Equatable { case chevron, done, selected, value(String), nothing }
+    enum Trailing: Equatable { case chevron, done, selected, value(String), valueChevron(String), nothing }
 
     let title: String
     let detail: String?
@@ -429,6 +429,16 @@ struct ChapelListRow<Lead: View>: View {
                 Text(value)
                     .font(.ccUI(13))
                     .foregroundStyle(.ccInk2)
+            case .valueChevron(let value):
+                HStack(spacing: ChapelSpace.s) {
+                    Text(value)
+                        .font(.ccUI(13))
+                        .foregroundStyle(.ccInk2)
+                    Text("›")
+                        .font(.ccUI(18))
+                        .foregroundStyle(.ccInk3)
+                        .accessibilityHidden(true)
+                }
             case .chevron:
                 Text("›")
                     .font(.ccUI(18))

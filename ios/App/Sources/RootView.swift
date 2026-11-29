@@ -24,6 +24,7 @@ struct RootView: View {
     @Query private var reminderCards: [NoteCard]
     @Environment(\.scenePhase) private var scenePhase
     @State private var lordsDayReminder: ReminderRoute?
+    @State private var reminderAsk: ReminderAsk?
     private let reminderScheduler = ReminderScheduler.shared
     @AppStorage("didCompleteOnboarding") private var didCompleteOnboarding = false
     @State private var showsSignIn = false
@@ -91,6 +92,17 @@ struct RootView: View {
                 lordsDayReminder = route
             }
             reminderScheduler.route = nil
+        }
+        // The reminders ask follows the first kept week (TKL-1073), once the review's cover has gone.
+        .onChange(of: reminderScheduler.ask, initial: true) { _, ask in
+            guard let ask else { return reminderAsk = nil }
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                if reminderScheduler.ask == ask { reminderAsk = ask }
+            }
+        }
+        .sheet(item: $reminderAsk, onDismiss: { reminderScheduler.declineAsk() }) { ask in
+            ReminderAskSheet(ask: ask)
         }
         .sheet(isPresented: $showsSignIn, onDismiss: {
             auth.cancelCode()
