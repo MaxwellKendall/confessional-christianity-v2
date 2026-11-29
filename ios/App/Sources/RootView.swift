@@ -230,14 +230,15 @@ struct RootView: View {
         let sunday = lastSunday(onOrBefore: Date(), calendar: calendar)
         let earlier = calendar.date(byAdding: .day, value: -7, to: sunday)!
         let store = LordsDayStore(context: modelContext)
-        for (date, title) in [(sunday, "This week's sermon"), (earlier, "An earlier sermon")] {
-            let note = LordsDayNote(serviceDate: date, sermonTitle: title, preacher: "John Smith")
-            try? store.save(note)
-            try? store.keepCards((1...5).map {
-                KeptCard(kind: .keyPoint, body: "\(title) · card \($0)",
-                         verseRef: nil, attribution: nil, editedByUser: false)
-            }, for: note)
+        if !UserDefaults.standard.bool(forKey: "FireReminderWithoutNotes") {
+            _ = SampleSermonWeek.seed(container: modelContext.container, today: sunday, calendar: calendar)
         }
+        let note = LordsDayNote(serviceDate: earlier, passageRef: "Romans 8:28–30", sermonTitle: "The Golden Chain")
+        try? store.save(note)
+        try? store.keepCards([
+            KeptCard(kind: .keyPoint, body: "God’s purpose, not my circumstances, decides what is good.",
+                     verseRef: nil, attribution: nil, editedByUser: false)
+        ], for: note)
         if let journal = try? LordsDayJournal(store: store, calendar: calendar) {
             let settings = ReminderSettings(weekday: .init(hour: 9), saturday: .init(hour: 9), catechism: .init(hour: 17))
             let plan = ReminderPlanner.plan(settings: settings, now: sunday, calendar: calendar, entries: journal.entries)

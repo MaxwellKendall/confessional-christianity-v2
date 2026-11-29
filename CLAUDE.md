@@ -43,7 +43,8 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
   `-OpenReminders YES` (with `-OpenSheet settings`, opens Reminders), plus
   `-ReminderFixture full|first|off|denied|nonotes|loading|error` (sample settings and scheduling states, without changing saved reminder choices or pending requests),
   `-ReminderFixture full -ReminderAsk YES` (opens the permission explainer),
-  `-FireReminder weekday|saturday|resurfaced|catechism` (builds two sample sermon weeks in memory and routes a planner notification; `resurfaced` opens the earlier line),
+  `-FireReminder weekday|saturday|resurfaced|catechism` (builds two sample sermon weeks in memory and routes a planner notification; `resurfaced` opens the earlier line), plus
+  `-FireReminderWithoutNotes YES` (with `-FireReminder weekday|saturday`, verifies a generic notification opens the Lord’s Day landing page),
   `-OpenSignIn YES` (with `-OpenSheet settings`, opens the sign-in sheet on top), `-OpenSignOutConfirm YES` (with `-OpenSheet settings`, opens the sign-out confirmation sheet), `-SettingsAutoSignOut YES` (confirms sign-out and clears local synced data once restored), `-GuestMergeFixture full|loading|error` (the "Keep what's on this phone in your account" merge screen, TKL-1070), `-GuestMergeAutoConfirm YES` (auto-confirms the guest merge screen on first sign-in),
   and for signing in without taps (TKL-928, dev pool only): `-SignInEmail otp-test@cc-dev-mail.barbrabell.com -SignInAutoSend YES -SignInCodeFile /tmp/code.txt`
   sends the code through the sheet, then types and submits each new code written to that host file (2 s later, for a screenshot);
