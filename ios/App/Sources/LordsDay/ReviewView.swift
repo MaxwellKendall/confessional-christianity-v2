@@ -9,9 +9,14 @@ import SwiftData
 import DomainKit
 
 struct ReviewView: View {
+    enum Outcome {
+        case kept
+        case discarded
+    }
+
     @Bindable var model: ReviewModel
     var onClose: () -> Void
-    var onFinish: () -> Void
+    var onFinish: (Outcome) -> Void
     /// "No cards found" (TKL-1085 pass 4): back to the capture for these notes, on the typing
     /// sheet when `true`. Without it (batch import, the sample) the empty state offers neither.
     var onReopenCapture: ((_ typing: Bool) -> Void)? = nil
@@ -644,7 +649,7 @@ struct ReviewView: View {
                         Button("Discard notes", role: .destructive) {
                             do {
                                 try model.discard()
-                                onFinish()
+                                onFinish(.discarded)
                             } catch {
                                 finishFailed = true
                             }
@@ -658,7 +663,7 @@ struct ReviewView: View {
                 Button {
                     do {
                         try model.finish()
-                        onFinish()
+                        onFinish(.kept)
                     } catch {
                         finishFailed = true
                     }
@@ -1056,7 +1061,7 @@ struct LordsDayReviewFixture: View {
                 ReviewView(
                     model: model,
                     onClose: {},
-                    onFinish: {
+                    onFinish: { _ in
                         if persistsToAppStore { finished = true }
                     },
                     onReopenCapture: { _ in },

@@ -49,10 +49,11 @@ struct BatchImportView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.ccPaper.ignoresSafeArea())
         .fullScreenCover(item: $reviewing) { review in
-            ReviewView(model: review, onClose: { reviewing = nil }, onFinish: {
-                if review.review.hasNothingToKeep {
+            ReviewView(model: review, onClose: { reviewing = nil }, onFinish: { outcome in
+                switch outcome {
+                case .discarded:
                     discarded.insert(review.noteId)
-                } else {
+                case .kept:
                     kept.insert(review.noteId)
                     onKeep()
                 }
@@ -720,7 +721,7 @@ struct LordsDayBatchFixture: View {
             if kept {
                 RootView()
             } else if let review {
-                ReviewView(model: review, onClose: {}, onFinish: {})
+                ReviewView(model: review, onClose: {}, onFinish: { _ in })
             } else if let model {
                 BatchImportView(model: model, onClose: {})
             }

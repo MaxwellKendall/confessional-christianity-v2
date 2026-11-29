@@ -95,12 +95,13 @@ struct LordsDayTabView: View {
             })
         }
         .fullScreenCover(item: $review, onDismiss: afterReview) { model in
-            ReviewView(model: model, onClose: { review = nil }, onFinish: {
+            ReviewView(model: model, onClose: { review = nil }, onFinish: { outcome in
                 // The sample's keep is the first-Sunday lesson's loop-done landing page (TKL-1167).
-                openAfterReview = model.isSample ? nil : model.noteId
+                // A discard leaves nothing to open.
+                openAfterReview = outcome == .kept && !model.isSample ? model.noteId : nil
                 review = nil
-                // The sample isn't a Sunday kept: no reminder prompt for it (TKL-1167).
-                ReminderScheduler.shared.refresh(in: context, keptSermon: !model.isSample)
+                // Only a kept sermon offers reminders: not the sample (TKL-1167), not a discard (TKL-1104).
+                ReminderScheduler.shared.refresh(in: context, keptSermon: outcome == .kept && !model.isSample)
             }, onReopenCapture: { typing in
                 review = nil
                 pending = nil
