@@ -2,7 +2,7 @@
 // card from every kept sermon, newest first, each sermon a cover then its
 // cards. Earlier sermons join the pager as you near its end (all from the
 // local store, so never a spinner). The top bar names the current sermon and
-// "date · passage · N OF M", so the card itself has no binding row (TKL-1154); the dot rail sits in the margin right of the card (TKL-1122,
+// "date · passage · N OF M", so the card itself has no binding row (TKL-1154); the dot rail overlays the card (TKL-1122,
 // design TKL-1121): at most eight dots of the current sermon in a sliding
 // window, with faint marks for the sermons either side. It shows while paging
 // or scrubbing and fades 1.5 s after (always shown under Reduce Motion).
@@ -349,8 +349,9 @@ struct LordsDayReelView: View {
             onDeleteSermon: { requestDeletion(sermon) },
             cardActions: cardActions(sermon, page: pos.page)
         )
-        // Symmetric: the rail overlays the card and reserves nothing (TKL-1149).
-        .padding(EdgeInsets(top: safeInsets.top + 58, leading: 14, bottom: max(safeInsets.bottom, 18), trailing: 14))
+        // Keep room for the top bar and home indicator while the card fills the width.
+        .padding(.top, safeInsets.top + 58)
+        .padding(.bottom, max(safeInsets.bottom, 18))
         .accessibilityIdentifier("lordsDay.reel.page.\(index)")
     }
 
