@@ -32,6 +32,29 @@ final class ShareCardImageUITests: XCTestCase {
         return app
     }
 
+    @MainActor func testSermonCoverSharesImagesFromLandingAndReel() throws {
+        let app = XCUIApplication()
+        for (surface, fixture) in [("landing", ["-LordsDayStackPage", "0"]),
+                                   ("reel", ["-LordsDayReelAt", "0:0"])] {
+            app.launchArguments = ["-LordsDayLandingFixture", "week",
+                                   "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"] + fixture
+            app.launch()
+            let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "Share this sermon"))
+            XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 20), surface)
+            let share = try XCTUnwrap(buttons.allElementsBoundByIndex.first { $0.isHittable }, surface)
+            share.tap()
+            let saveImages = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@", "Save 6 Images")
+            ).firstMatch
+            XCTAssertTrue(saveImages.waitForExistence(timeout: 10), "\(surface) cover did not share images")
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = "sermon-share-\(surface)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.terminate()
+        }
+    }
+
     /// Tapping Copy puts the card on the pasteboard; check its words from the host
     /// afterwards with `xcrun simctl pbpaste "CC iPhone 17 Pro"` (reading it here
     /// would raise the paste permission prompt).
