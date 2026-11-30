@@ -2,7 +2,7 @@
 // card from every kept sermon, newest first, each sermon a cover then its
 // cards. Earlier sermons join the pager as you near its end (all from the
 // local store, so never a spinner). The top bar names the current sermon and
-// "date · N OF M"; the dot rail sits in the margin right of the card (TKL-1122,
+// "date · passage · N OF M", so the card itself has no binding row (TKL-1154); the dot rail sits in the margin right of the card (TKL-1122,
 // design TKL-1121): at most eight dots of the current sermon in a sliding
 // window, with faint marks for the sermons either side. It shows while paging
 // or scrubbing and fades 1.5 s after (always shown under Reduce Motion).
@@ -338,7 +338,7 @@ struct LordsDayReelView: View {
             page: pos.page,
             large: true,
             resurfaced: isResurfaced,
-            showsCount: false,
+            showsBinding: false,
             onWholeSermon: isResurfaced ? { jump(to: ReelPosition(sermon: pos.sermon, page: 0)) } : nil,
             allowsNetwork: allowsNetwork && index == flat,
             onEditDetails: pos.page == 0 ? {
@@ -374,6 +374,7 @@ struct LordsDayReelView: View {
                     .accessibilityIdentifier("lordsDay.reel.title")
                 Text(position == resurfaced ? "FROM AN EARLIER SUNDAY" : window.topBarSubtitle(position))
                     .font(.ccDisplay(12)).tracking(12 * 0.16).opacity(0.85)
+                    .lineLimit(1).truncationMode(.middle)
                     .accessibilityIdentifier("lordsDay.reel.subtitle")
             }
             .animation(.easeOut(duration: 0.45), value: sermon?.id)

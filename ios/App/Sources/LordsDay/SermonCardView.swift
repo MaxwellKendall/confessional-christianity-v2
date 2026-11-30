@@ -52,6 +52,8 @@ struct SermonCardView<Footer: View>: View {
     /// The light palette; dark mode swaps it here.
     let palette: QuoteCardPalette
     var large = false
+    /// False drops the binding row and the rules around the body: the reel's top bar already names the sermon (TKL-1154).
+    var showsBinding = true
     var hint: String?
     var allowsNetwork = false
     var readerSource: ReaderSource?
@@ -97,14 +99,17 @@ struct SermonCardView<Footer: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            bindingRow
-            Rectangle().fill(frame).frame(height: 1)
+            if showsBinding {
+                bindingRow
+                Rectangle().fill(frame).frame(height: 1)
+            }
             bodyBlock
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.horizontal, 22)
-                .padding(.top, 18)
+                .padding(.top, showsBinding ? 18 : 22)
                 .padding(.bottom, 18)
-            Rectangle().fill(frame).frame(height: 1)
+            // Without the binding the card is one field: no rule boxes the footer either (TKL-1154).
+            if showsBinding { Rectangle().fill(frame).frame(height: 1) }
             footerRow
         }
         .foregroundStyle(ink)
@@ -347,15 +352,16 @@ extension SermonCardView where Footer == EmptyView {
 
 extension SermonCardView where Footer == EmptyView {
     /// Page `page` of a kept sermon.
-    /// `showsCount` false drops "N of M" from the binding: the reel's top bar already says it (TKL-1122).
-    init(sermon: ReelSermon, page: Int, large: Bool = false, resurfaced: Bool = false, showsCount: Bool = true,
+    /// `showsBinding` false drops the binding row: the reel's top bar already names the sermon, its date,
+    /// passage and "N OF M" (TKL-1154).
+    init(sermon: ReelSermon, page: Int, large: Bool = false, resurfaced: Bool = false, showsBinding: Bool = true,
          onWholeSermon: (() -> Void)? = nil, hint: String? = nil, allowsNetwork: Bool = false,
          onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
         let card = sermon.card(atPage: page)
         let resurfaced = resurfaced && card != nil
         self.init(
             page: card.map(SermonPage.card) ?? .cover(SermonCover(sermon: sermon)),
-            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: showsCount ? sermon.countLabel(atPage: page) : "",
+            binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: sermon.countLabel(atPage: page),
                                        eyebrow: resurfaced ? "FROM AN EARLIER SUNDAY" : nil),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
             readerSource: card.flatMap(sermon.readerSource(for:)),
@@ -365,6 +371,7 @@ extension SermonCardView where Footer == EmptyView {
             onDeleteSermon: page == 0 ? onDeleteSermon : nil,
             cardActions: page == 0 ? nil : cardActions
         )
+        self.showsBinding = showsBinding
         if resurfaced {
             // "November 8 · preacher · passage", the preacher left out when unknown.
             let date = sermon.longDate.components(separatedBy: ", ").last ?? sermon.shortDate

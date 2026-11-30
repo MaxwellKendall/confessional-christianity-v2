@@ -180,7 +180,18 @@ import XCTest
         let reel = try LordsDayReel(store: store, calendar: calendar)
         XCTAssertEqual(reel.countLabel(ReelPosition(sermon: 0, page: 0)), "6 cards")
         XCTAssertEqual(reel.countLabel(ReelPosition(sermon: 0, page: 4)), "5 of 7")
-        XCTAssertEqual(reel.topBarSubtitle(ReelPosition(sermon: 0, page: 4)), "NOV 22 · 5 OF 7")
+        // The reel's card drops its own binding (TKL-1154), so the top bar carries the passage.
+        XCTAssertEqual(reel.topBarSubtitle(ReelPosition(sermon: 0, page: 4)), "NOV 22 · REVELATION 2:8-11 · 5 OF 7")
+    }
+
+    func testTopBarLeavesOutAMissingPassageOrOneThatIsTheTitle() throws {
+        let store = try makeStore()
+        try sermon(store, day(2026, 11, 22), title: "Untitled", passage: nil, cards: 2)
+        try sermon(store, day(2026, 11, 15), title: nil, passage: "Romans 8:28-30", cards: 2)
+        let reel = try LordsDayReel(store: store, calendar: calendar)
+        XCTAssertEqual(reel.topBarSubtitle(ReelPosition(sermon: 0, page: 1)), "NOV 22 · 2 OF 3")
+        XCTAssertEqual(reel.sermons[1].title, "Romans 8:28-30")
+        XCTAssertEqual(reel.topBarSubtitle(ReelPosition(sermon: 1, page: 0)), "NOV 15 · 1 OF 3")
     }
 
     // MARK: the dot rail

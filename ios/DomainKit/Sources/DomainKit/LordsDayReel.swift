@@ -285,11 +285,13 @@ public struct LordsDayReel: Equatable, Sendable {
         return sermons[position.sermon].countLabel(atPage: position.page)
     }
 
-    /// The reel's top bar under the title: "NOV 22 · 5 OF 7".
+    /// The reel's top bar under the title: "NOV 22 · REVELATION 2:8-11 · 5 OF 7".
     public func topBarSubtitle(_ position: ReelPosition) -> String {
         guard sermons.indices.contains(position.sermon) else { return "" }
         let sermon = sermons[position.sermon]
-        return "\(sermon.dateCaps) · \(position.page + 1) OF \(sermon.pageCount)"
+        // The passage, unless it is missing or already the title: the reel's card has no binding of its own (TKL-1154).
+        let passage = sermon.passage.flatMap { $0 == sermon.title ? nil : $0.uppercased() }
+        return [sermon.dateCaps, passage, "\(position.page + 1) OF \(sermon.pageCount)"].compactMap { $0 }.joined(separator: " · ")
     }
 
     public func rail(at position: ReelPosition) -> ReelRail {
