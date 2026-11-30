@@ -95,7 +95,7 @@ Fast-forward to `origin/main` (no PRs): branch a worktree from `origin/main`, co
 Never commit in the main checkout: it often holds Maxwell's uncommitted work on another branch.
 
 ## Deploy
-- **Web:** Vercel serves https://confessionalchristianity.com (`server: Vercel`). Whether a push to `main` deploys by itself is unverified; check the Vercel project before relying on it. Post-deploy: `/`, `/library`, `/search` return 200.
+- **Web:** Vercel serves https://confessionalchristianity.com (`server: Vercel`). A push to `main` deploys to production by itself (Vercel git integration; confirmed 2026-11-30: production deploy `dpl_HoDFPBtuEZD2xMYNuMaXViCkcmSy` carries `githubCommitSha` eef3335, source `git`). Post-deploy: `/`, `/library`, `/search` return 200.
 - **Maxwell's iPhone 17 Pro:** install **only when he asks** (never after every landing; routine builds reach him on TestFlight), and only with `npm run device-install -- --device 00008150-001035213A44C01C`.
   Run it from a clean checkout of landed code. It builds Release and records each successful install in the
   shared git directory. Add `--dry-run` to print the plan without building or installing.
@@ -116,7 +116,7 @@ Never commit in the main checkout: it often holds Maxwell's uncommitted work on 
   dependency on the account; it goes away once the key is allowed cloud-managed distribution certificates or this Mac holds an
   `Apple Distribution` identity, with no code change. Versions stay on manual release.
 - **iOS build numbers so far** (App Store Connect, checked 2026-11-20): builds **1** and **2** were version `0.1.0` (Aug 2026, expired);
-  build **3** is version `1.1` (uploaded 2026-11-20). The `0.1.0` train is closed (a `0.1.0` build was approved), so uploads need a
+  build **3** is version `1.1` (uploaded 2026-11-20); builds 4-8 are `1.1` too (8 uploaded 2026-11-30 from eef3335; 7 was uploaded 2026-11-28 without a bump commit, so check App Store Connect, not `project.yml`). The `0.1.0` train is closed (a `0.1.0` build was approved), so uploads need a
   `MARKETING_VERSION` above it. The App Store *version record* is `1.0` READY_FOR_SALE and points at build 2, so don't infer the next
   build number from the store version. Next build number is one above the highest ever uploaded, expired or not; query
   `/v1/builds?filter[app]=6797692942` (app id) rather than the builds list on the app, which hides expired builds.
