@@ -441,4 +441,28 @@ import XCTest
         }
         XCTAssertEqual(actual, expected)
     }
+
+    // A verse card whose ESV text isn't bundled names its reference, so the share can fetch
+    // the text (as the card on screen does) rather than export the citation alone.
+    func testShareImageOfAVerseWithoutBundledTextFetchesItsText() throws {
+        let store = try makeStore()
+        let note = LordsDayNote(serviceDate: day(2026, 11, 22), sermonTitle: "Smyrna")
+        try store.save(note)
+        try store.appendCard(to: note, kind: .keyPoint, body: "A point")
+        try store.appendCard(to: note, kind: .verse, body: "", verseRef: "Rom.8.28")
+        try store.appendCard(to: note, kind: .verse, body: "", verseRef: "Rev.2.10")
+        let sermon = try XCTUnwrap(try LordsDayReel(store: store, calendar: calendar).sermons.first)
+        let bundled = "And we know that for those who love God all things work together for good."
+        let images = sermon.shareImages(dark: false) { $0 == "Rom.8.28" ? bundled : nil }
+
+        XCTAssertEqual(images.map(\.missingVerseOsis), [nil, nil, "Rev.2.10"])
+
+        let fetched = "Do not fear what you are about to suffer. Be faithful unto death."
+        let verseCard = sermon.cards[2]
+        XCTAssertEqual(images[2].png(fetchedVerseText: fetched), verseCard.sharePNG(verseText: fetched, dark: false))
+        XCTAssertNotEqual(images[2].png(fetchedVerseText: fetched), images[2].png())
+        // Text already at hand wins over anything fetched; other cards ignore it.
+        XCTAssertEqual(images[1].png(fetchedVerseText: fetched), images[1].png())
+        XCTAssertEqual(images[0].png(fetchedVerseText: fetched), images[0].png())
+    }
 }

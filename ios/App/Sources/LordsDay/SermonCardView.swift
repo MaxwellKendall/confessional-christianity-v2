@@ -428,13 +428,16 @@ struct SermonShareImage: Transferable {
     }
 }
 
-/// The system requests each PNG only when it needs that share item.
+/// The system requests each PNG only when it needs that share item. A verse whose text
+/// isn't bundled is fetched then (cached, like the card on screen); offline it shows its reference.
 private struct SermonCardExport: Transferable {
     let image: ReelSermon.ShareImage
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { item in
-            guard let png = item.image.png() else { throw CocoaError(.fileWriteUnknown) }
+            var fetched: String?
+            if let osis = item.image.missingVerseOsis { fetched = await EsvClient.shared.text(for: osis) }
+            guard let png = item.image.png(fetchedVerseText: fetched) else { throw CocoaError(.fileWriteUnknown) }
             return png
         }
         .suggestedFileName { item in String(format: "Sermon card %03d.png", item.image.position) }

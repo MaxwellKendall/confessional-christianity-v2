@@ -75,8 +75,16 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
         let verseText: String?
         let dark: Bool
 
-        public func png() -> Data? {
-            card.sharePNG(verseText: verseText, dark: dark)
+        /// A verse card's reference when its text wasn't at hand: the share fetches it,
+        /// as the card on screen does, so the image carries the verse and not only its citation.
+        public var missingVerseOsis: String? {
+            guard card.kind == .verse, verseText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true else { return nil }
+            return card.verseOsis
+        }
+
+        /// `fetchedVerseText` fills in a missing verse only; without it the card shows its reference.
+        public func png(fetchedVerseText: String? = nil) -> Data? {
+            card.sharePNG(verseText: missingVerseOsis == nil ? verseText : fetchedVerseText, dark: dark)
         }
     }
 
