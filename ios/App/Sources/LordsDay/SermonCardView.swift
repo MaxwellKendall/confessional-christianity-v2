@@ -329,8 +329,9 @@ struct SermonCardView<Footer: View>: View {
             }
             .simultaneousGesture(TapGesture().onEnded { LoopCounter.record(.cardShared(kind: card.kind)) })
         } else if let sermon = coverShareSermon, !sermon.cards.isEmpty {
-            let images = sermon.shareImages(dark: colorScheme == .dark, verseText: bundledEsvText)
-                .map(SermonCardExport.init)
+            let shareImages = sermon.shareImages(dark: colorScheme == .dark, verseText: bundledEsvText)
+            let renderer = SermonCardExport.renderer(for: shareImages)
+            let images = shareImages.map { SermonCardExport(image: $0, renderer: renderer) }
             ShareLink(items: images, preview: { item in
                 SharePreview("Sermon card \(item.image.position) of \(images.count)", image: item)
             }) {
@@ -430,14 +431,24 @@ struct SermonShareImage: Transferable {
 
 /// The system requests each PNG only when it needs that share item. A verse whose text
 /// isn't bundled is fetched then (cached, like the card on screen); offline it shows its reference.
+/// The sheet asks for every item at once and the receiving app keeps them in arrival order, so the
+/// shared renderer lets card N's PNG arrive only after cards 1...N-1 have, a beat apart.
 private struct SermonCardExport: Transferable {
     let image: ReelSermon.ShareImage
+    let renderer: InOrderRenderer<Data?>
+
+    static func renderer(for images: [ReelSermon.ShareImage]) -> InOrderRenderer<Data?> {
+        InOrderRenderer(count: images.count, spacing: .milliseconds(40)) { index in
+            let image = images[index]
+            var fetched: String?
+            if let osis = image.missingVerseOsis { fetched = await EsvClient.shared.text(for: osis) }
+            return image.png(fetchedVerseText: fetched)
+        }
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { item in
-            var fetched: String?
-            if let osis = item.image.missingVerseOsis { fetched = await EsvClient.shared.text(for: osis) }
-            guard let png = item.image.png(fetchedVerseText: fetched) else { throw CocoaError(.fileWriteUnknown) }
+            guard let png = await item.renderer.output(at: item.image.position - 1) else { throw CocoaError(.fileWriteUnknown) }
             return png
         }
         .suggestedFileName { item in String(format: "Sermon card %03d.png", item.image.position) }
