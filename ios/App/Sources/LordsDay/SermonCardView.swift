@@ -57,8 +57,8 @@ struct SermonCardView<Footer: View>: View {
     var hint: String?
     var allowsNetwork = false
     var readerSource: ReaderSource?
-    /// What Share sends for the cover: the whole sermon for a kept one (TKL-1150).
-    var coverShareText: String?
+    /// The kept sermon whose ordered card images the cover shares (TKL-1150).
+    var coverShareSermon: ReelSermon?
     /// Opens the focused details sheet for a kept sermon's cover card (TKL-1085).
     var onEditDetails: (() -> Void)?
     var onDeleteSermon: (() -> Void)?
@@ -75,11 +75,11 @@ struct SermonCardView<Footer: View>: View {
     @Environment(\.colorScheme) private var colorScheme
 
     init(page: SermonPage, binding: SermonCardBinding, palette: QuoteCardPalette, large: Bool = false, hint: String? = nil,
-         allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareText: String? = nil,
+         allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareSermon: ReelSermon? = nil,
          onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil,
          @ViewBuilder footer: () -> Footer) {
         self.page = page; self.binding = binding; self.palette = palette; self.large = large; self.hint = hint
-        self.allowsNetwork = allowsNetwork; self.readerSource = readerSource; self.coverShareText = coverShareText
+        self.allowsNetwork = allowsNetwork; self.readerSource = readerSource; self.coverShareSermon = coverShareSermon
         self.onEditDetails = onEditDetails
         self.onDeleteSermon = onDeleteSermon
         self.cardActions = cardActions
@@ -328,9 +328,15 @@ struct SermonCardView<Footer: View>: View {
                 }
             }
             .simultaneousGesture(TapGesture().onEnded { LoopCounter.record(.cardShared(kind: card.kind)) })
-        } else if let coverShareText {
-            ShareLink(item: coverShareText) { pill("Share", systemImage: "square.and.arrow.up") }
-                .accessibilityIdentifier("lordsDay.cover.share")
+        } else if let sermon = coverShareSermon, !sermon.cards.isEmpty {
+            let images = sermon.shareImages(dark: colorScheme == .dark, verseText: bundledEsvText)
+                .map(SermonCardExport.init)
+            ShareLink(items: images, preview: { item in
+                SharePreview("Sermon card \(item.image.position) of \(images.count)", image: item)
+            }) {
+                pill("Share", systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("lordsDay.cover.share")
         }
     }
 
@@ -342,10 +348,10 @@ struct SermonCardView<Footer: View>: View {
 
 extension SermonCardView where Footer == EmptyView {
     init(page: SermonPage, binding: SermonCardBinding, palette: QuoteCardPalette, large: Bool = false, hint: String? = nil,
-         allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareText: String? = nil,
+         allowsNetwork: Bool = false, readerSource: ReaderSource? = nil, coverShareSermon: ReelSermon? = nil,
          onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
         self.init(page: page, binding: binding, palette: palette, large: large, hint: hint, allowsNetwork: allowsNetwork,
-                  readerSource: readerSource, coverShareText: coverShareText, onEditDetails: onEditDetails,
+                  readerSource: readerSource, coverShareSermon: coverShareSermon, onEditDetails: onEditDetails,
                   onDeleteSermon: onDeleteSermon, cardActions: cardActions) { EmptyView() }
     }
 }
@@ -365,8 +371,7 @@ extension SermonCardView where Footer == EmptyView {
                                        eyebrow: resurfaced ? "FROM AN EARLIER SUNDAY" : nil),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
             readerSource: card.flatMap(sermon.readerSource(for:)),
-            // The cover shares the whole sermon (TKL-1150), verse cards with their bundled ESV text.
-            coverShareText: page == 0 ? sermon.shareText { $0.verseOsis.flatMap(bundledEsvText) } : nil,
+            coverShareSermon: page == 0 ? sermon : nil,
             onEditDetails: page == 0 ? onEditDetails : nil,
             onDeleteSermon: page == 0 ? onDeleteSermon : nil,
             cardActions: page == 0 ? nil : cardActions
@@ -420,5 +425,18 @@ struct SermonShareImage: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { $0.png }
             .suggestedFileName("Confessional Christianity.png")
+    }
+}
+
+/// The system requests each PNG only when it needs that share item.
+private struct SermonCardExport: Transferable {
+    let image: ReelSermon.ShareImage
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { item in
+            guard let png = item.image.png() else { throw CocoaError(.fileWriteUnknown) }
+            return png
+        }
+        .suggestedFileName { item in String(format: "Sermon card %03d.png", item.image.position) }
     }
 }

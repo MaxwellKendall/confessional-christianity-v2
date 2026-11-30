@@ -62,26 +62,22 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     /// A verse card opens the reader on its own reference.
     public func readerSource(for card: LordsDayFeedCard) -> ReaderSource? { feed?.readerSource(for: card) }
 
-    /// The whole sermon as text for the cover's Share (TKL-1150): its title, then
-    /// "Sunday, November 22 · passage · preacher · church" (the parts the notes gave),
-    /// then every kept card's words in order. `verseText` gives a verse card's text
-    /// when it is at hand; without it the card shares its reference.
-    public func shareText(verseText: (LordsDayFeedCard) -> String? = { _ in nil }) -> String {
-        let details = [longDate, title == passage ? nil : passage, preacher, church].compactMap { $0 }
-        let cards = cards.map { card -> String in
-            switch card.kind {
-            case .keyPoint:
-                return card.body
-            case .quote:
-                let quoted = "“\(card.body)”"
-                return card.speaker.map { "\(quoted)\n— \($0)" } ?? quoted
-            case .verse:
-                let ref = card.reference ?? ""
-                guard let text = verseText(card)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return ref }
-                return ref.isEmpty ? text : "\(text)\n— \(ref) (ESV)"
-            }
-        }.filter { !$0.isEmpty }
-        return ([title + "\n" + details.joined(separator: " · ")] + cards).joined(separator: "\n\n")
+    /// One PNG export per kept card, in reel order. Render only when requested.
+    public func shareImages(dark: Bool, verseText: (String) -> String?) -> [ShareImage] {
+        cards.enumerated().map { index, card in
+            ShareImage(position: index + 1, card: card, verseText: card.verseOsis.flatMap(verseText), dark: dark)
+        }
+    }
+
+    public struct ShareImage: Sendable {
+        public let position: Int
+        let card: LordsDayFeedCard
+        let verseText: String?
+        let dark: Bool
+
+        public func png() -> Data? {
+            card.sharePNG(verseText: verseText, dark: dark)
+        }
     }
 
     @MainActor init(note: LordsDayNote, cards noteCards: [NoteCard], today: Date, calendar: Calendar) {
