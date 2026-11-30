@@ -19,7 +19,8 @@ const MAX_ATTEMPTS = 8;
 const BATCH_SIZE = 25;
 // Containers in flight at once. Each owns disjoint keys, so their order doesn't matter.
 const CONCURRENCY = 16;
-// Stop starting new work with this much time left (a batch can spend ~2 s in retry backoff).
+// Stop starting new work, or retrying a throttled batch (TKL-1134), with this much time left.
+// One retry step is at most a 1 s backoff and one call, so this leaves room to throw the named error.
 const DEADLINE_MARGIN_MS = 5000;
 
 export class SyncDeleteNotFinished extends Error {
@@ -92,8 +93,8 @@ async function deleteCatalogRows(db, containerPk, checkpoint) {
         records.push({ pk: pkForRecord(rest.slice(0, sep), rest.slice(sep + 1)), sk: "value" });
       }
     }
-    if (records.length) await db.removeMany(records);
-    await db.removeMany(chunk.map((row) => ({ pk: containerPk, sk: row.sk })));
+    if (records.length) await db.removeMany(records, { checkpoint });
+    await db.removeMany(chunk.map((row) => ({ pk: containerPk, sk: row.sk })), { checkpoint });
   }
 }
 
@@ -227,7 +228,7 @@ async function purgeStream(db, accountKey, checkpoint) {
   const changes = await db.queryPrefix(accountKey, "change#");
   await forEachLimited(chunks(changes), CONCURRENCY, async (chunk) => {
     checkpoint();
-    await db.removeMany(chunk.map((entry) => ({ pk: accountKey, sk: entry.sk })));
+    await db.removeMany(chunk.map((entry) => ({ pk: accountKey, sk: entry.sk })), { checkpoint });
   });
   checkpoint();
   await db.remove(accountKey, "sequence");

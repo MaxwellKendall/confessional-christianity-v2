@@ -496,6 +496,148 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
     expect(world.itemsFor(`account#${departing}`).map((i) => i.sk)).toEqual(["disabled"]);
   });
 
+  // The real store adapter over an in-memory DynamoDB that throttles BatchWriteItem: each batch drains one
+  // item per call and succeeds on its 8th attempt (the TKL-1091 probe). Time is simulated: every call costs
+  // CALL_MS and every backoff sleep advances the clock by its full length.
+  function throttledDynamo(rows, clock, { CALL_MS = 20 } = {}) {
+    const k = (pk, sk) => JSON.stringify([pk, sk]);
+    const attempts = new Map();
+    const state = { throttled: true, batchCalls: 0 };
+    const cmd = (name) => class { constructor(input) { this.input = input; this.name = name; } };
+    const commands = Object.fromEntries(
+      ["GetCommand", "QueryCommand", "PutCommand", "DeleteCommand", "TransactWriteCommand", "BatchWriteCommand"]
+        .map((n) => [n, cmd(n)]),
+    );
+    const conditionHolds = (input, current) => {
+      if (!input.ConditionExpression) return true;
+      if (input.ConditionExpression.startsWith("attribute_not_exists")) return current === undefined;
+      return current?.version === input.ExpressionAttributeValues[":version"];
+    };
+    const client = {
+      async send({ name, input }) {
+        clock.now += CALL_MS;
+        switch (name) {
+          case "GetCommand": {
+            const item = rows.get(k(input.Key.pk, input.Key.sk));
+            return { Item: item ? structuredClone(item) : undefined };
+          }
+          case "QueryCommand": {
+            const pk = input.ExpressionAttributeValues[":pk"];
+            const prefix = input.ExpressionAttributeValues[":prefix"];
+            const Items = [...rows.values()]
+              .filter((r) => r.pk === pk && r.sk.startsWith(prefix))
+              .sort((a, b) => (a.sk < b.sk ? -1 : 1))
+              .map((r) => structuredClone(r));
+            return { Items };
+          }
+          case "PutCommand": {
+            if (!conditionHolds(input, rows.get(k(input.Item.pk, input.Item.sk)))) {
+              throw Object.assign(new Error("failed"), { name: "ConditionalCheckFailedException" });
+            }
+            rows.set(k(input.Item.pk, input.Item.sk), structuredClone(input.Item));
+            return {};
+          }
+          case "DeleteCommand":
+            rows.delete(k(input.Key.pk, input.Key.sk));
+            return {};
+          case "TransactWriteCommand": {
+            for (const t of input.TransactItems) {
+              const op = t.Put ?? t.ConditionCheck;
+              if (!op) continue;
+              const key = t.Put ? t.Put.Item : op.Key;
+              if (!conditionHolds(op, rows.get(k(key.pk, key.sk)))) {
+                throw Object.assign(new Error("cancelled"), {
+                  name: "TransactionCanceledException",
+                  CancellationReasons: input.TransactItems.map(() => ({ Code: "ConditionalCheckFailed" })),
+                });
+              }
+            }
+            for (const t of input.TransactItems) {
+              if (t.Put) rows.set(k(t.Put.Item.pk, t.Put.Item.sk), structuredClone(t.Put.Item));
+              if (t.Delete) rows.delete(k(t.Delete.Key.pk, t.Delete.Key.sk));
+            }
+            return {};
+          }
+          case "BatchWriteCommand": {
+            state.batchCalls++;
+            const [table] = Object.keys(input.RequestItems);
+            const requests = input.RequestItems[table];
+            // The last request stays unprocessed until the batch succeeds, so it identifies the batch.
+            const last = requests.at(-1).DeleteRequest.Key;
+            const id = k(last.pk, last.sk);
+            const attempt = (attempts.get(id) ?? 0) + 1;
+            attempts.set(id, attempt);
+            const processed = !state.throttled || attempt >= 8 ? requests : requests.slice(0, 1);
+            for (const r of processed) rows.delete(k(r.DeleteRequest.Key.pk, r.DeleteRequest.Key.sk));
+            const left = requests.slice(processed.length);
+            return left.length ? { UnprocessedItems: { [table]: left } } : {};
+          }
+          default:
+            throw new Error(`unexpected ${name}`);
+        }
+      },
+    };
+    return { client, commands, state };
+  }
+
+  it("stops inside its deadline under sustained BatchWriteItem throttling, keeps every record discoverable, and finishes on retry (TKL-1134)", async () => {
+    const world = createWorld();
+    seedManyNotes(world, 4, 15); // 4 notes of 16 catalog rows: each container is a 25 + 7 batch pair, twice.
+    const clock = { now: 0 };
+    const dynamo = throttledDynamo(world.rows, clock);
+    const sleep = async (ms) => { clock.now += ms; };
+    const store = createDeleteStore(dynamo.client, "sync-table", dynamo.commands, { sleep });
+    // The notes run concurrently on one shared clock, so every check sees at least the real elapsed time.
+    const accountKey = `account#${departing}`;
+    const handler = createDeleteHandler(store, { sleep });
+    const context = (budgetMs) => {
+      const start = clock.now;
+      return { getRemainingTimeInMillis: () => budgetMs - (clock.now - start) };
+    };
+
+    const assertDiscoverable = async () => {
+      // Every remaining record is still reachable: a row# catalog entry in a container the account still indexes.
+      for (const key of world.rows.keys()) {
+        const [pk] = JSON.parse(key);
+        if (!pk.startsWith("record#")) continue;
+        const [, table, id] = pk.split("#");
+        const holder = [...world.rows.values()].find((r) => r.sk === `row#${table}#${id}`);
+        expect(holder, `catalog row for ${pk}`).toBeDefined();
+        const noteId = holder.pk.slice("note#".length);
+        expect(world.rows.has(JSON.stringify([accountKey, `owned_note#${noteId}`])), `index for ${holder.pk}`).toBe(true);
+      }
+    };
+
+    // Enough time for the first deadline check to pass (more than the 5 s margin), not enough for the
+    // two throttled batches of the first pair (~7 s of backoff alone).
+    const first = context(7000);
+    const error = await handler({ sub: departing, product: "confessional" }, first).catch((e) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe("SyncDeleteNotFinished");
+    // Named error, before the Lambda deadline (not killed by its timeout).
+    expect(first.getRemainingTimeInMillis()).toBeGreaterThan(0);
+    expect(dynamo.state.batchCalls).toBeGreaterThan(1);
+    await assertDiscoverable();
+    expect(world.itemsFor(accountKey).filter((i) => i.sk.startsWith("owned_note#")).length).toBeGreaterThan(0);
+
+    // The studio caller retries with a fresh 25 s budget each time; throttling goes on, yet each retry
+    // stops in time or finishes, and the account is gone within a few tries.
+    let result;
+    for (let attempt = 0; attempt < 10 && !result; attempt++) {
+      const ctx = context(25_000);
+      try {
+        result = await handler({ sub: departing, product: "confessional" }, ctx);
+      } catch (e) {
+        expect(e.name).toBe("SyncDeleteNotFinished");
+        expect(ctx.getRemainingTimeInMillis()).toBeGreaterThan(0);
+        await assertDiscoverable();
+      }
+    }
+    expect(result).toEqual({ ok: true, sub: departing });
+    expect([...world.rows.keys()].some((k) => k.includes("record#") || k.includes("row#"))).toBe(false);
+    expect(world.itemsFor(accountKey).map((i) => i.sk)).toEqual(["disabled"]);
+  });
+
   it("finishes what is in flight and reports the first error when one container fails (TKL-1091)", async () => {
     const world = createWorld();
     seedManyNotes(world, 40, 1);
@@ -562,6 +704,24 @@ describe("sync delete DynamoDB store adapter", () => {
     expect(sleep).toHaveBeenCalled();
     await store.removeMany([]);
     expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it("checks the deadline before every retry of unprocessed items and stops there (TKL-1134)", async () => {
+    const key = { pk: "child#c", sk: "row#t#1" };
+    const send = vi.fn().mockResolvedValue({ UnprocessedItems: { "sync-table": [{ DeleteRequest: { Key: key } }] } });
+    const sleep = vi.fn(async () => {});
+    const store = createDeleteStore({ send }, "sync-table", {
+      GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand,
+    }, { sleep });
+    let checks = 0;
+    const checkpoint = () => {
+      checks++;
+      if (checks === 3) throw Object.assign(new Error("late"), { name: "SyncDeleteNotFinished" });
+    };
+    await expect(store.removeMany([key], { checkpoint })).rejects.toThrow("late");
+    // First attempt, then two retries were checked; the third check stopped it before a third sleep.
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
   });
 
   it("throws when unprocessed items never drain", async () => {

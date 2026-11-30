@@ -68,14 +68,19 @@ export function createDeleteStore(
 
     // TKL-1091: deletes many items with BatchWriteItem (25 per call) instead of one DeleteItem each,
     // retrying UnprocessedItems with backoff, so large accounts fit inside the hook's timeout.
-    async removeMany(keys) {
+    // TKL-1134: `checkpoint` (the hook's deadline check) runs before every retry, so sustained throttling
+    // stops the hook with SyncDeleteNotFinished instead of backing off past the Lambda timeout.
+    async removeMany(keys, { checkpoint } = {}) {
       for (let start = 0; start < keys.length; start += BATCH_LIMIT) {
         let pending = keys.slice(start, start + BATCH_LIMIT).map(({ pk, sk }) => ({ DeleteRequest: { Key: { pk, sk } } }));
         for (let attempt = 0; pending.length; attempt++) {
           if (attempt >= MAX_BATCH_ATTEMPTS) {
             throw new Error(`Unprocessed deletes after ${MAX_BATCH_ATTEMPTS} attempts`);
           }
-          if (attempt > 0) await sleep(Math.min(25 * 2 ** attempt, 1000));
+          if (attempt > 0) {
+            checkpoint?.();
+            await sleep(Math.min(25 * 2 ** attempt, 1000));
+          }
           const result = await client.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }));
           pending = result.UnprocessedItems?.[table] ?? [];
         }
