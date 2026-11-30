@@ -378,7 +378,10 @@ struct EditChildView: View {
 
     var body: some View {
         let currentName = current?.name ?? ""
-        let removal = ChildName.removal(name: currentName)
+        let removal = ChildName.removal(
+            name: currentName,
+            signedIn: sync.progressStore(in: modelContext).removesChildrenFromThisPhoneOnly
+        )
         ChildNameSheet(
             title: "Edit \(currentName)",
             subtitle: "Only a first name, kept on this iPhone. Each catechism keeps its own place.",

@@ -621,26 +621,28 @@ struct ChildProgressSyncTests {
         #expect(pulledTrack.milestones["1"]?.state == "introduced")
         #expect(pulledTrack.milestones["2"]?.reviewCount == 0)
 
-        // Device 2 deletes Samuel -> tombstones for child + progress rows remove Samuel on Device 1.
+        // Device 2 removes Samuel: removal is this phone only for 1.1 (TKL-1116), so Device 1 keeps him.
         try store2.deleteChild(childId: samuel.id)
         try await engine2.sync()
         try await engine1.sync()
 
-        #expect(try ctx1.fetch(FetchDescriptor<LocalChild>()).isEmpty)
-        #expect(try ctx1.fetch(FetchDescriptor<ChildCatechismTrack>()).isEmpty)
+        #expect(try ctx1.fetch(FetchDescriptor<LocalChild>()).map(\.id) == [samuel.id])
+        #expect(try store1.activeTrack(childId: samuel.id)?.currentQuestion == 3)
+        #expect(try ctx2.fetch(FetchDescriptor<LocalChild>()).isEmpty)
     }
 
-    @Test("removing a child sends only its profile tombstone; the server removes the progress")
-    func removingAChildSendsOnlyTheProfileTombstone() async throws {
-        // Whole-child removal is one server operation: the owner's profile tombstone cascades to
-        // every progress row the server holds, and a co-guardian's is refused with nothing else
-        // sent, so their removal can't erase the owner's progress (TKL-1116).
+    @Test("removing a child while signed in removes them from this phone only: nothing is sent and they stay in the account")
+    func removingAChildIsThisPhoneOnly() async throws {
+        // For 1.1 removal is local (TKL-1116): the server-side cascade that deletes a child's
+        // progress isn't in prod, so the app sends no tombstone. The child and their progress
+        // stay in the account and a new device signing in gets them back.
+        let server = FakeAppSyncServer()
         let subject = "11111111-1111-4111-8111-111111111111"
         let ctx = try makeProgressContext()
         let store = LocalProgressStore(context: ctx, syncSubject: subject)
         let engine = SyncEngine(
             context: ctx,
-            transport: FakeAppSyncServer().transport(for: subject),
+            transport: server.transport(for: subject),
             tables: ChildProgressSyncAdapters.all(),
             subject: subject,
             pushBatchSize: 20,
@@ -653,13 +655,52 @@ struct ChildProgressSyncTests {
         #expect(try engine.pendingChanges().isEmpty)
 
         try store.deleteChild(childId: samuel.id)
-        let pending = try engine.pendingChanges()
-        #expect(pending.count == 1)
-        let first = try #require(pending.first)
-        #expect(first.table == SyncTable.children)
-        #expect(first.rowId.lowercased() == samuel.id.uuidString.lowercased())
-        #expect(first.deletedAt != nil && first.payload == nil)
+        #expect(try engine.pendingChanges().isEmpty)
+        #expect(try ctx.fetch(FetchDescriptor<LocalChild>()).isEmpty)
         #expect(try ctx.fetch(FetchDescriptor<ChildCatechismTrack>()).isEmpty)
+
+        // The next sync on this phone doesn't bring Samuel back.
+        try await engine.sync()
+        #expect(try ctx.fetch(FetchDescriptor<LocalChild>()).isEmpty)
+        #expect(try ctx.fetch(FetchDescriptor<ChildCatechismTrack>()).isEmpty)
+
+        // A new device signing in to the same account still gets Samuel and his place.
+        let freshCtx = try makeProgressContext()
+        let freshStore = LocalProgressStore(context: freshCtx, syncSubject: subject)
+        let freshEngine = SyncEngine(
+            context: freshCtx,
+            transport: server.transport(for: subject),
+            tables: ChildProgressSyncAdapters.all(),
+            subject: subject,
+            pushBatchSize: 20,
+            pullPageSize: 50
+        )
+        try await freshEngine.sync()
+        #expect(try freshCtx.fetch(FetchDescriptor<LocalChild>()).map(\.id) == [samuel.id])
+        #expect(try freshStore.activeTrack(childId: samuel.id)?.currentQuestion == 2)
+    }
+
+    @Test("removing a child before their changes were sent drops those changes instead of sending them")
+    func removingAnUnsyncedChildSendsNothing() async throws {
+        let subject = "11111111-1111-4111-8111-111111111111"
+        let ctx = try makeProgressContext()
+        let store = LocalProgressStore(context: ctx, syncSubject: subject)
+        let engine = SyncEngine(
+            context: ctx,
+            transport: FakeAppSyncServer().transport(for: subject),
+            tables: ChildProgressSyncAdapters.all(),
+            subject: subject,
+            pushBatchSize: 20,
+            pullPageSize: 50
+        )
+        let ruth = try store.addChild(name: "Ruth", age: 7)
+        _ = store.resumeOrStartTrack(childId: ruth.id, catechismId: "WSC")
+        #expect(try !engine.pendingChanges().isEmpty)
+
+        try store.deleteChild(childId: ruth.id)
+        #expect(try engine.pendingChanges().isEmpty)
+        try await engine.sync()
+        #expect(try ctx.fetch(FetchDescriptor<LocalChild>()).isEmpty)
     }
 
     @Test("a child shared by a co-guardian appears and edits sync both ways using the server's row IDs")

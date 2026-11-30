@@ -302,16 +302,24 @@ public final class LocalProgressStore {
         try commitChanges(didSyncWrite: false)
     }
 
+    /// Whether a removal here stays on this phone (signed in, TKL-1116): the child and their
+    /// progress remain in the account.
+    public var removesChildrenFromThisPhoneOnly: Bool { syncSubject != nil }
+
+    /// Removes a child and their progress from this phone. For 1.1 this sends nothing to the
+    /// server (TKL-1116): the child stays in the account, because the server-side cascade that
+    /// deletes a child's progress isn't deployed to prod (TKL-1146). Unsent changes for the child
+    /// are dropped. Their sync bookkeeping stays, so the server's existing copies aren't pulled
+    /// back onto this phone; a change made later on another device does bring the child back.
     public func deleteChild(childId: UUID, now: Date = Date()) throws {
         guard let child = try child(for: childId) else { return }
-        let stamped = SyncTimestamp.truncate(now)
         let childTracks = try context.fetch(tracks(for: childId))
         let settings = try settings()
         if settings.activeChildId == childId {
             let others = try context.fetch(FetchDescriptor<LocalChild>(sortBy: [SortDescriptor(\.createdAt)]))
             settings.activeChildId = others.first(where: { $0.id != childId })?.id
         }
-        try enqueueChildDeletionTombstone(child: child, deletedAt: stamped)
+        try dropUnsentChanges(forChildId: childId)
         for track in childTracks { context.delete(track) }
         context.delete(child)
         try commitChanges(didSyncWrite: syncSubject != nil)
@@ -621,21 +629,12 @@ public final class LocalProgressStore {
         )
     }
 
-    private func enqueueChildDeletionTombstone(
-        child: LocalChild, deletedAt: Date
-    ) throws {
-        guard let subject = syncSubject else { return }
-        let cid = child.id.uuidString.lowercased()
-        // Removing a child is one server operation (TKL-1116): only the profile tombstone is sent.
-        // From the owner, the server tombstones every progress row it holds for the child, even
-        // rows this device never pulled, and refuses later writes to it. From a co-guardian it is
-        // refused and nothing else is sent, so the owner keeps the child and its progress.
-        try SyncMetaStore.enqueueOutbox(
-            subject: subject, table: SyncTable.children, rowId: cid, childId: cid,
-            payload: nil, updatedAt: deletedAt, deletedAt: deletedAt, in: context
-        )
-        for meta in try SyncMetaStore.allMeta(forChildId: child.id, in: context) {
-            context.delete(meta)
+    private func dropUnsentChanges(forChildId childId: UUID) throws {
+        let cid = childId.uuidString.lowercased()
+        let entries = try context.fetch(FetchDescriptor<SyncOutboxEntry>())
+        for entry in entries where entry.childId?.lowercased() == cid
+            || (entry.table == SyncTable.children && entry.rowId.lowercased() == cid) {
+            context.delete(entry)
         }
     }
 }

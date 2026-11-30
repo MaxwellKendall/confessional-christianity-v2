@@ -58,4 +58,11 @@ import Testing
         #expect(copy.message == "Samuel's catechism progress goes with them. This can't be undone.")
         #expect(copy.confirm == "Remove Samuel")
     }
+
+    @Test func removalWhileSignedInSaysItIsThisPhoneOnly() {
+        let copy = ChildName.removal(name: "Samuel", signedIn: true)
+        #expect(copy.title == "Remove Samuel from this iPhone?")
+        #expect(copy.message == "Samuel and their catechism progress stay in your account. Signing in on another device brings them back.")
+        #expect(copy.confirm == "Remove Samuel")
+    }
 }

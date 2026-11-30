@@ -58,8 +58,16 @@ public enum ChildName {
         public let confirm: String
     }
 
-    public static func removal(name: String) -> Removal {
-        Removal(
+    /// Signed in, removal is this phone only for 1.1 (TKL-1116): the child stays in the account.
+    public static func removal(name: String, signedIn: Bool = false) -> Removal {
+        if signedIn {
+            return Removal(
+                title: "Remove \(name) from this iPhone?",
+                message: "\(name) and their catechism progress stay in your account. Signing in on another device brings them back.",
+                confirm: "Remove \(name)"
+            )
+        }
+        return Removal(
             title: "Remove \(name)?",
             message: "\(name)'s catechism progress goes with them. This can't be undone.",
             confirm: "Remove \(name)"
