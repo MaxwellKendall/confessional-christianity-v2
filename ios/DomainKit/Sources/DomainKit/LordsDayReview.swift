@@ -277,6 +277,9 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
         let text: String
     }
     private var pageText: [PageTranscription] = []
+    /// The newest thing the model said it was doing (TKL-1148, as batch import does since TKL-1098),
+    /// shown under the drafting line. Only while drafting: never saved, sent or replayed.
+    public private(set) var latestThought: String?
 
     private enum CodingKeys: String, CodingKey {
         case noteId, pageCount, phase, cards, readPages, failedPages, replayUnavailablePages, skippedPages, retryWhenOnline, requestPages, pageGenerationIds, dateIsGuess
@@ -390,8 +393,12 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public mutating func apply(_ event: LordsDayCardsEvent) {
         guard phase == .drafting else { return }
         switch event {
-        case .started, .thought:
+        case .started:
             break
+        case .thought(let requestPage, let text):
+            let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard notePage(requestPage) != nil, !line.isEmpty else { return }
+            latestThought = line
         case .page(let requestPage, let cardCount, let extractedText, let generationId):
             guard let page = notePage(requestPage), !rejectedGenerationPages.contains(page) else { return }
             if let generationId {
@@ -549,6 +556,7 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     }
 
     private mutating func clearInFlightPageTracking() {
+        latestThought = nil
         expectedCardCounts = [:]
         receivedCardCounts = [:]
         seenPagesWithoutCount = []

@@ -257,10 +257,21 @@ struct ReviewView: View {
             Text("\(where_)\(so). You can close this; they keep coming.")
                 .font(.ccUI(13))
                 .foregroundStyle(.ccInk2)
+            if let thought = review.latestThought {
+                // the model's own headline for what it is doing (TKL-1148, as batch import, TKL-1098)
+                Text(thought)
+                    .font(.ccUI(13).italic())
+                    .foregroundStyle(.ccInk3)
+                    .lineLimit(2)
+                    .id(thought)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("review.thought")
+            }
             ProgressLine(value: review.progress)
                 .accessibilityLabel("Reading your notes")
                 .accessibilityValue("\(Int(review.progress * 100)) percent")
         }
+        .animation(.easeInOut(duration: 0.25), value: review.latestThought)
         .padding(.horizontal, ChapelSpace.gutter)
         .padding(.top, 4)
         .padding(.bottom, 4)
@@ -909,7 +920,8 @@ private struct ProgressLine: View {
 /// Screenshot hook: `-LordsDayReviewFixture filling|complete|smyrna|empty` (`empty`: one page that drafts no cards, TKL-1103), optionally
 /// `-LordsDayReviewCard p0-1` (or `drafting`), `-LordsDayReviewOpenDetails title|preacher|passage|church`,
 /// `-LordsDayReviewApplyDetails "Title|Preacher|Passage|Church"`, `-LordsDayReviewEditCard p0-0`,
-/// `-LordsDayReviewRedrafting p0-0`.
+/// `-LordsDayReviewRedrafting p0-0`. `filling` streams the model's thought headings (TKL-1148);
+/// add `-LordsDayReviewPages 1` for a one-page read whose thought line changes every 2 s.
 struct LordsDayReviewFixture: View {
     let scene: String
     @Environment(\.modelContext) private var appContext
@@ -991,12 +1003,17 @@ struct LordsDayReviewFixture: View {
                 )
             try! storeProvider().save(note)
             let draft = try! CaptureDraft(noteId: note.id, root: root)
-            for _ in 0..<(scene == "smyrna" || scene == "empty" ? 1 : 3) { try! draft.addPage(CaptureModel.jpegForUpload(CaptureFixture.samplePage())!) }
+            let onePageFilling = scene == "filling" && UserDefaults.standard.integer(forKey: "LordsDayReviewPages") == 1
+            for _ in 0..<(scene == "smyrna" || scene == "empty" || onePageFilling ? 1 : 3) { try! draft.addPage(CaptureModel.jpegForUpload(CaptureFixture.samplePage())!) }
             let generator = scene == "smyrna"
                 ? FixtureCardsGenerator.smyrna
                 : scene == "empty"
                 ? FixtureCardsGenerator(delay: .milliseconds(150), pages: [[]], pageText: ["(blank page)"])
-                : FixtureCardsGenerator(stopsAfter: scene == "filling" ? 2 : nil, delay: .milliseconds(scene == "filling" ? 300 : 150))
+                : onePageFilling
+                ? FixtureCardsGenerator(stopsAfter: 0, delay: .seconds(6), thoughts: BatchFixtureGenerator.thoughts)
+                : scene == "filling"
+                ? FixtureCardsGenerator(stopsAfter: 2, delay: .milliseconds(300), thoughts: BatchFixtureGenerator.thoughts)
+                : FixtureCardsGenerator(delay: .milliseconds(150))
             model = ReviewModel.session(for: note, context: context, storeProvider: storeProvider, generator: generator, root: root)
         }
     }

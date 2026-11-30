@@ -160,6 +160,9 @@ struct FixtureCardsGenerator: CardsGenerator {
     var pageText: [String] = Self.sampleText
     /// What the notes say about the sermon, sent after the first page (TKL-1061).
     var sermon: SermonDetails?
+    /// What the model "thinks" while reading each page, sent as thought events during the
+    /// page's delay (TKL-1148; the same headings batch import's fixture uses).
+    var thoughts: [String] = []
 
     /// The Revelation 2:8-11 note behind the approved journal prototype (TKL-951),
     /// with a placeholder preacher the way TKL-1062's prototype shows it.
@@ -216,11 +219,19 @@ struct FixtureCardsGenerator: CardsGenerator {
         let sermon = sermon
         let stopsAfter = stopsAfter
         let delay = delay
+        let thoughts = thoughts
         return AsyncThrowingStream { continuation in
             let task = Task {
                 continuation.yield(.started(pages: pages.count))
                 for (index, cards) in pages.enumerated() {
-                    try? await Task.sleep(for: delay)
+                    if thoughts.isEmpty {
+                        try? await Task.sleep(for: delay)
+                    } else {
+                        for thought in thoughts {
+                            continuation.yield(.thought(index, thought))
+                            try? await Task.sleep(for: delay / thoughts.count)
+                        }
+                    }
                     if let stopsAfter, index >= stopsAfter {
                         // Mid-fill: stay open, as a slow page would.
                         try? await Task.sleep(for: .seconds(3600))

@@ -770,6 +770,66 @@ final class LordsDayReviewTests: XCTestCase {
         try review.editText(id, to: "Refined after redraft")
         XCTAssertEqual(review.card(id)?.editedByUser, true)
     }
+
+    /// TKL-1148: the model's thought headings show while drafting, like batch import (TKL-1098),
+    /// but never reach the saved review or a replay request.
+    func testThoughtIsTransientAndNeverSavedOrReplayed() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("thought-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var review = LordsDayReview(noteId: noteId, pageCount: 2)
+        review.apply(.thought(0, "Ignored before drafting"))
+        XCTAssertNil(review.latestThought)
+
+        _ = review.begin()
+        review.apply(.started(pages: 2))
+        XCTAssertNil(review.latestThought)
+        review.apply(.thought(0, "  Reading the\nheading "))
+        XCTAssertEqual(review.latestThought, "Reading the heading")
+        review.apply(.thought(0, "   "))
+        XCTAssertEqual(review.latestThought, "Reading the heading", "a blank thought never blanks the line")
+        review.apply(.thought(5, "Not a page in this request"))
+        XCTAssertEqual(review.latestThought, "Reading the heading")
+        review.apply(.page(0, cardCount: 1, extractedText: "notes", generationId: "gen-1"))
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "A point.", sourceKey: "gen-1:0")))
+        review.apply(.thought(1, "Checking the verse references"))
+        XCTAssertEqual(review.latestThought, "Checking the verse references")
+
+        // Mid-draft save: nothing of the thought is written, and a reload has none.
+        try review.save(root: root)
+        let saved = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [])
+        let savedText = try FileManager.default.subpathsOfDirectory(atPath: root.path)
+            .map { root.appendingPathComponent($0) }
+            .filter { !$0.hasDirectoryPath }
+            .compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+            .joined()
+        XCTAssertFalse(saved.isEmpty)
+        XCTAssertFalse(savedText.contains("verse references"))
+        XCTAssertFalse(savedText.contains("Reading the heading"))
+        let encoded = String(decoding: try JSONEncoder().encode(review), as: UTF8.self)
+        XCTAssertFalse(encoded.contains("verse references"))
+        XCTAssertNil(try XCTUnwrap(LordsDayReview.load(noteId: noteId, root: root)).latestThought)
+
+        // The stream drops: the line clears, and the replay request carries no thought.
+        review.interrupt()
+        XCTAssertNil(review.latestThought)
+        let pages = review.begin()
+        let request = LordsDayCardsRequest(
+            pages: pages.map { _ in Data([0xFF, 0xD8]) }, typedText: nil, passage: nil, title: nil, preacher: nil,
+            replayOnlyPages: review.replayOnlyRequestIndices(for: pages),
+            expectedGenerationIds: review.expectedGenerationIds(for: pages)
+        )
+        let body = String(decoding: try request.body(), as: UTF8.self)
+        XCTAssertFalse(body.contains("verse references"))
+        XCTAssertFalse(body.contains("Reading the heading"))
+
+        // Drafting ends: the line clears.
+        review.apply(.thought(0, "Finding the main points"))
+        XCTAssertEqual(review.latestThought, "Finding the main points")
+        review.apply(.done(failedPages: []))
+        XCTAssertNil(review.latestThought)
+        review.apply(.thought(0, "Too late"))
+        XCTAssertNil(review.latestThought)
+    }
 }
 
 @MainActor final class LordsDayKeepTests: XCTestCase {
