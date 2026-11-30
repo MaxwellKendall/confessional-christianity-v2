@@ -1,18 +1,43 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { SyncDeleteNotFinished } from "./errors.mjs";
 
 // BatchWriteItem takes at most 25 requests per call.
 export const BATCH_LIMIT = 25;
 const MAX_BATCH_ATTEMPTS = 8;
+// TKL-1134: with a deadline, each call is cancelled this long before it, leaving time to throw the named error.
+export const ABORT_MARGIN_MS = 1000;
 
 export function createDeleteStore(
   client,
   table,
-  { GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand },
-  { sleep = delay } = {},
+  commands,
+  { sleep = delay, signalAfter = (ms) => AbortSignal.timeout(ms), timeLeft } = {},
 ) {
+  const { GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand } = commands;
+
+  // Without a deadline, a plain send. With one, the call gets an abort signal at the deadline less the margin;
+  // a cancelled call (which DynamoDB may still have applied: every step here is safe to repeat) and a call with
+  // no time left to start both become SyncDeleteNotFinished.
+  async function send(command) {
+    if (!timeLeft) return client.send(command);
+    const budget = timeLeft() - ABORT_MARGIN_MS;
+    if (budget <= 0) throw new SyncDeleteNotFinished();
+    try {
+      return await client.send(command, { abortSignal: signalAfter(budget) });
+    } catch (error) {
+      if (error?.name === "AbortError" || error?.name === "TimeoutError") throw new SyncDeleteNotFinished();
+      throw error;
+    }
+  }
+
   return {
+    // A store for one invocation whose calls all end before `timeLeft()` runs out (TKL-1134).
+    withDeadline(left) {
+      return createDeleteStore(client, table, commands, { sleep, signalAfter, timeLeft: left });
+    },
+
     async get(pk, sk) {
-      const result = await client.send(new GetCommand({
+      const result = await send(new GetCommand({
         TableName: table,
         Key: { pk, sk },
         ConsistentRead: true,
@@ -24,7 +49,7 @@ export function createDeleteStore(
       const items = [];
       let ExclusiveStartKey;
       do {
-        const result = await client.send(new QueryCommand({
+        const result = await send(new QueryCommand({
           TableName: table,
           KeyConditionExpression: "#pk = :pk AND begins_with(#sk, :prefix)",
           ExpressionAttributeNames: { "#pk": "pk", "#sk": "sk" },
@@ -47,7 +72,7 @@ export function createDeleteStore(
             ExpressionAttributeValues: { ":version": expected },
           };
       try {
-        await client.send(new PutCommand({
+        await send(new PutCommand({
           TableName: table,
           Item: { pk, sk, ...value },
           ...condition,
@@ -60,7 +85,7 @@ export function createDeleteStore(
     },
 
     async remove(pk, sk) {
-      await client.send(new DeleteCommand({
+      await send(new DeleteCommand({
         TableName: table,
         Key: { pk, sk },
       }));
@@ -81,7 +106,7 @@ export function createDeleteStore(
             checkpoint?.();
             await sleep(Math.min(25 * 2 ** attempt, 1000));
           }
-          const result = await client.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }));
+          const result = await send(new BatchWriteCommand({ RequestItems: { [table]: pending } }));
           pending = result.UnprocessedItems?.[table] ?? [];
         }
       }
@@ -105,7 +130,7 @@ export function createDeleteStore(
           : { ConditionCheck: { ...options, Key: { pk, sk } } };
       });
       try {
-        await client.send(new TransactWriteCommand({ TransactItems }));
+        await send(new TransactWriteCommand({ TransactItems }));
         return true;
       } catch (error) {
         const codes = error.CancellationReasons?.map((reason) => reason.Code);

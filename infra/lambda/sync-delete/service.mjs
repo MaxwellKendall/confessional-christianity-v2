@@ -12,6 +12,7 @@
 // caller records the deletion as pending and retries it (its next call or the 15-minute sweep), which resumes here.
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { SyncDeleteNotFinished } from "./errors.mjs";
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_ATTEMPTS = 8;
@@ -23,12 +24,7 @@ const CONCURRENCY = 16;
 // One retry step is at most a 1 s backoff and one call, so this leaves room to throw the named error.
 const DEADLINE_MARGIN_MS = 5000;
 
-export class SyncDeleteNotFinished extends Error {
-  constructor() {
-    super("Sync deletion not finished before the deadline; retry to resume");
-    this.name = "SyncDeleteNotFinished";
-  }
-}
+export { SyncDeleteNotFinished };
 
 // Runs fn over items, `limit` at a time. After the first failure no new item starts; the ones in flight finish,
 // then the first error is thrown, so nothing keeps running after the handler returns.
@@ -234,7 +230,7 @@ async function purgeStream(db, accountKey, checkpoint) {
   await db.remove(accountKey, "sequence");
 }
 
-export function createDeleteHandler(db, { sleep = delay } = {}) {
+export function createDeleteHandler(store, { sleep = delay } = {}) {
   return async (event, context) => {
     const subject = event?.sub;
     if (typeof subject !== "string" || !uuidPattern.test(subject)) {
@@ -245,8 +241,12 @@ export function createDeleteHandler(db, { sleep = delay } = {}) {
     }
 
     const accountKey = pkForUser(subject);
+    const timeLeft = context?.getRemainingTimeInMillis ? () => context.getRemainingTimeInMillis() : undefined;
+    // TKL-1134: every DynamoDB call is cancelled shortly before the deadline, so a slow call can't carry the hook
+    // past its Lambda timeout; the store turns the cancellation into SyncDeleteNotFinished.
+    const db = timeLeft && store.withDeadline ? store.withDeadline(timeLeft) : store;
     const checkpoint = () => {
-      const left = context?.getRemainingTimeInMillis?.();
+      const left = timeLeft?.();
       if (left !== undefined && left < DEADLINE_MARGIN_MS) throw new SyncDeleteNotFinished();
     };
     // Step 1: disable account before enumerating data so in-flight pushes/pulls stop immediately.

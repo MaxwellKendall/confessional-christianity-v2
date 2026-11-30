@@ -498,11 +498,13 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
 
   // The real store adapter over an in-memory DynamoDB that throttles BatchWriteItem: each batch drains one
   // item per call and succeeds on its 8th attempt (the TKL-1091 probe). Time is simulated: every call costs
-  // CALL_MS and every backoff sleep advances the clock by its full length.
-  function throttledDynamo(rows, clock, { CALL_MS = 20 } = {}) {
+  // CALL_MS and every backoff sleep advances the clock by its full length. `batchMs(attempt)` makes a batch call
+  // slow; a call given an abortSignal (from `signalAfter` below) stops at the signal's time with an AbortError,
+  // after its writes have landed, as a real request cancelled client-side may still have been applied.
+  function throttledDynamo(rows, clock, { CALL_MS = 20, batchMs } = {}) {
     const k = (pk, sk) => JSON.stringify([pk, sk]);
     const attempts = new Map();
-    const state = { throttled: true, batchCalls: 0 };
+    const state = { throttled: true, batchCalls: 0, aborted: 0 };
     const cmd = (name) => class { constructor(input) { this.input = input; this.name = name; } };
     const commands = Object.fromEntries(
       ["GetCommand", "QueryCommand", "PutCommand", "DeleteCommand", "TransactWriteCommand", "BatchWriteCommand"]
@@ -513,8 +515,20 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
       if (input.ConditionExpression.startsWith("attribute_not_exists")) return current === undefined;
       return current?.version === input.ExpressionAttributeValues[":version"];
     };
+    const signalAfter = (ms) => ({ at: clock.now + ms });
     const client = {
-      async send({ name, input }) {
+      async send(command, options) {
+        const result = await apply(command);
+        const at = options?.abortSignal?.at;
+        if (at !== undefined && clock.now > at) {
+          clock.now = at;
+          state.aborted++;
+          throw Object.assign(new Error("Request aborted"), { name: "AbortError" });
+        }
+        return result;
+      },
+    };
+    async function apply({ name, input }) {
         clock.now += CALL_MS;
         switch (name) {
           case "GetCommand": {
@@ -567,6 +581,7 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
             const id = k(last.pk, last.sk);
             const attempt = (attempts.get(id) ?? 0) + 1;
             attempts.set(id, attempt);
+            if (batchMs) clock.now += batchMs(attempt);
             const processed = !state.throttled || attempt >= 8 ? requests : requests.slice(0, 1);
             for (const r of processed) rows.delete(k(r.DeleteRequest.Key.pk, r.DeleteRequest.Key.sk));
             const left = requests.slice(processed.length);
@@ -575,9 +590,8 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
           default:
             throw new Error(`unexpected ${name}`);
         }
-      },
-    };
-    return { client, commands, state };
+    }
+    return { client, commands, state, signalAfter };
   }
 
   it("stops inside its deadline under sustained BatchWriteItem throttling, keeps every record discoverable, and finishes on retry (TKL-1134)", async () => {
@@ -633,6 +647,54 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
         await assertDiscoverable();
       }
     }
+    expect(result).toEqual({ ok: true, sub: departing });
+    expect([...world.rows.keys()].some((k) => k.includes("record#") || k.includes("row#"))).toBe(false);
+    expect(world.itemsFor(accountKey).map((i) => i.sk)).toEqual(["disabled"]);
+  });
+
+  it("cancels a slow DynamoDB call at the deadline and stops with SyncDeleteNotFinished, not the Lambda timeout (TKL-1134)", async () => {
+    // The TKL-1134 verify probe: the 8th attempt of a throttled batch passes its checkpoint with ~5 s left,
+    // then the call itself takes 4.3 s. Unbounded, the hook overran its deadline.
+    const world = createWorld();
+    seedManyNotes(world, 4, 15);
+    const clock = { now: 0 };
+    const dynamo = throttledDynamo(world.rows, clock, { batchMs: (attempt) => (attempt === 8 ? 4300 : 0) });
+    const sleep = async (ms) => { clock.now += ms; };
+    const store = createDeleteStore(dynamo.client, "sync-table", dynamo.commands, { sleep, signalAfter: dynamo.signalAfter });
+    const handler = createDeleteHandler(store, { sleep });
+    const accountKey = `account#${departing}`;
+    const context = (budgetMs) => {
+      const start = clock.now;
+      return { getRemainingTimeInMillis: () => budgetMs - (clock.now - start) };
+    };
+    const assertDiscoverable = () => {
+      for (const key of world.rows.keys()) {
+        const [pk] = JSON.parse(key);
+        if (!pk.startsWith("record#")) continue;
+        const [, table, id] = pk.split("#");
+        const holder = [...world.rows.values()].find((r) => r.sk === `row#${table}#${id}`);
+        expect(holder, `catalog row for ${pk}`).toBeDefined();
+        const noteId = holder.pk.slice("note#".length);
+        expect(world.rows.has(JSON.stringify([accountKey, `owned_note#${noteId}`])), `index for ${holder.pk}`).toBe(true);
+      }
+    };
+
+    let result;
+    let stopped = 0;
+    for (let attempt = 0; attempt < 12 && !result; attempt++) {
+      const ctx = context(25_000);
+      try {
+        result = await handler({ sub: departing, product: "confessional" }, ctx);
+      } catch (e) {
+        expect(e.name).toBe("SyncDeleteNotFinished");
+        // Stopped with the abort margin still left, never past the deadline.
+        expect(ctx.getRemainingTimeInMillis()).toBeGreaterThanOrEqual(1000);
+        assertDiscoverable();
+        stopped++;
+      }
+    }
+    expect(stopped).toBeGreaterThan(0);
+    expect(dynamo.state.aborted).toBeGreaterThan(0);
     expect(result).toEqual({ ok: true, sub: departing });
     expect([...world.rows.keys()].some((k) => k.includes("record#") || k.includes("row#"))).toBe(false);
     expect(world.itemsFor(accountKey).map((i) => i.sk)).toEqual(["disabled"]);
@@ -722,6 +784,40 @@ describe("sync delete DynamoDB store adapter", () => {
     // First attempt, then two retries were checked; the third check stopped it before a third sleep.
     expect(send).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it("bounds every DynamoDB call to the invocation's time left, less a margin, once given a deadline (TKL-1134)", async () => {
+    const send = vi.fn(async (_cmd, options) => {
+      if (options?.abortSignal?.ms === 0) throw Object.assign(new Error("Request aborted"), { name: "AbortError" });
+      return { Items: [] };
+    });
+    const signalAfter = vi.fn((ms) => ({ ms }));
+    const base = createDeleteStore({ send }, "sync-table", {
+      GetCommand, QueryCommand, PutCommand, DeleteCommand, TransactWriteCommand, BatchWriteCommand,
+    }, { signalAfter });
+    // Without a deadline, calls are unbounded.
+    await base.get("account#u", "disabled");
+    expect(send.mock.calls[0][1]?.abortSignal).toBeUndefined();
+
+    let left = 9000;
+    const store = base.withDeadline(() => left);
+    await store.get("account#u", "disabled");
+    await store.queryPrefix("account#u", "change#");
+    await store.putConditional("account#u", "disabled", undefined, { version: "v" });
+    await store.remove("account#u", "sequence");
+    await store.commit([{ pk: "account#u", sk: "member#c", del: true }]);
+    await store.removeMany([{ pk: "child#c", sk: "row#t#1" }]);
+    expect(send.mock.calls.slice(1).map(([, o]) => o.abortSignal)).toEqual(Array(6).fill({ ms: 8000 }));
+
+    // With no time left a call is not started, and an aborted call becomes the hook's named error.
+    left = 500;
+    await expect(store.get("account#u", "disabled")).rejects.toMatchObject({ name: "SyncDeleteNotFinished" });
+    left = 1000;
+    await expect(store.remove("account#u", "sequence")).rejects.toMatchObject({ name: "SyncDeleteNotFinished" });
+    // Other errors pass through unchanged.
+    send.mockRejectedValueOnce(Object.assign(new Error("throttled"), { name: "ProvisionedThroughputExceededException" }));
+    left = 9000;
+    await expect(store.get("account#u", "disabled")).rejects.toMatchObject({ name: "ProvisionedThroughputExceededException" });
   });
 
   it("throws when unprocessed items never drain", async () => {
