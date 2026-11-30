@@ -80,18 +80,6 @@ targets:
           EXCLUDED_SOURCE_FILE_NAMES: amplify_outputs.prod.json
         Release:
           EXCLUDED_SOURCE_FILE_NAMES: amplify_outputs.dev.json
-    schemes:
-      ConfessionalChristianity:
-        build:
-          targets:
-            ConfessionalChristianity: all
-            ConfessionalChristianityWidgetExtension: all
-        run:
-          config: Debug
-        test:
-          config: Debug
-          targets:
-            - ConfessionalChristianityUITests
 
   # TKL-947: taps the real Lord's Day screens so the loop's events go out from
   # a simulator. Not part of `build`; run with `xcodebuild test` (see CLAUDE.md).
@@ -157,3 +145,18 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Widget/ConfessionalChristianityWidgetExtension.entitlements
         DEVELOPMENT_TEAM: 7GZKY29XJH
         CODE_SIGN_STYLE: Automatic
+
+# The shared scheme (TKL-1149): top-level, so `xcodegen generate` writes it. Nested under the
+# target it was silently ignored, and every build relied on an untracked scheme on disk.
+schemes:
+  ConfessionalChristianity:
+    build:
+      targets:
+        ConfessionalChristianity: all
+        ConfessionalChristianityWidgetExtension: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ConfessionalChristianityUITests
