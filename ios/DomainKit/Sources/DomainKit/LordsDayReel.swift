@@ -62,6 +62,28 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     /// A verse card opens the reader on its own reference.
     public func readerSource(for card: LordsDayFeedCard) -> ReaderSource? { feed?.readerSource(for: card) }
 
+    /// The whole sermon as text for the cover's Share (TKL-1150): its title, then
+    /// "Sunday, November 22 · passage · preacher · church" (the parts the notes gave),
+    /// then every kept card's words in order. `verseText` gives a verse card's text
+    /// when it is at hand; without it the card shares its reference.
+    public func shareText(verseText: (LordsDayFeedCard) -> String? = { _ in nil }) -> String {
+        let details = [longDate, title == passage ? nil : passage, preacher, church].compactMap { $0 }
+        let cards = cards.map { card -> String in
+            switch card.kind {
+            case .keyPoint:
+                return card.body
+            case .quote:
+                let quoted = "“\(card.body)”"
+                return card.speaker.map { "\(quoted)\n— \($0)" } ?? quoted
+            case .verse:
+                let ref = card.reference ?? ""
+                guard let text = verseText(card)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return ref }
+                return ref.isEmpty ? text : "\(text)\n— \(ref) (ESV)"
+            }
+        }.filter { !$0.isEmpty }
+        return ([title + "\n" + details.joined(separator: " · ")] + cards).joined(separator: "\n\n")
+    }
+
     @MainActor init(note: LordsDayNote, cards noteCards: [NoteCard], today: Date, calendar: Calendar) {
         id = note.id
         serviceDate = note.serviceDate

@@ -407,4 +407,47 @@ import XCTest
         XCTAssertEqual(reel.yearAgo(today: day(2026, 11, 26), calendar: calendar)?.title, "The Means of Grace")
         XCTAssertNil(reel.yearAgo(today: day(2026, 6, 10), calendar: calendar))
     }
+
+    // MARK: sharing the whole sermon (TKL-1150)
+
+    func testShareTextCarriesTheSermonsDetailsAndEveryCardInOrder() throws {
+        let store = try makeStore()
+        let note = LordsDayNote(serviceDate: day(2026, 11, 22), passageRef: "Revelation 2:8-11",
+                                sermonTitle: "To the Church at Smyrna", preacher: "Rev. Smith", church: "Grace OPC")
+        try store.save(note)
+        try store.appendCard(to: note, kind: .keyPoint, body: "Suffering is not a sign of God's absence.")
+        try store.appendCard(to: note, kind: .quote, body: "Be faithful unto death.", attribution: "Rev. Smith")
+        try store.appendCard(to: note, kind: .verse, body: "", verseRef: "Rom.8.28")
+        try store.appendCard(to: note, kind: .verse, body: "", verseRef: "Rev.2.10")
+        let sermon = try XCTUnwrap(try LordsDayReel(store: store, calendar: calendar).sermons.first)
+        let text = sermon.shareText { $0.verseOsis == "Rom.8.28" ? "And we know that for those who love God all things work together for good." : nil }
+        XCTAssertEqual(text, """
+        To the Church at Smyrna
+        Sunday, November 22 · Revelation 2:8-11 · Rev. Smith · Grace OPC
+
+        Suffering is not a sign of God's absence.
+
+        “Be faithful unto death.”
+        — Rev. Smith
+
+        And we know that for those who love God all things work together for good.
+        — Romans 8:28 (ESV)
+
+        Revelation 2:10
+        """)
+    }
+
+    func testShareTextOfAnUntitledSermonLeadsWithItsPassageOnce() throws {
+        let store = try makeStore()
+        try sermon(store, day(2026, 11, 22), title: nil, passage: "Romans 8", preacher: nil, cards: 2)
+        let sermon = try XCTUnwrap(try LordsDayReel(store: store, calendar: calendar).sermons.first)
+        XCTAssertEqual(sermon.shareText(), """
+        Romans 8
+        Sunday, November 22
+
+        untitled 0
+
+        untitled 1
+        """)
+    }
 }

@@ -55,7 +55,7 @@ struct SermonCardView<Footer: View>: View {
     var hint: String?
     var allowsNetwork = false
     var readerSource: ReaderSource?
-    /// What Share sends for the cover.
+    /// What Share sends for the cover: the whole sermon for a kept one (TKL-1150).
     var coverShareText: String?
     /// Opens the focused details sheet for a kept sermon's cover card (TKL-1085).
     var onEditDetails: (() -> Void)?
@@ -298,7 +298,7 @@ struct SermonCardView<Footer: View>: View {
                         .accessibilityLabel("Card actions")
                         .accessibilityIdentifier("lordsDay.card.actions")
                     }
-                    shareButton.accessibilityLabel("Share this card")
+                    shareButton.accessibilityLabel(card == nil ? "Share this sermon" : "Share this card")
                 }
             }
         }
@@ -325,6 +325,7 @@ struct SermonCardView<Footer: View>: View {
             .simultaneousGesture(TapGesture().onEnded { LoopCounter.record(.cardShared(kind: card.kind)) })
         } else if let coverShareText {
             ShareLink(item: coverShareText) { pill("Share", systemImage: "square.and.arrow.up") }
+                .accessibilityIdentifier("lordsDay.cover.share")
         }
     }
 
@@ -358,7 +359,8 @@ extension SermonCardView where Footer == EmptyView {
                                        eyebrow: resurfaced ? "FROM AN EARLIER SUNDAY" : nil),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
             readerSource: card.flatMap(sermon.readerSource(for:)),
-            coverShareText: page == 0 ? [sermon.title, sermon.meta].compactMap { $0 }.joined(separator: "\n") : nil,
+            // The cover shares the whole sermon (TKL-1150), verse cards with their bundled ESV text.
+            coverShareText: page == 0 ? sermon.shareText { $0.verseOsis.flatMap(bundledEsvText) } : nil,
             onEditDetails: page == 0 ? onEditDetails : nil,
             onDeleteSermon: page == 0 ? onDeleteSermon : nil,
             cardActions: page == 0 ? nil : cardActions
