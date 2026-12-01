@@ -1,0 +1,35 @@
+{
+  "groups": [
+    {
+      "referenceName": "Plus",
+      "displayName": "Confessional Christianity Plus",
+      "products": [
+        {
+          "productId": "com.confessionalchristianity.app.plus.monthly",
+          "name": "Plus Monthly",
+          "period": "ONE_MONTH",
+          "priceUSD": "3.99",
+          "localization": {
+            "locale": "en-US",
+            "name": "Plus",
+            "description": "Cards drafted from your sermon notes"
+          },
+          "reviewNote": "Plus, monthly. Each account drafts cards from its first 4 sermons' notes for free. On the 5th, photographing notes on the Lord's Day tab opens the subscription offer with the price, Restore Purchases, Terms of Use and Privacy Policy. Not now saves the photos and lets the person type their own cards."
+        },
+        {
+          "productId": "com.confessionalchristianity.app.plus.yearly",
+          "name": "Plus Annual",
+          "period": "ONE_YEAR",
+          "priceUSD": "29.99",
+          "introductoryOffer": { "mode": "FREE_TRIAL", "duration": "ONE_WEEK", "periods": 1 },
+          "localization": {
+            "locale": "en-US",
+            "name": "Plus",
+            "description": "Cards drafted from your sermon notes"
+          },
+          "reviewNote": "Plus, yearly, with a 7-day free trial. Same offer as the monthly plan: it appears when a free account photographs its 5th sermon's notes on the Lord's Day tab."
+        }
+      ]
+    }
+  ]
+}
