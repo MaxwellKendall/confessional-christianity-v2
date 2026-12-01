@@ -149,10 +149,10 @@ struct LiveCardsGenerator: CardsGenerator {
     }
 }
 
-#if DEBUG
-/// Screenshot hook: replays a sample sermon's drafts with a pause between
-/// pages. `stopsAfter` ends the stream there and never finishes, to show the
-/// review mid-fill.
+/// Replays recorded drafts with a pause between pages: no network, no model. Screenshot
+/// hooks use it, and so does the first-Sunday "Try it with a sample page" (TKL-1167), which
+/// is why it ships in Release. `stopsAfter` ends the stream there and never finishes, to
+/// show the review mid-fill.
 struct FixtureCardsGenerator: CardsGenerator {
     var stopsAfter: Int?
     var delay: Duration = .milliseconds(450)
@@ -163,6 +163,8 @@ struct FixtureCardsGenerator: CardsGenerator {
     /// What the model "thinks" while reading each page, sent as thought events during the
     /// page's delay (TKL-1148; the same headings batch import's fixture uses).
     var thoughts: [String] = []
+    /// A pause before each card, so they arrive one at a time (the first-Sunday sample, TKL-1167).
+    var cardDelay: Duration = .zero
 
     /// The Revelation 2:8-11 note behind the approved journal prototype (TKL-951),
     /// with a placeholder preacher the way TKL-1062's prototype shows it.
@@ -177,6 +179,21 @@ struct FixtureCardsGenerator: CardsGenerator {
         ]],
         pageText: ["Revelation 2:8-11 To the Church at Smyrna\nThe hatred of the world is part of our heritage with Christ. Do not fear is a constant refrain in the Bible."],
         sermon: smyrnaSermon
+    )
+
+    /// The first-Sunday sample page (TKL-1167, design TKL-1166): Revelation 2:8-11, drafted
+    /// into three cards while the drafting screen streams its thought headings.
+    static let firstSunday = FixtureCardsGenerator(
+        delay: .milliseconds(2800),
+        pages: [[
+            DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "True union with Christ is a matter of the heart, by the Spirit (Romans 2:28-29)."),
+            DraftCardPayload(kind: "verse", page: 0, order: 1, reference: "Revelation 2:10", osis: "Rev.2.10"),
+            DraftCardPayload(kind: "key_point", page: 0, order: 2, text: "“Do not fear”: Christ walks among his lampstands; he is with us in his Church."),
+        ]],
+        pageText: [FirstSundaySample.pageText],
+        sermon: SermonDetails(title: "To the Church at Smyrna", preacher: nil, passage: "Revelation 2:8-11", church: nil, serviceDate: nil),
+        thoughts: ["Reading the page", "Finding the passage", "The main points", "A verse he opened"],
+        cardDelay: .milliseconds(1400)
     )
 
     /// What the model "read" on each page, so the drafting screen shows words and
@@ -220,6 +237,7 @@ struct FixtureCardsGenerator: CardsGenerator {
         let stopsAfter = stopsAfter
         let delay = delay
         let thoughts = thoughts
+        let cardDelay = cardDelay
         return AsyncThrowingStream { continuation in
             let task = Task {
                 continuation.yield(.started(pages: pages.count))
@@ -243,7 +261,10 @@ struct FixtureCardsGenerator: CardsGenerator {
                         extractedText: pageText.indices.contains(index) ? pageText[index] : nil
                     ))
                     if index == 0, let sermon { continuation.yield(.sermon(0, sermon)) }
-                    for card in cards { continuation.yield(.card(card)) }
+                    for card in cards {
+                        if cardDelay > .zero { try? await Task.sleep(for: cardDelay) }
+                        continuation.yield(.card(card))
+                    }
                 }
                 continuation.yield(.done(failedPages: []))
                 continuation.finish()
@@ -252,4 +273,3 @@ struct FixtureCardsGenerator: CardsGenerator {
         }
     }
 }
-#endif

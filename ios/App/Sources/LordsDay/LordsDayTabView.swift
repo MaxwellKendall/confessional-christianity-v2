@@ -38,6 +38,8 @@ struct LordsDayTabView: View {
     @State private var now = Date()
     /// Set by the capture's Done, so its cover's dismissal starts reading the notes.
     @State private var draftAfterCapture: UUID?
+    /// The How it works checklist, read from the store on each refresh (TKL-1167).
+    @State private var firstSunday = FirstSundayProgress(drafted: false, kept: false)
     @Environment(\.scenePhase) private var scenePhase
 
     private let calendar = Calendar.current
@@ -77,7 +79,8 @@ struct LordsDayTabView: View {
         .fullScreenCover(item: $review, onDismiss: refresh) { model in
             ReviewView(model: model, onClose: { review = nil }, onFinish: {
                 review = nil
-                ReminderScheduler.shared.refresh(in: context, keptSermon: true)
+                // The sample isn't a Sunday kept: no reminder prompt for it (TKL-1167).
+                ReminderScheduler.shared.refresh(in: context, keptSermon: !model.isSample)
             })
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in
@@ -95,6 +98,8 @@ struct LordsDayTabView: View {
         .onAppear(perform: refresh)
         #if DEBUG
         .task {
+            // Screenshot hook: `-SeedSampleSermon YES` keeps the first-Sunday sample in the app's store (TKL-1167).
+            if UserDefaults.standard.bool(forKey: "SeedSampleSermon") { seedSampleSermon() }
             // Screenshot hook: `-OpenJournal YES` pushes the journal on launch.
             if UserDefaults.standard.bool(forKey: "OpenJournal"), path.isEmpty { path.append(JournalRoute.journal) }
             // `-LordsDayOpenReel N` opens the tab's own reel at sermon N's cover once the store has it (TKL-1115).
@@ -155,21 +160,27 @@ struct LordsDayTabView: View {
     private var isSunday: Bool { calendar.component(.weekday, from: now) == 1 }
 
     private var landing: some View {
-        let draft = pending.map(Self.draft(from:))
-        let reading = pending?.review.isDrafting ?? false
-        let failed = pending.map { model in
+        // The first-Sunday sample never stands in for a Sunday (TKL-1167): the landing's state comes
+        // from real notes only, and the sample's own review is reached from the checklist.
+        let real = pending?.isSample == true ? nil : pending
+        let draft = real.map(Self.draft(from:))
+        let reading = real?.review.isDrafting ?? false
+        let failed = real.map { model in
             !model.review.isDrafting && (model.failure != nil || !model.review.failedPages.isEmpty)
                 && !model.review.unhandledUnreadPages.isEmpty
         } ?? false
-        let thisWeek = reel.thisWeek(today: now, calendar: calendar)
+        let realReel = reel.withoutSamples
+        let thisWeek = realReel.thisWeek(today: now, calendar: calendar)
         let kind = LordsDayLanding.kind(isSunday: isSunday, hasThisWeeksSermon: thisWeek != nil,
-                                        hasAnyKeptSermon: !reel.sermons.isEmpty, isReadingNotes: reading,
-                                        readFailed: failed, hasPendingReview: pending != nil || status.reviewable,
-                                        pendingReviewIsEmpty: pending?.review.hasNothingToKeep ?? false)
+                                        hasAnyKeptSermon: !realReel.sermons.isEmpty, isReadingNotes: reading,
+                                        readFailed: failed, hasPendingReview: real != nil || status.reviewableReal,
+                                        pendingReviewIsEmpty: real?.review.hasNothingToKeep ?? false)
         let emptyReviewWaiting = LordsDayLanding.showsEmptyReviewNote(
-            kind: kind, hasPendingReview: pending != nil, pendingReviewIsEmpty: pending?.review.hasNothingToKeep ?? false)
+            kind: kind, hasPendingReview: real != nil, pendingReviewIsEmpty: real?.review.hasNothingToKeep ?? false)
+        // Once a real sermon is here (kept on another phone and synced), the sample steps aside.
+        let shownReel = kind == .firstSunday || realReel.sermons.isEmpty ? reel : realReel
         return LordsDayLandingView(
-            reel: reel, kind: kind, today: now, isSunday: isSunday, offline: offline,
+            reel: shownReel, kind: kind, today: now, isSunday: isSunday, offline: offline,
             memory: memory, draft: draft, emptyReviewWaiting: emptyReviewWaiting,
             calendar: calendar,
             onOpenReel: { reelStart = ReelOpening(position: $0) },
@@ -184,6 +195,8 @@ struct LordsDayTabView: View {
             onOpenSermon: openReel(sermon:),
             onCapture: { startCapture() },
             onType: { startCapture(typing: true) },
+            onTryIt: tryWithSamplePage,
+            firstSunday: firstSunday,
             onOpenReview: openPendingReview,
             onRetry: { pending?.retry() },
             onRefresh: {
@@ -262,6 +275,36 @@ struct LordsDayTabView: View {
 
     static let memoryKey = "LordsDayStackMemory"
 
+    /// "Try it with a sample page" (TKL-1167): the real review on the bundled page, drafted by
+    /// replaying recorded drafts. No network call, no model.
+    private func tryWithSamplePage() {
+        if let pending, pending.isSample { review = pending; return }
+        guard let model = try? FirstSundaySample.session(context: context, storeProvider: makeStoreProvider()) else { return }
+        model.startIfNeeded()
+        pending = model
+        review = model
+    }
+
+    #if DEBUG
+    private func seedSampleSermon() {
+        let store = sync.lordsDayStore(in: context)
+        guard ((try? context.fetch(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.isSample }))) ?? []).isEmpty else { return }
+        let note = LordsDayNote(serviceDate: CaptureModel.lastSunday(onOrBefore: Date()), passageRef: "Revelation 2:8-11",
+                                sermonTitle: FirstSundaySample.title, isSample: true)
+        try? store.save(note)
+        try? store.keepCards(FixtureCardsGenerator.firstSunday.pages[0].compactMap { card in
+            guard let kind = CardKind(rawValue: card.kind) else { return nil }
+            return KeptCard(kind: kind, body: card.text ?? "", verseRef: card.osis, attribution: card.attribution, editedByUser: false)
+        }, for: note)
+        refresh()
+    }
+    #endif
+
+    /// The sample's review always replays; every other note is read by the model.
+    private func generator(for note: LordsDayNote) -> CardsGenerator {
+        note.isSample ? FixtureCardsGenerator.firstSunday : makeGenerator()
+    }
+
     private func makeGenerator() -> LiveCardsGenerator {
         LiveCardsGenerator(accessToken: { [auth] forceRefresh in
             await auth.accessToken(forceRefresh: forceRefresh)
@@ -293,7 +336,7 @@ struct LordsDayTabView: View {
 
     private func openReview(noteId: UUID) {
         guard let note = try? sync.lordsDayStore(in: context).note(id: noteId) else { return }
-        review = ReviewModel.session(for: note, context: context, storeProvider: makeStoreProvider(), generator: makeGenerator())
+        review = ReviewModel.session(for: note, context: context, storeProvider: makeStoreProvider(), generator: generator(for: note))
     }
 
     private func refresh() {
@@ -302,13 +345,14 @@ struct LordsDayTabView: View {
         let store = sync.lordsDayStore(in: context)
         reel = (try? LordsDayReel(store: store, today: now, calendar: calendar)) ?? LordsDayReel(testSermonPageCounts: [])
         memory = LordsDayStackMemory(stored: UserDefaults.standard.dictionary(forKey: Self.memoryKey) as? [String: Int] ?? [:])
+        firstSunday = (try? FirstSundayProgress(store: store)) ?? FirstSundayProgress(drafted: false, kept: false)
         // A review with cards to keep comes before one that drafted nothing (TKL-1103).
         let shown = status.pendingReviews.first { item in
             ReviewModel.activeSessionIds.contains(item.id)
                 || !((try? LordsDayReview.load(noteId: item.id))?.hasNothingToKeep ?? false)
         } ?? status.pendingReviews.first
         if let first = shown, let note = try? store.note(id: first.id) {
-            pending = ReviewModel.session(for: note, context: context, storeProvider: makeStoreProvider(), generator: makeGenerator())
+            pending = ReviewModel.session(for: note, context: context, storeProvider: makeStoreProvider(), generator: generator(for: note))
         } else {
             pending = nil
         }
@@ -335,6 +379,7 @@ private struct ReelOpening: Identifiable {
 private struct PendingReviewItem: Identifiable, Equatable {
     let id: UUID
     let label: String
+    var isSample = false
 }
 
 /// What the tab says about notes waiting to be finished or reviewed.
@@ -344,6 +389,8 @@ private struct CaptureStatus {
     /// a newer review (even one with zero cards) never hides an older saved review.
     var pendingReviews: [PendingReviewItem] = []
     var reviewable: Bool { !pendingReviews.isEmpty }
+    /// A real note waits for review; the sample's doesn't change the landing's state (TKL-1167).
+    var reviewableReal: Bool { pendingReviews.contains { !$0.isSample } }
     var savedLine: String?
 
     init() {}
@@ -356,7 +403,7 @@ private struct CaptureStatus {
             let date = note.serviceDate.formatted(.dateTime.month(.abbreviated).day())
             let heading = SermonHeading(note: note, date: date)
             let label = heading.hasSermonName ? "\(heading.headline) · \(date)" : date
-            return PendingReviewItem(id: note.id, label: label)
+            return PendingReviewItem(id: note.id, label: label, isSample: note.isSample)
         }
         guard let note = pending.first ?? (try? store.currentWeek(on: now, calendar: calendar)) else { return }
         let pages = CaptureDraft.savedPageCount(noteId: note.id)

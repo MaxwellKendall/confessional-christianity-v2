@@ -313,3 +313,13 @@ public struct LordsDayCardLayout: Equatable, Sendable {
         public var midY: Double { y + height / 2 }
     }
 }
+
+extension LordsDayFeedCard {
+    /// A card that isn't from the store: the first-Sunday onboarding's sample deck (TKL-1167).
+    public init(sample kind: CardKind, body: String = "", reference: String? = nil, verseOsis: String? = nil,
+                palette: QuoteCardPalette, attributionLine: String? = nil) {
+        self.init(id: UUID(), kind: kind, body: body, reference: reference, verseOsis: verseOsis, palette: palette,
+                  dayLabel: nil, isToday: false, attributionLine: attributionLine, passage: nil,
+                  speaker: kind == .quote ? attributionLine : nil)
+    }
+}

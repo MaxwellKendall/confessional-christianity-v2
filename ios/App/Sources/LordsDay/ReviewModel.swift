@@ -28,6 +28,9 @@ final class ReviewModel {
     /// no date in the notes and no photo date); saving the details confirms it.
     var dateIsGuess: Bool { review.dateIsGuess }
 
+    /// The first-Sunday sample's review (TKL-1167): replayed drafts, coach lines, no analytics.
+    var isSample: Bool { note.isSample }
+
     var detailsEdit: SermonDetailsEdit {
         SermonDetailsEdit(title: title, preacher: preacher, passage: passage, church: church, serviceDate: serviceDate)
     }
@@ -190,7 +193,8 @@ final class ReviewModel {
     /// Whether this card can be asked for again: only while the page's transcription
     /// is in memory (it is not persisted, so a resumed review cannot redraft).
     func canRedraft(_ id: String) -> Bool {
-        guard let card = review.card(id) else { return false }
+        // The sample's drafts are recorded; there's no model to ask again (TKL-1167).
+        guard !isSample, let card = review.card(id) else { return false }
         return review.transcription(forPage: card.page) != nil
     }
 
@@ -261,7 +265,8 @@ final class ReviewModel {
         guard review.canFinish else { throw LordsDayReviewError.nothingToKeep }
         let kept = review.keptCards()
         try storeProvider().keepCards(kept, for: note)
-        LoopCounter.record(.sermonKept(cardCount: kept.count))
+        // The first-Sunday sample is a lesson, not a Sunday: it's never counted (TKL-1167).
+        if !note.isSample { LoopCounter.record(.sermonKept(cardCount: kept.count)) }
         task?.cancel()
         try? LordsDayReview.delete(noteId: noteId, root: root)
         Self.sessions[noteId] = nil

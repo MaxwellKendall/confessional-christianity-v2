@@ -188,7 +188,8 @@ struct LordsDayReelView: View {
         return KeptCardActions(
             isRedrafting: redrafting.contains(card.id),
             edit: { beginEdit(card.id, sermon: sermon, page: page) },
-            redraft: generator == nil ? nil : { redraft(card.id) },
+            // The sample sermon never asks the model for anything (TKL-1167).
+            redraft: generator == nil || sermon.isSample ? nil : { redraft(card.id) },
             remove: { remove(card.id, sermon: sermon) }
         )
     }

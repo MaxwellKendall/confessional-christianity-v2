@@ -57,6 +57,10 @@ struct LordsDayLandingView: View {
     var onOpenSermon: (UUID) -> Void = { _ in }
     var onCapture: () -> Void = {}
     var onType: () -> Void = {}
+    /// "Try it with a sample page" (TKL-1167).
+    var onTryIt: () -> Void = {}
+    /// The How it works checklist, from the store.
+    var firstSunday = FirstSundayProgress(drafted: false, kept: false)
     var onOpenReview: () -> Void = {}
     var onRetry: () -> Void = {}
     var onRefresh: (@MainActor () async -> Void)? = nil
@@ -95,14 +99,12 @@ struct LordsDayLandingView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("THE LORD'S DAY").font(.ccDisplay(12)).tracking(12 * 0.18).foregroundStyle(.ccInk3)
-                Text(LordsDayLanding.title(kind: kind, isSunday: isSunday))
+                Text(LordsDayLanding.title(kind: kind, isSunday: isSunday, sampleKept: reel.sample != nil))
                     .font(.ccDisplay(25, semibold: true)).foregroundStyle(.ccInk)
                     .accessibilityIdentifier("lordsDay.title")
             }
             Spacer()
-            if kind != .firstSunday {
-                roundButton("camera", label: "Photograph Sunday's notes", id: "lordsDay.capture", action: onCapture)
-            }
+            roundButton("camera", label: "Photograph Sunday's notes", id: "lordsDay.capture", action: onCapture)
         }
         .padding(.horizontal, ChapelSpace.gutter)
         .padding(.top, 8)
@@ -143,7 +145,13 @@ struct LordsDayLandingView: View {
             noSermon
             journal
         case .firstSunday:
-            firstSunday
+            FirstSundayView(sample: reel.sample, progress: firstSunday, today: today, calendar: calendar,
+                            onCapture: onCapture, onType: onType, onTryIt: onTryIt, onOpenReview: onOpenReview,
+                            onOpenSample: { page in
+                                if let id = reel.sample?.id, let index = reel.index(of: id) {
+                                    onOpenReel(ReelPosition(sermon: index, page: page))
+                                }
+                            })
         case .readFailed:
             readFailed
             journal
@@ -308,18 +316,6 @@ struct LordsDayLandingView: View {
             }
             .panel()
         }
-    }
-
-    private var firstSunday: some View {
-        VStack(spacing: 0) {
-            EmptyStackArt(top: "SUNDAY", title: "Your notes, kept", line: "A stack of cards")
-            leadCopy("Photograph your sermon notes on Sunday. Through the week, its cards bring it back to mind.")
-            Text("Every Lord's Day you keep is saved in your journal, by date, passage and title.")
-                .font(.system(size: 13)).foregroundStyle(.ccInk3).multilineTextAlignment(.center).padding(.top, 12)
-            captureButtons(primary: "Photograph notes").padding(.top, 20)
-        }
-        .padding(.horizontal, ChapelSpace.gutter)
-        .padding(.top, 26)
     }
 
     private func captureButtons(primary: String) -> some View {

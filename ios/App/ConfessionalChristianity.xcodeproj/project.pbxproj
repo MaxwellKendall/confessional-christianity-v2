@@ -82,6 +82,7 @@
 		B97CE4E17FAB9A8257350F08 /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0DEE3A1FB42239248ABA0E9F /* Cinzel-Regular.ttf */; };
 		C1E4EAF8F6E8528DE63DA7EB /* LibraryEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09DC9BA05478BE3F8C6ABE62 /* LibraryEntryView.swift */; };
 		C28489EE9B71F81F51910317 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 245AE89B18EF74ECA2A2C5B1 /* Assets.xcassets */; };
+		C6D2978604270CA396C14B7B /* FirstSunday.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FF067F4A3E517CE60821058 /* FirstSunday.swift */; };
 		C801FA2EAE0401DFF8830CAE /* LordsDayTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9026BA4701C493912921EF2 /* LordsDayTabView.swift */; };
 		CA89F33BD75237A05A952DD6 /* ReviewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C643620A0907843D1122CAB4 /* ReviewModel.swift */; };
 		CCA59BAED520814729154AF4 /* HidesFloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7CC21628E6787C6FD581730 /* HidesFloatingTabBar.swift */; };
@@ -170,6 +171,7 @@
 		421AEA827B9B261BB8EB27EE /* ReaderConfessionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderConfessionsSheet.swift; sourceTree = "<group>"; };
 		488B97E15ED8C9433237A75B /* LoopEventsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopEventsUITests.swift; sourceTree = "<group>"; };
 		4ED45E06DF435369D44194FD /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		4FF067F4A3E517CE60821058 /* FirstSunday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstSunday.swift; sourceTree = "<group>"; };
 		52EFEC9F374B7B3FE8384E73 /* CardsGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsGenerator.swift; sourceTree = "<group>"; };
 		58912A495665984DB2EDA36E /* ClauseLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClauseLabel.swift; sourceTree = "<group>"; };
 		594EDB3EB58B121DCAEE36BE /* OnboardingDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingDemos.swift; sourceTree = "<group>"; };
@@ -421,6 +423,7 @@
 				AD976A97671B9724E12BA8AD /* CardEditor.swift */,
 				52EFEC9F374B7B3FE8384E73 /* CardsGenerator.swift */,
 				8E2259E4F77065489C79EEE1 /* EditSermonDetailsSheet.swift */,
+				4FF067F4A3E517CE60821058 /* FirstSunday.swift */,
 				0BF4EBFFAF6B1CC5D8878AFE /* JournalSermonView.swift */,
 				0FB6B38BB185E74EA8806A80 /* JournalView.swift */,
 				BD4AB7A9E7C2AD7577016708 /* LoopCounter.swift */,
@@ -737,6 +740,7 @@
 				9508C7F34BAE8BD034467A77 /* DocumentTocView.swift in Sources */,
 				20B9FC16BEA4CF1AB288FF13 /* EditSermonDetailsSheet.swift in Sources */,
 				28CBE251D286E2BEE5825C57 /* EsvClient.swift in Sources */,
+				C6D2978604270CA396C14B7B /* FirstSunday.swift in Sources */,
 				30DF48B35840FA30269AA83C /* FloatingTabBarView.swift in Sources */,
 				DE6921043A9DF51BC51CDB04 /* FlowLayout.swift in Sources */,
 				1EC4ED6F3917ED6EFB7361DD /* GuestDataMergeView.swift in Sources */,

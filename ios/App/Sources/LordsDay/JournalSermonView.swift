@@ -159,7 +159,10 @@ struct JournalSermonView: View {
     private func summary(_ entry: JournalEntry) -> some View {
         let band = LordsDayFeed.palette(entry.cards.first?.palette(at: 0) ?? LordsDayFeed.rotation[0], dark: scheme == .dark)
         return VStack(alignment: .leading, spacing: 0) {
-            Text("\(entry.serviceDate.journalDate) · The Lord's Day").chapelCaps()
+            HStack(spacing: 8) {
+                Text("\(entry.serviceDate.journalDate) · The Lord's Day").chapelCaps()
+                if entry.isSample { SampleTag() }
+            }
             // Named by the sermon (TKL-1061): title, else passage, else the date.
             let heading = SermonHeading(title: entry.title, passage: entry.passage, preacher: entry.preacher, date: entry.serviceDate.journalDate)
             Text(heading.headline).font(.ccDisplay(21, semibold: true)).foregroundStyle(Color.ccInk).padding(.top, 6)

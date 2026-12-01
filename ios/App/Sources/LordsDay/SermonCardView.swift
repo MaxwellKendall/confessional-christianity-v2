@@ -54,6 +54,8 @@ struct SermonCardView<Footer: View>: View {
     var large = false
     /// False drops the binding row and the rules around the body: the reel's top bar already names the sermon (TKL-1154).
     var showsBinding = true
+    /// The first-Sunday sample sermon wears SAMPLE (TKL-1167): in the binding row, or top-right without one.
+    var isSample = false
     var hint: String?
     var allowsNetwork = false
     var readerSource: ReaderSource?
@@ -114,6 +116,9 @@ struct SermonCardView<Footer: View>: View {
         }
         .foregroundStyle(ink)
         .background(field)
+        .overlay(alignment: .topTrailing) {
+            if isSample && !showsBinding { sampleTag.padding(.top, 12).padding(.trailing, 14) }
+        }
         .clipShape(RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous))
         .task(id: VerseRequest(osis: card?.verseOsis, active: allowsNetwork)) {
             guard allowsNetwork, verseText == nil, let osis = card?.verseOsis else { return }
@@ -138,6 +143,8 @@ struct SermonCardView<Footer: View>: View {
 
     // MARK: binding
 
+    private var sampleTag: some View { SampleTag(ink: muted, line: frame) }
+
     private var bindingRow: some View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 4)
@@ -154,6 +161,7 @@ struct SermonCardView<Footer: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if isSample { sampleTag }
             if !binding.count.isEmpty {
                 Text(binding.count).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1)
                     .accessibilityIdentifier("lordsDay.cardCount")
@@ -378,6 +386,7 @@ extension SermonCardView where Footer == EmptyView {
             cardActions: page == 0 ? nil : cardActions
         )
         self.showsBinding = showsBinding
+        self.isSample = sermon.isSample
         if resurfaced {
             // "November 8 · preacher · passage", the preacher left out when unknown.
             let date = sermon.longDate.components(separatedBy: ", ").last ?? sermon.shortDate
@@ -452,5 +461,20 @@ private struct SermonCardExport: Transferable {
             return png
         }
         .suggestedFileName { item in String(format: "Sermon card %03d.png", item.image.position) }
+    }
+}
+
+/// SAMPLE, on the first-Sunday sample sermon wherever it shows (TKL-1167): its cards, the reel, the journal.
+struct SampleTag: View {
+    var ink: Color = .ccInk3
+    var line: Color = .ccLine
+
+    var body: some View {
+        Text("SAMPLE").font(.system(size: 9.5, weight: .medium)).tracking(9.5 * 0.12).foregroundStyle(ink)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .overlay(Capsule().strokeBorder(line, lineWidth: 1))
+            .fixedSize()
+            .accessibilityLabel("Sample sermon")
+            .accessibilityIdentifier("lordsDay.sampleTag")
     }
 }

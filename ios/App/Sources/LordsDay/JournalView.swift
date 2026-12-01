@@ -826,7 +826,10 @@ private struct JournalCover: View {
         let palette = LordsDayFeed.palette(entry.cards.first?.palette(at: 0) ?? LordsDayFeed.rotation[0], dark: scheme == .dark)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.serviceDate.journalDate).font(.ccDisplay(9.5)).tracking(1.1).textCase(.uppercase).foregroundStyle(Color.ccInk3)
+                HStack(spacing: 6) {
+                    Text(entry.serviceDate.journalDate).font(.ccDisplay(9.5)).tracking(1.1).textCase(.uppercase).foregroundStyle(Color.ccInk3)
+                    if entry.isSample { SampleTag() }
+                }
                 // Named by the sermon (TKL-1061): title, else passage, else the date.
                 let heading = SermonHeading(title: entry.title, passage: entry.passage, preacher: entry.preacher, date: entry.serviceDate.journalDate)
                 Text(highlighted(heading.headline)).font(.ccDisplay(13.5, semibold: true)).foregroundStyle(Color.ccInk).lineLimit(2)

@@ -35,6 +35,8 @@ struct ReviewView: View {
     @State private var showsSignIn = false
     @State private var finishFailed = false
     @State private var confirmsDiscard = false
+    /// Coach lines on screen in this visit: each shows once ever, but stays while it's up (TKL-1167).
+    @State private var coachesUp: Set<String> = []
 
     private struct DetailsSheetRequest: Identifiable {
         let id = UUID()
@@ -48,6 +50,12 @@ struct ReviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            if editingCardId == nil, let key = coachKey {
+                coach(key)
+                    .padding(.horizontal, ChapelSpace.gutter)
+                    .padding(.bottom, 10)
+                    .transition(.opacity)
+            }
             if editingCardId == nil {
                 sermonDetailsCard
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -126,6 +134,31 @@ struct ReviewView: View {
                 editKind = .verse
             }
         }
+    }
+
+    // MARK: The first-Sunday sample's coach lines (TKL-1167)
+
+    private static func coachSeenKey(_ key: String) -> String { "FirstSundayCoachSeen.\(key)" }
+
+    /// The sample's drafting and review screens each have one coach line, shown the first time.
+    private var coachKey: String? {
+        guard model.isSample else { return nil }
+        let key = review.isDrafting || review.phase == .notStarted ? "drafting" : "review"
+        return coachesUp.contains(key) || !UserDefaults.standard.bool(forKey: Self.coachSeenKey(key)) ? key : nil
+    }
+
+    private func coach(_ key: String) -> some View {
+        let line = key == "drafting"
+            ? Text(FirstSundaySample.draftingCoach.lead)
+                + Text(FirstSundaySample.draftingCoach.bold).fontWeight(.semibold).foregroundColor(.ccInk)
+                + Text(FirstSundaySample.draftingCoach.rest)
+            : Text("Keep").fontWeight(.semibold).foregroundColor(.ccInk) + Text(" what’s worth carrying into the week. ")
+                + Text("Remove").fontWeight(.semibold).foregroundColor(.ccInk) + Text(" anything that missed. You can edit a card’s words too.")
+        return CoachLine(text: line)
+            .onAppear {
+                coachesUp.insert(key)
+                UserDefaults.standard.set(true, forKey: Self.coachSeenKey(key))
+            }
     }
 
     // MARK: Top bar & sermon details
@@ -917,7 +950,8 @@ private struct ProgressLine: View {
 }
 
 #if DEBUG
-/// Screenshot hook: `-LordsDayReviewFixture filling|complete|smyrna|empty` (`empty`: one page that drafts no cards, TKL-1103), optionally
+/// Screenshot hook: `-LordsDayReviewFixture filling|complete|smyrna|empty|sample` (`empty`: one page that drafts no cards, TKL-1103;
+/// `sample`: the first-Sunday sample page with its coach lines, TKL-1167), optionally
 /// `-LordsDayReviewCard p0-1` (or `drafting`), `-LordsDayReviewOpenDetails title|preacher|passage|church`,
 /// `-LordsDayReviewApplyDetails "Title|Preacher|Passage|Church"`, `-LordsDayReviewEditCard p0-0`,
 /// `-LordsDayReviewRedrafting p0-0`. `filling` streams the model's thought headings (TKL-1148);
@@ -993,7 +1027,9 @@ struct LordsDayReviewFixture: View {
             }
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("review-fixture-\(UUID().uuidString)")
             let customTitle = UserDefaults.standard.string(forKey: "LordsDayReviewTitle")
-            let note = scene == "smyrna"
+            let note = scene == "sample"
+                ? LordsDayNote(serviceDate: CaptureModel.lastSunday(onOrBefore: Date()), isSample: true)
+                : scene == "smyrna"
                 ? LordsDayNote(serviceDate: CaptureModel.lastSunday(onOrBefore: Date()))
                 : LordsDayNote(
                     serviceDate: CaptureModel.lastSunday(onOrBefore: Date()),
@@ -1004,8 +1040,12 @@ struct LordsDayReviewFixture: View {
             try! storeProvider().save(note)
             let draft = try! CaptureDraft(noteId: note.id, root: root)
             let onePageFilling = scene == "filling" && UserDefaults.standard.integer(forKey: "LordsDayReviewPages") == 1
-            for _ in 0..<(scene == "smyrna" || scene == "empty" || onePageFilling ? 1 : 3) { try! draft.addPage(CaptureModel.jpegForUpload(CaptureFixture.samplePage())!) }
-            let generator = scene == "smyrna"
+            for _ in 0..<(scene == "smyrna" || scene == "empty" || scene == "sample" || onePageFilling ? 1 : 3) {
+                try! draft.addPage(CaptureModel.jpegForUpload(scene == "sample" ? FirstSundaySample.pageImage() : CaptureFixture.samplePage())!)
+            }
+            let generator = scene == "sample"
+                ? FixtureCardsGenerator.firstSunday
+                : scene == "smyrna"
                 ? FixtureCardsGenerator.smyrna
                 : scene == "empty"
                 ? FixtureCardsGenerator(delay: .milliseconds(150), pages: [[]], pageText: ["(blank page)"])
