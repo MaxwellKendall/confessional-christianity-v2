@@ -371,6 +371,15 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         for id in replacedSamples { try? Self.removeCaptureFiles(for: id, root: captureRoot) }
     }
 
+    /// Deletes every sample note, its cards and its photos from this phone, and saves; returns their ids.
+    func removeSamples(captureRoot: URL) throws -> [UUID] {
+        let ids = try removeSamples(except: UUID())
+        guard !ids.isEmpty else { return [] }
+        try context.save()
+        for id in ids { try? Self.removeCaptureFiles(for: id, root: captureRoot) }
+        return ids
+    }
+
     /// Deletes every sample note and its cards from this phone; returns their ids. Doesn't save.
     private func removeSamples(except keptId: UUID) throws -> [UUID] {
         let samples = try context.fetch(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.isSample }))

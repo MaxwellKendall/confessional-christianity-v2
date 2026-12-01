@@ -191,7 +191,8 @@ struct LordsDayTabView: View {
             reel: shownReel, kind: kind, today: now, isSunday: isSunday, offline: offline,
             memory: memory, draft: draft, emptyReviewWaiting: emptyReviewWaiting,
             calendar: calendar,
-            onOpenReel: { reelStart = ReelOpening(position: $0) },
+            // The landing may show the reel without the sample; open the same sermon in the full reel.
+            onOpenReel: { reelStart = ReelOpening(position: reel.reanchor($0, from: shownReel)) },
             onEditSermon: { noteId in
                 if let note = try? sync.lordsDayStore(in: context).note(id: noteId) {
                     editingSermonNote = note
@@ -386,6 +387,8 @@ struct LordsDayTabView: View {
         now = Date()
         status = CaptureStatus(context: context, now: now, calendar: calendar)
         let store = sync.lordsDayStore(in: context)
+        // A real sermon synced from another phone replaces the sample here too (TKL-1167).
+        try? store.removeSampleIfRealSermonKept()
         reel = (try? LordsDayReel(store: store, today: now, calendar: calendar)) ?? LordsDayReel(testSermonPageCounts: [])
         memory = LordsDayStackMemory(stored: UserDefaults.standard.dictionary(forKey: Self.memoryKey) as? [String: Int] ?? [:])
         firstSunday = (try? FirstSundayProgress(store: store)) ?? FirstSundayProgress(drafted: false, kept: false)

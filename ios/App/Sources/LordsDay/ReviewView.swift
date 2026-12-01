@@ -328,6 +328,7 @@ struct ReviewView: View {
                         total: total,
                         palette: palette(for: card, index: index),
                         preacher: model.preacher,
+                        fetchesVerseLive: FirstSundaySampleContent.fetchesVerseLive(isSample: model.isSample),
                         isRedrafting: model.isRedrafting(card.id),
                         canRedraft: model.canRedraft(card.id),
                         isEditing: isEditing,
@@ -653,6 +654,8 @@ private struct ReviewCardView: View {
     let total: Int
     let palette: QuoteCardPalette
     let preacher: String?
+    /// False for the first-Sunday sample: its verses are bundled, and it never calls the network (TKL-1167).
+    let fetchesVerseLive: Bool
     let isRedrafting: Bool
     let canRedraft: Bool
     let isEditing: Bool
@@ -698,6 +701,7 @@ private struct ReviewCardView: View {
             verseText = nil
             guard card.kind == .verse, let ref = card.verseRef, let osis = osis(ref) else { return }
             if let bundled = bundledEsvText(for: osis), !bundled.isEmpty { verseText = bundled; return }
+            guard fetchesVerseLive else { return }
             verseText = await EsvClient.shared.text(for: osis)
         }
         .onChange(of: isEditing) { _, active in

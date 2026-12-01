@@ -124,9 +124,11 @@ struct LordsDayReelView: View {
             if more > loaded { loaded = more }
             let pos = window.position(at: new)
             if let sermon = window.sermons[safe: pos.sermon] { onPage(sermon, pos.page) }
+            // A real sermon on screen counts the day opened (once a day); the sample never does (TKL-1167).
+            if allowsNetwork, window.countsDayOpened(at: pos) { LoopCounter.dayOpened() }
         }
         .onChange(of: allowsNetwork, initial: true) { _, onScreen in
-            if onScreen { LoopCounter.dayOpened() }
+            if onScreen, window.countsDayOpened(at: position) { LoopCounter.dayOpened() }
         }
         .modifier(ConfirmSermonDeletion(target: $deletion, onDeleted: onDeleted))
         #if DEBUG

@@ -121,7 +121,12 @@ struct SermonCardView<Footer: View>: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous))
         .task(id: VerseRequest(osis: card?.verseOsis, active: allowsNetwork)) {
-            guard allowsNetwork, verseText == nil, let osis = card?.verseOsis else { return }
+            guard verseText == nil, let osis = card?.verseOsis else { return }
+            // The sample's verses are bundled; it never calls the network (TKL-1167).
+            guard allowsNetwork, FirstSundaySampleContent.fetchesVerseLive(isSample: isSample) else {
+                if isSample { verseText = Self.nonEmpty(bundledEsvText(for: osis)) }
+                return
+            }
             let text = Self.nonEmpty(await EsvClient.shared.text(for: osis))
             guard !Task.isCancelled else { return }
             verseText = text
@@ -335,7 +340,8 @@ struct SermonCardView<Footer: View>: View {
                     ShareLink(item: text) { pill("Share", systemImage: "square.and.arrow.up") }
                 }
             }
-            .simultaneousGesture(TapGesture().onEnded { LoopCounter.record(.cardShared(kind: card.kind)) })
+            // Sharing the sample is never counted (TKL-1167).
+            .simultaneousGesture(TapGesture().onEnded { if !isSample { LoopCounter.record(.cardShared(kind: card.kind)) } })
         } else if let sermon = coverShareSermon, !sermon.cards.isEmpty {
             let shareImages = sermon.shareImages(dark: colorScheme == .dark, verseText: bundledEsvText)
             let renderer = SermonCardExport.renderer(for: shareImages)

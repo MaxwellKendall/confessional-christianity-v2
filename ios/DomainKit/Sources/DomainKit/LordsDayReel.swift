@@ -38,6 +38,8 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     public let passageOsis: String?
     /// The first-Sunday onboarding's sample sermon (TKL-1167), labelled SAMPLE wherever it shows.
     public let isSample: Bool
+    /// The loop's analytics (day opened, card shared) count real sermons only (TKL-1167).
+    public var countsInAnalytics: Bool { !isSample }
     /// For verse cards' Read button.
     let feed: LordsDayFeed?
     let testPageCount: Int?
@@ -241,6 +243,12 @@ public struct LordsDayReel: Equatable, Sendable {
 
     /// The kept sample sermon, if there is one.
     public var sample: ReelSermon? { sermons.first(where: \.isSample) }
+
+    /// Whether the reel showing `position` counts as the day opened: only on a real sermon,
+    /// never the sample (TKL-1167).
+    public func countsDayOpened(at position: ReelPosition) -> Bool {
+        sermons.indices.contains(position.sermon) && sermons[position.sermon].countsInAnalytics
+    }
 
     /// The first `count` sermons, marked as having more when some were left out.
     public func window(sermons count: Int) -> LordsDayReel {

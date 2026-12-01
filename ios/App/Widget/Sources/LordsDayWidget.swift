@@ -89,11 +89,11 @@ struct LordsDayWidgetView: View {
     @ViewBuilder private var content: some View {
         switch family {
         case .accessoryInline:
-            Text(entry.cardText ?? entry.emptyHeadline)
+            Text((entry.model.isSample ? "Sample · " : "") + (entry.cardText ?? entry.emptyHeadline))
                 .containerBackground(.clear, for: .widget)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.model.sermonTitle ?? "This Lord’s Day")
+                Text((entry.model.isSample ? "SAMPLE · " : "") + (entry.model.sermonTitle ?? "This Lord’s Day"))
                     .font(.caption2.weight(.semibold))
                     .widgetAccentable()
                     .lineLimit(1)
@@ -123,10 +123,13 @@ struct LordsDayWidgetView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text([entry.model.dateCaps, family == .systemSmall ? nil : entry.model.sermonTitle?.uppercased()]
-                        .compactMap { $0 }.joined(separator: " · "))
-                    .labelCaps(size: 8.5, tracking: 0.1)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text([entry.model.dateCaps, family == .systemSmall ? nil : entry.model.sermonTitle?.uppercased()]
+                            .compactMap { $0 }.joined(separator: " · "))
+                        .labelCaps(size: 8.5, tracking: 0.1)
+                        .lineLimit(1)
+                    if entry.model.isSample { WidgetSampleTag() }
+                }
                 if family == .systemLarge, let meta = entry.model.sermonMeta {
                     Text(meta).font(.ccBody(11)).foregroundStyle(.ccInk3).lineLimit(1)
                 }
@@ -143,5 +146,16 @@ struct LordsDayWidgetView: View {
                     .labelCaps(size: 8, tracking: 0.1)
             }
         }
+    }
+}
+
+/// SAMPLE on the first-Sunday sample sermon (TKL-1167), as the app's SampleTag draws it.
+private struct WidgetSampleTag: View {
+    var body: some View {
+        Text("SAMPLE").font(.system(size: 8, weight: .medium)).tracking(8 * 0.12).foregroundStyle(.ccInk3)
+            .padding(.horizontal, 5).padding(.vertical, 1.5)
+            .overlay(Capsule().strokeBorder(Color.ccLine, lineWidth: 1))
+            .fixedSize()
+            .accessibilityLabel("Sample sermon")
     }
 }

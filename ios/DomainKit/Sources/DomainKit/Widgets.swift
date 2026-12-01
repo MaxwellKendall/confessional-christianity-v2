@@ -93,6 +93,8 @@ public struct LordsDayWidgetEntry: Equatable, Sendable {
     /// With no kept sermon: the note whose drafts wait for review, if any.
     public let reviewNoteId: UUID?
     public let link: WidgetLink
+    /// The first-Sunday sample sermon, shown labelled SAMPLE (TKL-1167).
+    public var isSample: Bool = false
 
     public static func empty(date: Date, reviewNoteId: UUID?) -> LordsDayWidgetEntry {
         LordsDayWidgetEntry(
@@ -114,7 +116,9 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
     /// `sermons` newest first, as `LordsDayReel` orders them; `pendingReview` is a note
     /// whose drafts wait for review (the app knows; capture files aren't in the App Group).
     public init(sermons: [ReelSermon], pendingReview: UUID?, now: Date, calendar: Calendar = .current) {
-        guard let sermon = sermons.first(where: { !$0.cards.isEmpty }) else {
+        // A real sermon always wins over the first-Sunday sample (TKL-1167).
+        let kept = sermons.filter { !$0.cards.isEmpty }
+        guard let sermon = kept.first(where: { !$0.isSample }) ?? kept.first else {
             entries = [.empty(date: now, reviewNoteId: pendingReview)]
             reloadAfter = nil
             return
@@ -133,7 +137,8 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
                 date: index == current ? max(now, slotStarts[index]) : slotStarts[index],
                 sermonId: sermon.id, sermonTitle: sermon.title, sermonMeta: sermon.meta, dateCaps: sermon.dateCaps,
                 card: sermon.cards[index], cardIndex: index, cardCount: count, reviewNoteId: nil,
-                link: .lordsDayCard(noteId: sermon.id, card: index)
+                link: .lordsDayCard(noteId: sermon.id, card: index),
+                isSample: sermon.isSample
             )
         }
         reloadAfter = weekEnd

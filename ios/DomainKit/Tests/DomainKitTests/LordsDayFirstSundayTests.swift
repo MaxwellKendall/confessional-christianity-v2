@@ -228,4 +228,110 @@ struct LordsDayFirstSundayTests {
         #expect(LordsDayLanding.title(kind: .firstSunday, isSunday: false, sampleKept: false) == "Your first Sunday")
         #expect(LordsDayLanding.title(kind: .firstSunday, isSunday: false, sampleKept: true) == "This week")
     }
+
+    // MARK: fix-forward after [verify] (TKL-1167)
+
+    @Test("the sample's verse is bundled, so its review and reel never fetch it")
+    func sampleVerseBundled() {
+        #expect(!FirstSundaySampleContent.verseOsis.isEmpty)
+        for osis in FirstSundaySampleContent.verseOsis {
+            #expect(bundledEsvText(for: osis)?.isEmpty == false, "\(osis) isn't in bible-text.json")
+        }
+        // The sample's cards never go to the live ESV client, bundled or not.
+        #expect(!FirstSundaySampleContent.fetchesVerseLive(isSample: true))
+        #expect(FirstSundaySampleContent.fetchesVerseLive(isSample: false))
+    }
+
+    @Test("a real sermon synced from another phone removes the sample, locally")
+    func syncedRealRemovesSample() throws {
+        let ctx = try makeContext()
+        let root = tempRoot()
+        let store = LordsDayStore(context: ctx, syncSubject: subject)
+        let sample = LordsDayNote(serviceDate: sunday.addingTimeInterval(7 * 86_400), isSample: true)
+        try store.save(sample)
+        try store.keepCards(keptCards, for: sample)
+        try CaptureDraft(noteId: sample.id, root: root).addPage(Data([0xFF, 0xD8, 0xFF]))
+        #expect(try store.removeSampleIfRealSermonKept(captureRoot: root) == false)
+        #expect(try store.note(id: sample.id) != nil)
+
+        // Arrives by sync: inserted as the sync apply does, not through keepCards.
+        let real = LordsDayNote(serviceDate: sunday, sermonTitle: "Real")
+        ctx.insert(real)
+        ctx.insert(NoteCard(id: UUID(), noteId: real.id, kind: .keyPoint, body: "Synced.", verseRef: nil, attribution: nil,
+                            palette: nil, position: 0, editedByUser: false, createdAt: sunday, updatedAt: sunday, deletedAt: nil))
+        try ctx.save()
+        let before = try outbox(ctx).count
+
+        #expect(try store.removeSampleIfRealSermonKept(captureRoot: root))
+        #expect(try store.note(id: sample.id) == nil)
+        #expect(try ctx.fetch(FetchDescriptor<NoteCard>()).allSatisfy { $0.noteId == real.id })
+        #expect(CaptureDraft.savedPageCount(noteId: sample.id, root: root) == 0)
+        #expect(try outbox(ctx).count == before)
+        #expect(try LordsDayReel(store: store, today: tuesday, calendar: utc).sermons.map(\.id) == [real.id])
+    }
+
+    @Test("a position on the landing's reel opens the same sermon in the full reel")
+    func landingPositionOpensSameSermon() throws {
+        let ctx = try makeContext()
+        let store = LordsDayStore(context: ctx)
+        let sample = LordsDayNote(serviceDate: sunday.addingTimeInterval(7 * 86_400), isSample: true)
+        try store.save(sample)
+        try store.keepCards(keptCards, for: sample)
+        let real = LordsDayNote(serviceDate: sunday, sermonTitle: "Real")
+        ctx.insert(real)
+        ctx.insert(NoteCard(id: UUID(), noteId: real.id, kind: .keyPoint, body: "Synced.", verseRef: nil, attribution: nil,
+                            palette: nil, position: 0, editedByUser: false, createdAt: sunday, updatedAt: sunday, deletedAt: nil))
+        try ctx.save()
+
+        let reel = try LordsDayReel(store: store, today: tuesday, calendar: utc)
+        let landing = reel.withoutSamples
+        let opened = reel.reanchor(ReelPosition(sermon: 0, page: 1), from: landing)
+        #expect(reel.sermons[opened.sermon].id == real.id)
+        #expect(opened.page == 1)
+    }
+
+    @Test("viewing or sharing the sample is never counted")
+    func sampleNotCounted() throws {
+        let ctx = try makeContext()
+        let store = LordsDayStore(context: ctx)
+        let sample = LordsDayNote(serviceDate: sunday, isSample: true)
+        try store.save(sample)
+        try store.keepCards(keptCards, for: sample)
+        let reel = try LordsDayReel(store: store, today: tuesday, calendar: utc)
+        #expect(reel.sermons.first?.countsInAnalytics == false)
+        #expect(!reel.countsDayOpened(at: ReelPosition(sermon: 0, page: 1)))
+        #expect(!reel.countsDayOpened(at: ReelPosition(sermon: 3, page: 0)))
+
+        let real = LordsDayNote(serviceDate: sunday, sermonTitle: "Real")
+        let realCtx = try makeContext()
+        let realStore = LordsDayStore(context: realCtx)
+        try realStore.save(real)
+        try realStore.keepCards(keptCards, for: real)
+        let realReel = try LordsDayReel(store: realStore, today: tuesday, calendar: utc)
+        #expect(realReel.sermons.first?.countsInAnalytics == true)
+        #expect(realReel.countsDayOpened(at: ReelPosition(sermon: 0, page: 0)))
+    }
+
+    @Test("the widget labels the sample, and a real sermon wins over it")
+    func widgetLabelsSample() throws {
+        let ctx = try makeContext()
+        let store = LordsDayStore(context: ctx)
+        let sample = LordsDayNote(serviceDate: sunday, isSample: true)
+        try store.save(sample)
+        try store.keepCards(keptCards, for: sample)
+        let alone = try LordsDayWidgetTimeline(store: store, pendingReview: nil, now: tuesday, calendar: utc)
+        #expect(alone.entries.allSatisfy { $0.isSample && $0.sermonId == sample.id })
+
+        // A newer sample beside an older real sermon (synced, before cleanup): the real one shows.
+        let older = sunday.addingTimeInterval(-7 * 86_400)
+        let reel = try LordsDayReel(store: store, today: tuesday, calendar: utc)
+        let realNote = LordsDayNote(serviceDate: older, sermonTitle: "Real")
+        let realCtx = try makeContext()
+        let realStore = LordsDayStore(context: realCtx)
+        try realStore.save(realNote)
+        try realStore.keepCards(keptCards, for: realNote)
+        let realSermons = try LordsDayReel(store: realStore, today: tuesday, calendar: utc).sermons
+        let mixed = LordsDayWidgetTimeline(sermons: reel.sermons + realSermons, pendingReview: nil, now: tuesday, calendar: utc)
+        #expect(mixed.entries.allSatisfy { !$0.isSample && $0.sermonId == realNote.id })
+    }
 }

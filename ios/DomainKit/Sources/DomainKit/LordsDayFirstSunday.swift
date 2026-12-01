@@ -31,3 +31,25 @@ public struct FirstSundayProgress: Equatable, Sendable {
         self.init(drafted: drafted, kept: kept)
     }
 }
+
+/// What the bundled sample sermon cites (TKL-1167). Every verse here is in bible-text.json,
+/// and the sample's cards never ask the live ESV client, so "Try it" stays offline.
+public enum FirstSundaySampleContent {
+    public static let verseOsis = ["Rev.2.10"]
+
+    /// Whether a verse card may fall back to the live ESV fetch: never for the sample.
+    public static func fetchesVerseLive(isSample: Bool) -> Bool { !isSample }
+}
+
+extension LordsDayStore {
+    /// Once a real sermon has kept cards (kept here, or synced from another phone), the sample
+    /// goes: locally, with its photos, and no tombstone (it was never synced). Returns whether
+    /// anything was removed.
+    @discardableResult
+    public func removeSampleIfRealSermonKept(captureRoot: URL = CaptureDraft.defaultRoot) throws -> Bool {
+        let notes = try allNotes()
+        guard notes.contains(where: \.isSample),
+              try notes.contains(where: { try !$0.isSample && !cards(for: $0).isEmpty }) else { return false }
+        return try !removeSamples(captureRoot: captureRoot).isEmpty
+    }
+}
