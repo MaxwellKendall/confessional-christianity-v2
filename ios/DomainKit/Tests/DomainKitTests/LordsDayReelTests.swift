@@ -399,7 +399,7 @@ import XCTest
     func testHeaderTitle() {
         XCTAssertEqual(LordsDayLanding.title(kind: .week, isSunday: false), "This week")
         XCTAssertEqual(LordsDayLanding.title(kind: .week, isSunday: true), "Today")
-        XCTAssertEqual(LordsDayLanding.title(kind: .firstSunday, isSunday: true), "Your sermon journal")
+        XCTAssertEqual(LordsDayLanding.title(kind: .firstSunday, isSunday: true), "Your first Sunday") // TKL-1167
     }
 
     func testThisWeeksSermonAndAYearAgo() throws {

@@ -36,6 +36,8 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     public let coverPalette: QuoteCardPalette
     /// The sermon's passage as OSIS, when it parses.
     public let passageOsis: String?
+    /// The first-Sunday onboarding's sample sermon (TKL-1167), labelled SAMPLE wherever it shows.
+    public let isSample: Bool
     /// For verse cards' Read button.
     let feed: LordsDayFeed?
     let testPageCount: Int?
@@ -91,6 +93,7 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     @MainActor init(note: LordsDayNote, cards noteCards: [NoteCard], today: Date, calendar: Calendar) {
         id = note.id
         serviceDate = note.serviceDate
+        isSample = note.isSample
         let title = normalizedNoteField(note.sermonTitle)
         let passage = normalizedNoteField(note.passageRef)
         let preacher = normalizedNoteField(note.preacher)
@@ -126,7 +129,7 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
         id = UUID(); serviceDate = Date(timeIntervalSince1970: Double(-index) * 7 * 86_400)
         title = "Sermon \(index)"; meta = nil; passage = nil; preacher = nil; church = nil
         shortDate = "Nov \(index + 1)"; dateCaps = shortDate.uppercased(); longDate = shortDate
-        cards = []; coverPalette = .psalter; passageOsis = nil; feed = nil
+        cards = []; coverPalette = .psalter; passageOsis = nil; feed = nil; isSample = false
         self.testPageCount = testPageCount
     }
 
@@ -230,6 +233,14 @@ public struct LordsDayReel: Equatable, Sendable {
     }
 
     public var pageCount: Int { (starts.last ?? 0) + (sermons.last?.pageCount ?? 0) }
+
+    /// The real sermons only: what decides the landing's state, so the sample never stands in for a Sunday (TKL-1167).
+    public var withoutSamples: LordsDayReel {
+        sermons.contains(where: \.isSample) ? LordsDayReel(sermons: sermons.filter { !$0.isSample }, hasMore: hasMore) : self
+    }
+
+    /// The kept sample sermon, if there is one.
+    public var sample: ReelSermon? { sermons.first(where: \.isSample) }
 
     /// The first `count` sermons, marked as having more when some were left out.
     public func window(sermons count: Int) -> LordsDayReel {
@@ -427,8 +438,9 @@ public enum LordsDayLanding {
         kind == .week && hasPendingReview && pendingReviewIsEmpty
     }
 
-    public static func title(kind: Kind, isSunday: Bool) -> String {
-        if kind == .firstSunday { return "Your sermon journal" }
+    /// Before a first real Sunday the onboarding is "Your first Sunday"; once the sample is kept it's "This week" (TKL-1167).
+    public static func title(kind: Kind, isSunday: Bool, sampleKept: Bool = false) -> String {
+        if kind == .firstSunday { return sampleKept ? "This week" : "Your first Sunday" }
         return isSunday ? "Today" : "This week"
     }
 }

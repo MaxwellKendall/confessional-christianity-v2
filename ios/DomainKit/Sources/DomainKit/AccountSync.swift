@@ -1306,8 +1306,9 @@ public enum GuestDataMerge {
             singleTrack = nil
         }
 
+        // The onboarding's sample sermon stays on this phone (TKL-1167).
         let liveNotes = try context.fetch(FetchDescriptor<LordsDayNote>())
-            .filter { $0.deletedAt == nil }
+            .filter { $0.deletedAt == nil && !$0.isSample }
         let liveNoteIds = Set(liveNotes.map(\.id))
         let liveCards = try context.fetch(FetchDescriptor<NoteCard>())
             .filter { $0.deletedAt == nil && liveNoteIds.contains($0.noteId) }
@@ -1459,8 +1460,9 @@ public enum GuestDataMerge {
             }
 
             // 3. Live Lord's Day notes (parent rows before cards; photos stay local).
+            // The onboarding's sample sermon is never merged into an account (TKL-1167).
             let notes = try context.fetch(FetchDescriptor<LordsDayNote>())
-                .filter { $0.deletedAt == nil }
+                .filter { $0.deletedAt == nil && !$0.isSample }
                 .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
             let liveNoteIds = Set(notes.map(\.id))
 

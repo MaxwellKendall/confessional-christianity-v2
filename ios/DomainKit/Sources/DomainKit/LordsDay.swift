@@ -18,9 +18,14 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
     public var createdAt: Date
     public var updatedAt: Date
     public var deletedAt: Date?
+    /// The first-Sunday onboarding's sample sermon (TKL-1167): it lives only on this phone
+    /// (never synced or merged into an account), is labelled SAMPLE wherever it shows, and the
+    /// first real sermon kept removes it. Defaulted, so existing stores migrate lightly.
+    public var isSample: Bool = false
 
-    public init(id: UUID = UUID(), userId: UUID? = nil, serviceDate: Date, passageRef: String? = nil, sermonTitle: String? = nil, preacher: String? = nil, church: String? = nil, extractedText: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date(), deletedAt: Date? = nil) {
+    public init(id: UUID = UUID(), userId: UUID? = nil, serviceDate: Date, passageRef: String? = nil, sermonTitle: String? = nil, preacher: String? = nil, church: String? = nil, extractedText: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date(), deletedAt: Date? = nil, isSample: Bool = false) {
         self.id = id; self.userId = userId; self.serviceDate = SyncTimestamp.truncate(serviceDate)
+        self.isSample = isSample
         self.passageRef = passageRef; self.sermonTitle = sermonTitle; self.preacher = preacher
         self.church = church; self.extractedText = extractedText
         self.createdAt = SyncTimestamp.truncate(createdAt)
@@ -236,7 +241,7 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     public func discardPendingReview(_ note: LordsDayNote, root: URL = CaptureDraft.defaultRoot) throws {
         try Self.removeCaptureFiles(for: note.id, root: root)
         guard try cards(for: note).isEmpty else { return }
-        if syncSubject == nil {
+        if syncSubject == nil || note.isSample {
             try removeNote(note, captureRoot: root)
         } else {
             try Self.markDiscarded(note.id, root: root)
@@ -336,8 +341,11 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
 
     /// Finishing a review (TKL-863): the note's cards become exactly `kept`, in order.
     /// Every card is validated first, so a rejected keep changes nothing.
-    public func keepCards(_ kept: [KeptCard], for note: LordsDayNote) throws {
+    /// Keeping a real sermon removes the sample (TKL-1167): it was never synced, so it goes
+    /// locally, with its photos, and no tombstone.
+    public func keepCards(_ kept: [KeptCard], for note: LordsDayNote, captureRoot: URL = CaptureDraft.defaultRoot) throws {
         for card in kept { try validate(kind: card.kind, body: card.body, verseRef: card.verseRef) }
+        let replacedSamples = note.isSample ? [] : try removeSamples(except: note.id)
         let ts = stampedNow(after: note.updatedAt)
         note.updatedAt = ts
         context.insert(note)
@@ -360,6 +368,23 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         }
         try context.save()
         if syncSubject != nil { onLocalWrite?() }
+        for id in replacedSamples { try? Self.removeCaptureFiles(for: id, root: captureRoot) }
+    }
+
+    /// Deletes every sample note and its cards from this phone; returns their ids. Doesn't save.
+    private func removeSamples(except keptId: UUID) throws -> [UUID] {
+        let samples = try context.fetch(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.isSample }))
+            .filter { $0.id != keptId }
+        guard !samples.isEmpty else { return [] }
+        let ids = Set(samples.map(\.id))
+        for card in try context.fetch(FetchDescriptor<NoteCard>()) where ids.contains(card.noteId) { context.delete(card) }
+        for sample in samples { context.delete(sample) }
+        return Array(ids)
+    }
+
+    /// Whether a note id is the sample's, so its cards stay out of the outbox too.
+    private func isSampleNote(_ id: UUID) throws -> Bool {
+        try !context.fetch(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.id == id && $0.isSample })).isEmpty
     }
 
     /// Every live note, for the journal (TKL-944).
@@ -423,7 +448,7 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     // MARK: Sync outbox helpers
 
     private func enqueueNoteUpsert(_ note: LordsDayNote) throws {
-        guard let subject = syncSubject else { return }
+        guard let subject = syncSubject, !note.isSample else { return }
         let nid = note.id.uuidString.lowercased()
         let payload = try LordsDayNoteSyncPayload.encode(note)
         try SyncMetaStore.upsert(
@@ -437,7 +462,7 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     }
 
     private func enqueueNoteTombstone(_ note: LordsDayNote, deletedAt: Date) throws {
-        guard let subject = syncSubject else { return }
+        guard let subject = syncSubject, !note.isSample else { return }
         let nid = note.id.uuidString.lowercased()
         try SyncMetaStore.upsert(
             table: SyncTable.lordsDayNotes, rowId: nid, childId: "", naturalKey: nid,
@@ -450,7 +475,7 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     }
 
     private func enqueueCardUpsert(_ card: NoteCard) throws {
-        guard let subject = syncSubject else { return }
+        guard let subject = syncSubject, try !isSampleNote(card.noteId) else { return }
         let cid = card.id.uuidString.lowercased()
         let nid = card.noteId.uuidString.lowercased()
         let payload = try JSONEncoder().encode(NoteCardSyncPayload(
@@ -474,7 +499,7 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     }
 
     private func enqueueCardTombstone(_ card: NoteCard, deletedAt: Date) throws {
-        guard let subject = syncSubject else { return }
+        guard let subject = syncSubject, try !isSampleNote(card.noteId) else { return }
         let cid = card.id.uuidString.lowercased()
         let nid = card.noteId.uuidString.lowercased()
         try SyncMetaStore.upsert(
@@ -505,13 +530,13 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     }
     public func currentWeek(on date: Date = Date(), calendar: Calendar = .current) throws -> LordsDayNote? {
         try context.fetch(FetchDescriptor<LordsDayNote>())
-            .filter { $0.deletedAt == nil && todayCardIndex(serviceDate: $0.serviceDate, today: date, cardCount: 1, calendar: calendar) != nil }
+            .filter { $0.deletedAt == nil && !$0.isSample && todayCardIndex(serviceDate: $0.serviceDate, today: date, cardCount: 1, calendar: calendar) != nil }
             .max { ($0.serviceDate, $0.updatedAt) < ($1.serviceDate, $1.updatedAt) }
     }
     /// Newest note in the current week that already has kept cards.
     public func currentWeekWithCards(on date: Date = Date(), calendar: Calendar = .current) throws -> (note: LordsDayNote, cards: [NoteCard])? {
         let candidates = try context.fetch(FetchDescriptor<LordsDayNote>())
-            .filter { $0.deletedAt == nil && todayCardIndex(serviceDate: $0.serviceDate, today: date, cardCount: 1, calendar: calendar) != nil }
+            .filter { $0.deletedAt == nil && !$0.isSample && todayCardIndex(serviceDate: $0.serviceDate, today: date, cardCount: 1, calendar: calendar) != nil }
             .sorted { ($0.serviceDate, $0.updatedAt) > ($1.serviceDate, $1.updatedAt) }
         for note in candidates {
             let noteCards = try cards(for: note)

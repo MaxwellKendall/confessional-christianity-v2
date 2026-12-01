@@ -60,12 +60,15 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
     public let chapter: Int?
     /// Chapters the week's verse cards cite.
     public let citedChapters: [ChapterKey]
+    /// The onboarding's sample sermon (TKL-1167), labelled SAMPLE in the journal.
+    public let isSample: Bool
     /// Every stored word, folded for matching.
     let searchText: String
 
     public init(id: UUID, serviceDate: Date, passage: String?, title: String?, preacher: String?, transcript: String?,
-                cards: [JournalCard], calendar: Calendar = .current) {
+                cards: [JournalCard], isSample: Bool = false, calendar: Calendar = .current) {
         self.id = id
+        self.isSample = isSample
         self.serviceDate = serviceDate
         self.passage = normalizedNoteField(passage)
         self.title = normalizedNoteField(title)
@@ -236,7 +239,7 @@ public struct LordsDayJournal: Equatable, Sendable {
                 id: note.id, serviceDate: note.serviceDate, passage: note.passageRef, title: note.sermonTitle,
                 preacher: note.preacher, transcript: note.extractedText,
                 cards: cards.map { JournalCard(kind: $0.kind, body: $0.body, reference: $0.verseRef, attribution: $0.attribution, paletteName: $0.palette) },
-                calendar: calendar
+                isSample: note.isSample, calendar: calendar
             )
         }
         self.init(entries: entries)

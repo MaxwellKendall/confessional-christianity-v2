@@ -232,7 +232,7 @@ extension LordsDayStore {
         guard let previous = calendar.date(byAdding: .day, value: -7, to: today),
               let notes = try? allNotes() else { return nil }
         let kept = notes
-            .filter { calendar.isDate($0.serviceDate, inSameDayAs: previous) }
+            .filter { !$0.isSample && calendar.isDate($0.serviceDate, inSameDayAs: previous) }
             .sorted { $0.updatedAt > $1.updatedAt }
             .first { !((try? cards(for: $0))?.isEmpty ?? true) }
         guard let note = kept else { return nil }
