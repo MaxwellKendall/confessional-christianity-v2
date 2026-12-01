@@ -213,15 +213,4 @@ private let ROM_8_30_IDS = [
         #expect(readerClauseHeading(for: wlc)?.hasPrefix("Can true believers be infallibly assured") == true)
         #expect(readerClauseHeading(for: hc) == "What is thy only comfort in life and death?")
     }
-
-    @Test func clauseShortLabelFormatsDocumentAbbreviationAndReference() {
-        let rom816 = citingEntries(forVerse: "Rom.8.16")
-        let wcf = rom816.first { $0.entryId == "WCoF-18-2" }!
-        let wlc = rom816.first { $0.entryId == "WLC-80" }!
-        let hc = rom816.first { $0.entryId == "HC-1-1" }!
-
-        #expect(readerClauseShortLabel(for: wcf) == "WCF · Ch. 18.2")
-        #expect(readerClauseShortLabel(for: wlc) == "WLC · Q. 80")
-        #expect(readerClauseShortLabel(for: hc) == "HC · Q. 1")
-    }
 }

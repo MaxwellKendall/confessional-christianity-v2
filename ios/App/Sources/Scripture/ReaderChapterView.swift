@@ -135,7 +135,7 @@ struct ReaderChapterView: View {
         }
         .sheet(item: $citation) { selection in
             ReaderConfessionsSheet(
-                verseText: verseText(selection.osis), reference: parseOsisBibleReference(selection.osis),
+                verseOsis: selection.osis, reference: parseOsisBibleReference(selection.osis),
                 entries: citingEntries(forVerse: selection.osis),
                 paper: paper, ink: ink, gilt: gilt,
                 chapel: Color(hex: dark ? 0xa8c6b6 : 0x2e4a3e), onChapel: Color(hex: dark ? 0x102019 : 0xf2f4ef)
@@ -154,12 +154,6 @@ struct ReaderChapterView: View {
             chapter = result
             isLoading = false
         }
-    }
-
-    /// The tapped verse's words from the loaded chapter, for the sheet's "You came from" line.
-    private func verseText(_ osis: String) -> String {
-        guard let chapter, let verse = chapter.verses.first(where: { $0.osis == osis }) else { return "" }
-        return (chapter.text as NSString).substring(with: verse.range).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private struct Citation: Identifiable {

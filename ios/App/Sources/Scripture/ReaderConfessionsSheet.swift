@@ -1,8 +1,23 @@
 import SwiftUI
 import DomainKit
 
+/// The library entry page opened from a citation card, with the clause that
+/// cites the reader's verse active (TKL-1169).
+struct ReaderClauseRoute: Hashable {
+    let slug: String
+    let entryId: String
+    let marker: String?
+
+    init(_ entry: ScriptureCitingEntry, verseOsis: String) {
+        slug = entry.documentSlug
+        entryId = entry.entryId
+        marker = getEntryPage(entry.documentSlug, entryId: entry.entryId)
+            .flatMap { citingProofTextMarker($0.item, verse: verseOsis) }
+    }
+}
+
 struct ReaderConfessionsSheet: View {
-    let verseText: String
+    let verseOsis: String
     let reference: String
     let entries: [ScriptureCitingEntry]
     let paper: Color
@@ -12,15 +27,14 @@ struct ReaderConfessionsSheet: View {
     let onChapel: Color
     var initialClause: ScriptureCitingEntry? = nil
 
-    @Environment(\.dismiss) private var dismiss
     @State private var document: String?
     @State private var scrolledEntryId: String?
-    @State private var clause: ScriptureCitingEntry?
+    @State private var path = NavigationPath()
     @State private var detent: PresentationDetent = .height(536)
     @ScaledMetric(relativeTo: .body) private var cardHeight = 272.0
 
     init(
-        verseText: String,
+        verseOsis: String,
         reference: String,
         entries: [ScriptureCitingEntry],
         paper: Color,
@@ -30,7 +44,7 @@ struct ReaderConfessionsSheet: View {
         onChapel: Color,
         initialClause: ScriptureCitingEntry? = nil
     ) {
-        self.verseText = verseText
+        self.verseOsis = verseOsis
         self.reference = reference
         self.entries = entries
         self.paper = paper
@@ -39,7 +53,12 @@ struct ReaderConfessionsSheet: View {
         self.chapel = chapel
         self.onChapel = onChapel
         self.initialClause = initialClause
-        _clause = State(initialValue: initialClause)
+        var path = NavigationPath()
+        if let initialClause {
+            path.append(ReaderClauseRoute(initialClause, verseOsis: verseOsis))
+            _scrolledEntryId = State(initialValue: initialClause.entryId)
+        }
+        _path = State(initialValue: path)
         _detent = State(initialValue: initialClause == nil ? .height(536) : .large)
     }
 
@@ -58,15 +77,22 @@ struct ReaderConfessionsSheet: View {
     }
 
     var body: some View {
-        Group {
-            if let clause {
-                clauseScreen(clause)
-            } else {
-                citations
-            }
+        // The card opens the library's own entry page inside the sheet, so Back
+        // (its breadcrumb or an edge swipe) lands on the same card over the
+        // same verse (TKL-1169).
+        NavigationStack(path: $path) {
+            citations
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: ReaderClauseRoute.self) { route in
+                    LibraryEntryView(slug: route.slug, entryId: route.entryId, path: $path, initialMarker: route.marker)
+                }
+                .appDestinations(path: $path)
         }
         .foregroundStyle(.ccInk)
-        .presentationBackground(clause == nil ? Color.ccSurface : Color.ccPaper)
+        .onChange(of: path.count) { _, count in
+            withAnimation { detent = count == 0 ? .height(536) : .large }
+        }
+        .presentationBackground(path.isEmpty ? Color.ccSurface : Color.ccCard)
         .presentationDetents([.height(536), .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(ChapelRadius.sheet)
@@ -139,8 +165,7 @@ struct ReaderConfessionsSheet: View {
 
     private func citationCard(_ entry: ScriptureCitingEntry) -> some View {
         Button {
-            clause = entry
-            detent = .large
+            path.append(ReaderClauseRoute(entry, verseOsis: verseOsis))
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.documentTitle.uppercased())
@@ -221,102 +246,5 @@ struct ReaderConfessionsSheet: View {
         let full = stripFootnoteMarkers(libraryEntry(entry)?.text ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return full.isEmpty ? entry.clause : full
-    }
-
-    private func clauseScreen(_ entry: ScriptureCitingEntry) -> some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button {
-                    if initialClause == nil {
-                        clause = nil
-                        detent = .height(536)
-                    } else {
-                        dismiss()
-                    }
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 36, height: 36)
-                        .background(Color.ccSurface.opacity(0.75), in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Back to citations")
-                Spacer()
-                Text(readerClauseShortLabel(for: entry))
-                    .font(.ccDisplay(13))
-                    .tracking(1.3)
-                Spacer()
-                ShareLink(item: "\(entry.documentTitle) · \(entry.entryLabel)\n\n\(fullClauseText(entry))") {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 16, weight: .medium))
-                        .frame(width: 36, height: 36)
-                        .background(Color.ccSurface.opacity(0.75), in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Share")
-                .accessibilityIdentifier("reader-clause-share")
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(entry.documentTitle.uppercased())
-                        .font(.ccDisplay(12, semibold: true))
-                        .tracking(1.92)
-                        .foregroundStyle(.ccGilt)
-                        .padding(.top, 26)
-                    Text(entry.entryLabel)
-                        .font(.ccUI(13))
-                        .foregroundStyle(.ccInk3)
-                        .padding(.top, 4)
-                    if let heading = readerClauseHeading(for: entry) {
-                        Text(heading)
-                            .chapelReading(size: 26, lineHeight: 1.25)
-                            .foregroundStyle(.ccInk)
-                            .padding(.top, 10)
-                            .padding(.bottom, 20)
-                    }
-                    Text(fullClauseText(entry))
-                        .chapelReading(size: 18, lineHeight: 1.65)
-                        .foregroundStyle(.ccInk)
-                        .padding(.top, readerClauseHeading(for: entry) == nil ? 16 : 0)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        (Text("You came from ")
-                            + Text(reference).bold().foregroundStyle(.ccGilt)
-                            + Text(verseText.isEmpty ? "." : ". “\(verseText)”"))
-                            .font(.ccUI(14))
-                            .lineSpacing(3)
-                            .foregroundStyle(.ccInk2)
-                        Button { dismiss() } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 12, weight: .semibold))
-                                Text("Back to the verse")
-                            }
-                            .font(.ccUI(14, weight: .semibold))
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 40)
-                            .background(.ccChapel, in: Capsule())
-                            .foregroundStyle(.ccOnChapel)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(Color.ccGilt.opacity(0.16), in: RoundedRectangle(cornerRadius: ChapelRadius.card, style: .circular))
-                    .padding(.top, 32)
-                }
-                .frame(maxWidth: 540, alignment: .leading)
-                .padding(.horizontal, 30)
-                .padding(.bottom, 40)
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .background(.ccPaper)
     }
 }

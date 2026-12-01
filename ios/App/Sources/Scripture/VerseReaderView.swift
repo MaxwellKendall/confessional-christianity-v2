@@ -11,7 +11,6 @@ struct VerseReaderView: View {
 
     private struct CitationSelection: Identifiable {
         let id: String
-        let text: String
         let reference: String
         let entries: [ScriptureCitingEntry]
         var initialClause: ScriptureCitingEntry? = nil
@@ -71,7 +70,7 @@ struct VerseReaderView: View {
                             VStack(spacing: 28) {
                                 verse(text, reference: passageReference, palette: paper)
                                 HStack(spacing: 34) {
-                                    confessionsSeal(osis: osis, text: text, reference: passageReference, color: gilt)
+                                    confessionsSeal(osis: osis, reference: passageReference, color: gilt)
                                     ShareLink(item: "\(text)\n— \(passageReference)") {
                                         actionLabel("Share", icon: "square.and.arrow.up")
                                     }
@@ -112,7 +111,7 @@ struct VerseReaderView: View {
         #endif
         .sheet(item: $citation) { selection in
             ReaderConfessionsSheet(
-                verseText: selection.text, reference: selection.reference, entries: selection.entries,
+                verseOsis: selection.id, reference: selection.reference, entries: selection.entries,
                 paper: paper.paper, ink: paper.ink, gilt: gilt, chapel: chapel, onChapel: onChapel,
                 initialClause: selection.initialClause
             )
@@ -321,7 +320,7 @@ struct VerseReaderView: View {
 
     private func verseActions(_ verse: ReaderVerse, reference: String, sealColor: Color) -> some View {
         HStack(spacing: 34) {
-            confessionsSeal(osis: verse.osis, text: verse.text, reference: reference, color: sealColor)
+            confessionsSeal(osis: verse.osis, reference: reference, color: sealColor)
             if let chapter = ReaderChapter.chapterOSIS(for: verse.osis) {
                 Button { contextChapter = chapter } label: {
                     actionLabel("In context", icon: "text.alignleft")
@@ -332,11 +331,11 @@ struct VerseReaderView: View {
     }
 
     @ViewBuilder
-    private func confessionsSeal(osis: String, text: String, reference: String, color: Color) -> some View {
+    private func confessionsSeal(osis: String, reference: String, color: Color) -> some View {
         let entries = readerVisibleCitations(forVerse: osis, settings: settings)
         if !entries.isEmpty {
             Button {
-                citation = CitationSelection(id: osis, text: text, reference: reference, entries: entries)
+                citation = CitationSelection(id: osis, reference: reference, entries: entries)
             } label: {
                 VStack(spacing: 5) {
                     Text("\(entries.count)")
@@ -474,7 +473,6 @@ struct VerseReaderView: View {
                     Button {
                         citation = CitationSelection(
                             id: firstRef,
-                            text: bundledEsvText(for: firstRef) ?? "",
                             reference: parseOsisBibleReference(firstRef),
                             entries: offlineCitations
                         )
@@ -522,7 +520,6 @@ struct VerseReaderView: View {
         guard !entries.isEmpty else { return }
         citation = CitationSelection(
             id: first.osis,
-            text: first.text,
             reference: parseOsisBibleReference(first.osis),
             entries: entries,
             initialClause: openClause ? entries.first : nil
@@ -542,6 +539,21 @@ struct VerseReaderView: View {
                 osis: "Rom.8.11",
                 verse: 11,
                 text: "If the Spirit of him who raised Jesus from the dead dwells in you, he who raised Christ Jesus from the dead will also give life to your mortal bodies through his Spirit who dwells in you."
+            )
+            var view = Self(source: .sermonText(
+                passageOsis: verse.osis, weekday: "Wednesday", dayIndex: 3, daysInWeek: 6, notesKeyPoint: nil
+            ))
+            view.fixtureStart = 1
+            view._passage = State(initialValue: .verses([verse]))
+            return view
+        }
+
+        if scene == "revelation" {
+            // Rev 2:14 is cited by WCoF 20.4's footnote [b] (TKL-1169).
+            let verse = ReaderVerse(
+                osis: "Rev.2.14",
+                verse: 14,
+                text: "But I have a few things against you: you have some there who hold the teaching of Balaam, who taught Balak to put a stumbling block before the sons of Israel, so that they might eat food sacrificed to idols and practice sexual immorality."
             )
             var view = Self(source: .sermonText(
                 passageOsis: verse.osis, weekday: "Wednesday", dayIndex: 3, daysInWeek: 6, notesKeyPoint: nil

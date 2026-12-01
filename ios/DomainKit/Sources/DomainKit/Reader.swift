@@ -102,6 +102,16 @@ public func citingEntries(forVerse osis: String) -> [ScriptureCitingEntry] {
         .sorted { libraryOrder($0) < libraryOrder($1) }
 }
 
+/// The footnote marker of the entry's proof-text group that cites the verse,
+/// exactly or through a range containing it, or nil when no group does. The
+/// reader's "Read the clause" opens the library entry page with this clause
+/// active (TKL-1169).
+public func citingProofTextMarker(_ entry: ConfessionEntry, verse osis: String) -> String? {
+    proofTextGroups(entry).first { group in
+        group.refs.contains { osisReference($0.osis, containsVerse: osis) }
+    }?.marker
+}
+
 private let libraryOrderByEntryId: [String: Int] = {
     var order: [String: Int] = [:]
     for doc in LIBRARY_DOCUMENTS {
@@ -231,7 +241,7 @@ public func readerVisibleCitations(forPassage osis: String, settings: ReaderSett
     return direct.isEmpty ? getScriptureCitingEntries(osis) : direct
 }
 
-/// The heading shown on a confession citation card and clause screen:
+/// The heading shown on a confession citation card:
 /// the chapter/article title for confessions ("Of the Assurance of Grace and
 /// Salvation"), or the question text for catechisms (TKL-972).
 public func readerClauseHeading(for entry: ScriptureCitingEntry) -> String? {
@@ -245,22 +255,6 @@ public func readerClauseHeading(for entry: ScriptureCitingEntry) -> String? {
         return rest.isEmpty ? nil : rest
     }
     return nil
-}
-
-/// Compact topbar title for the clause screen, e.g. "WCF · Ch. 18.2",
-/// "WLC · Q. 80", "HC · Q. 1" (TKL-972).
-public func readerClauseShortLabel(for entry: ScriptureCitingEntry) -> String {
-    let abbr: String
-    if let doc = LIBRARY_DOCUMENTS.first(where: { $0.slug == entry.documentSlug }) {
-        abbr = doc.documentId == "WCoF" ? "WCF" : doc.documentId
-    } else {
-        abbr = entry.documentTitle
-    }
-    let short = entry.entryLabel
-        .replacingOccurrences(of: "Chapter ", with: "Ch. ")
-        .replacingOccurrences(of: " · Article ", with: ".")
-        .replacingOccurrences(of: ", Article ", with: ".")
-    return "\(abbr) · \(short)"
 }
 
 // MARK: - Catechism proof texts (TKL-878)

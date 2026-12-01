@@ -19,6 +19,9 @@ struct LibraryEntryView: View {
     let slug: String
     let entryId: String
     @Binding var path: NavigationPath
+    /// The clause to open active, e.g. the one citing the reader's verse
+    /// (TKL-1169); nil opens on the first clause, as from the Library.
+    var initialMarker: String? = nil
 
     @State private var activeMarker: String?
     @State private var verseTexts: [String: String?] = [:]
@@ -49,6 +52,7 @@ struct LibraryEntryView: View {
                         VStack(spacing: 10) {
                             Text(page.label)
                                 .labelCaps(size: 9.5, tracking: 0.1)
+                                .accessibilityIdentifier("library-entry-label")
                             // TKL-952: the chapter's title ("Of God, and of
                             // the Holy Trinity"), absent before.
                             if let heading = page.heading {
@@ -102,7 +106,11 @@ struct LibraryEntryView: View {
         .ignoresSafeArea(edges: .bottom)
         .background(Color.ccCard)
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { activeMarker = groups.first?.marker }
+        .onAppear {
+            if activeMarker == nil {
+                activeMarker = groups.contains { $0.marker == initialMarker } ? initialMarker : groups.first?.marker
+            }
+        }
         .task(id: "\(entryId)|\(activeMarker ?? "")") {
             await loadVerseTexts()
         }
@@ -153,6 +161,7 @@ struct LibraryEntryView: View {
                     Circle().fill(Color.ccOchre).frame(width: 6, height: 6)
                     Text("Now Showing \u{2014} \u{201C}\(label)\u{201D}")
                         .labelCaps(size: 9, tracking: 0.1, color: .ccOchre)
+                        .accessibilityIdentifier("library-entry-now-showing")
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
