@@ -8,6 +8,7 @@
 // opens the sermon journal (TKL-944, TKL-1164).
 import SwiftUI
 import SwiftData
+import WidgetKit
 import DomainKit
 
 struct LordsDayTabView: View {
@@ -16,6 +17,8 @@ struct LordsDayTabView: View {
     var isActive = true
     @Binding var startsCapture: Bool
     @Binding var reminder: ReminderRoute?
+    /// A Lord's Day widget's tap (TKL-1158): the reel on its card, the review, or the camera.
+    @Binding var widgetLink: WidgetLink?
     @Environment(\.modelContext) private var context
     @Environment(AuthService.self) private var auth
     @Environment(SyncService.self) private var sync
@@ -119,6 +122,11 @@ struct LordsDayTabView: View {
             guard let route else { return }
             reminder = nil
             openReminder(route)
+        }
+        .onChange(of: widgetLink, initial: true) { _, link in
+            guard let link else { return }
+            widgetLink = nil
+            openWidgetLink(link)
         }
         .onChange(of: startsCapture, initial: true) { _, requested in
             guard requested else { return }
@@ -255,6 +263,31 @@ struct LordsDayTabView: View {
         }
     }
 
+    /// A widget's place (TKL-1158). Whatever cover or sheet is up, here or on the
+    /// Catechism tab, gives way first; a catechism widget's link only closes this tab's.
+    private func openWidgetLink(_ link: WidgetLink) {
+        capture = nil; batch = nil; review = nil; reelStart = nil; editingSermonNote = nil
+        path = NavigationPath()
+        if case .catechismChild = link { return }
+        if case .addChild = link { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            refresh()
+            switch link {
+            case .lordsDayCard(let id, _):
+                guard let index = reel.index(of: id), let page = link.reelPage else { return }
+                reelStart = ReelOpening(position: ReelPosition(sermon: index, page: min(page, reel.sermons[index].pageCount - 1)))
+            case .lordsDayReview(let id):
+                // Kept since the widget last drew: its sermon is in the reel now.
+                if reel.index(of: id) != nil { openReel(sermon: id) } else { openReview(noteId: id) }
+            case .lordsDayCapture:
+                startCapture()
+            case .catechismChild, .addChild:
+                break
+            }
+        }
+    }
+
     private func openReel(sermon id: UUID) {
         refresh()
         guard let position = reel.opening(sermon: id, memory: memory) else { return }
@@ -303,6 +336,16 @@ struct LordsDayTabView: View {
     /// The sample's review always replays; every other note is read by the model.
     private func generator(for note: LordsDayNote) -> CardsGenerator {
         note.isSample ? FixtureCardsGenerator.firstSunday : makeGenerator()
+    }
+
+    /// Capture drafts and reviews are app-private, so the widget learns which note waits on
+    /// review from the App Group, and redraws whenever the tab's notes or cards change (TKL-1158).
+    static func publishForWidget(pendingReview: UUID?) {
+        let defaults = UserDefaults(suiteName: sharedAppGroupID)
+        if defaults?.string(forKey: LordsDayWidgetTimeline.pendingReviewKey) != pendingReview?.uuidString {
+            defaults?.set(pendingReview?.uuidString, forKey: LordsDayWidgetTimeline.pendingReviewKey)
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "LordsDayWidget")
     }
 
     private func makeGenerator() -> LiveCardsGenerator {
@@ -356,6 +399,7 @@ struct LordsDayTabView: View {
         } else {
             pending = nil
         }
+        Self.publishForWidget(pendingReview: shown?.id)
         Task {
             let online = await NetworkConnectivity.shared.isOnline()
             offline = !online

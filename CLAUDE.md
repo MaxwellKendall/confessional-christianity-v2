@@ -50,6 +50,14 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
   sends the code through the sheet, then types and submits each new code written to that host file (2 s later, for a screenshot);
   fill the file from `infra/scripts/inbox-code.sh`.
   The app follows the system light/dark setting (there is no launch arg): `xcrun simctl ui <dev> appearance light|dark`.
+- Widgets (TKL-1158): `ios/App/Widget/Sources/` holds "This Lord's Day" (`LordsDayWidget`, small/medium/large + Lock Screen
+  rectangular/inline) and `CatechismWidget` (child picked by `SelectChildIntent`, else the active child). Their timeline and
+  links are pure DomainKit (`Widgets.swift`: `LordsDayWidgetTimeline`, `WidgetLink`). A tap opens
+  `confessionalchristianity://widget/lords-day/card?note=<id>&card=<n>`, `.../lords-day/review?note=<id>`, `.../lords-day/capture`,
+  `.../catechism/child?id=<id>` or `.../catechism/add-child`; check one with `xcrun simctl openurl "CC iPhone 17 Pro" <url>`
+  (grant the camera first, `xcrun simctl privacy <dev> grant camera com.confessionalchristianity.app`, or its prompt covers the
+  screen). Home Screen screenshots: `WidgetHomeScreenUITests` with `TEST_RUNNER_WIDGET_SHOTS=<dir>`
+  `TEST_RUNNER_WIDGET_START_PAGE=N TEST_RUNNER_WIDGET_END_PAGE=M` (gallery pages 0-5, ~3 min each, so run two per call).
 - Design: colours, type, shapes and shared components are Chapel, in `ios/App/Sources/DesignSystem.swift`; no hex in screens.
   Pair a screen with the approved home and navigation prototype (TKL-885):
   `ios/scripts/prototype-shots/render.sh today-full-dark out.png [simulator.png]` (states are listed in the script).
@@ -59,7 +67,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 |---|---|---|
 | web unit | `npm test` (vitest, 395 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
-| DomainKit | `cd ios/DomainKit && swift test` (537 tests: 402 Swift Testing + 135 XCTest) | ~15 s |
+| DomainKit | `cd ios/DomainKit && swift test` (545 tests: 402 Swift Testing + 143 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd build` | 15+ min cold (AWS SDK), ~1 min warm |
 | infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 99 tests) | ~6 s |
 | iOS UI (loop events) | `cd ios/App && xcodegen generate && xcodebuild test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd -only-testing:ConfessionalChristianityUITests` (not a Verify check; sends real events) | ~3 min |

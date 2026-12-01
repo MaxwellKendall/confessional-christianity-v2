@@ -4,6 +4,8 @@ import DomainKit
 
 @main
 struct ConfessionalChristianityApp: App {
+    /// Hears widget links whatever sheet is up (TKL-1158, WidgetLinkRouter).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     // Shared with the widget extension via an App Group container (see
     // DomainKit's makeSharedModelContainer) rather than SwiftData's default
     // app-private store, so a session's progress is visible to the widget's

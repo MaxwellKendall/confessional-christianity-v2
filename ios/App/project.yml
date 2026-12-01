@@ -42,6 +42,11 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        # Widget taps (TKL-1158): confessionalchristianity://widget/... (DomainKit's WidgetLink).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.confessionalchristianity.app.widget-link
+            CFBundleURLSchemes:
+              - confessionalchristianity
         # Lord's Day capture (TKL-860): photographing sermon notes.
         NSCameraUsageDescription: Photograph your handwritten sermon notes so the app can turn them into cards for the week. Photos are kept on your iPhone, sent only to draft the cards, and not stored online.
         NSPhotoLibraryUsageDescription: Choose a photo of your sermon notes you already took, to turn it into cards for the week.

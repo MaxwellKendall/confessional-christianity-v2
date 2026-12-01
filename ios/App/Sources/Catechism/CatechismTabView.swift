@@ -11,6 +11,8 @@ import DomainKit
 
 struct CatechismTabView: View {
     @Binding var path: NavigationPath
+    /// A catechism widget's tap (TKL-1158): that child's card, or Add a child.
+    @Binding var widgetLink: WidgetLink?
 
     @Environment(\.modelContext) private var modelContext
     @Environment(SyncService.self) private var sync
@@ -68,6 +70,21 @@ struct CatechismTabView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("The child selection couldn’t be saved. Please try again.")
+        }
+        .onChange(of: widgetLink, initial: true) { _, link in
+            guard let link else { return }
+            widgetLink = nil
+            path = NavigationPath()
+            switch link {
+            case .catechismChild(let id):
+                if cards.contains(where: { $0.id == id }) { visibleCard = id }
+                showsAddChild = cards.isEmpty
+            case .addChild:
+                showsAddChild = true
+            default:
+                // A Lord's Day widget: this tab's sheet gives way to it.
+                showsAddChild = false
+            }
         }
         // Back from a session, the child now due is at the front: show it.
         .onChange(of: cards.first?.id) { _, first in visibleCard = first }

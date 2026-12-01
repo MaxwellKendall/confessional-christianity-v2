@@ -10,6 +10,10 @@ import DomainKit
 
 struct CatechismEntry: TimelineEntry {
     let date: Date
+    /// The child whose question this is (TKL-1158); nil with no children yet.
+    var childName: String? = nil
+    /// Where a tap goes: that child's card, else Add a child.
+    var link: WidgetLink = .addChild
     let kind: String
     let title: String
     let questionNumber: Int
@@ -44,35 +48,35 @@ struct CatechismEntry: TimelineEntry {
     )
 }
 
-struct CatechismProvider: TimelineProvider {
+// An AppIntent configuration (TKL-1158) picks the child; with none picked it
+// shows the active child.
+struct CatechismProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> CatechismEntry {
         .placeholder
     }
 
-    // WidgetKit invokes TimelineProvider's completion-handler methods on the
-    // main thread, so `assumeIsolated` (rather than `Task { @MainActor in }`,
-    // which would make the escaping `completion` closure cross an isolation
-    // boundary — a Swift 6 data-race error) lets this call MainActor-bound
-    // DomainKit store methods synchronously with no thread hop.
-    func getSnapshot(in context: Context, completion: @escaping (CatechismEntry) -> Void) {
-        completion(MainActor.assumeIsolated { Self.loadEntry() })
+    func snapshot(for configuration: SelectChildIntent, in context: Context) async -> CatechismEntry {
+        let picked = configuration.child?.id
+        return await MainActor.run { Self.loadEntry(picked: picked) }
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<CatechismEntry>) -> Void) {
-        let entry = MainActor.assumeIsolated { Self.loadEntry() }
+    func timeline(for configuration: SelectChildIntent, in context: Context) async -> Timeline<CatechismEntry> {
+        let picked = configuration.child?.id
+        let entry = await MainActor.run { Self.loadEntry(picked: picked) }
         // Progress only changes from inside a session, which isn't running
         // while this widget is visible, so an hourly refresh (rather than a
         // tighter one) is plenty to catch up next time the visitor studies
         // and returns to the Home Screen.
         let nextRefresh = Date().addingTimeInterval(60 * 60)
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        return Timeline(entries: [entry], policy: .after(nextRefresh))
     }
 
     @MainActor
-    private static func loadEntry() -> CatechismEntry {
+    private static func loadEntry(picked: UUID?) -> CatechismEntry {
         let context = ModelContext(makeSharedModelContainer())
         let store = LocalProgressStore(context: context)
-        let track = store.activeChildId.flatMap { store.activeTrack(childId: $0) }
+        let child = catechismWidgetChild(store.todayChildren(), picked: picked, activeChildId: store.activeChildId)
+        let track = child.flatMap { store.activeTrack(childId: $0.id) }
         let program = track
             .flatMap { t in PROGRAMS.first { $0.contentId.rawValue == t.catechismId } }
             ?? PROGRAMS[0]
@@ -82,6 +86,8 @@ struct CatechismProvider: TimelineProvider {
         let scriptureQuote = firstProofText.flatMap(bundledEsvText(for:))
         return CatechismEntry(
             date: Date(),
+            childName: child?.name,
+            link: child.map { .catechismChild(childId: $0.id) } ?? .addChild,
             kind: program.kind,
             title: program.title,
             questionNumber: questionNumber,
@@ -98,7 +104,7 @@ struct CatechismWidget: Widget {
     let kind = "CatechismWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: CatechismProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: SelectChildIntent.self, provider: CatechismProvider()) { entry in
             CatechismWidgetView(entry: entry)
         }
         .configurationDisplayName("Continue Your Catechism")
@@ -139,7 +145,14 @@ struct CatechismWidgetView: View {
             }
         }
         .containerBackground(Color.ccCard, for: .widget)
+        .widgetURL(entry.link.url)
     }
+}
+
+/// "SAMUEL · WESTMINSTER SHORTER CATECHISM", or a prompt with no child yet.
+private func childLine(_ entry: CatechismEntry) -> String {
+    guard let name = entry.childName else { return "Add a child to begin" }
+    return "\(name) · \(entry.title)"
 }
 
 private struct SmallCatechismView: View {
@@ -147,6 +160,10 @@ private struct SmallCatechismView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Text(entry.childName ?? "Add a child")
+                .font(.ccDisplay(13, semibold: true))
+                .foregroundStyle(.ccInk)
+                .lineLimit(1)
             Text(entry.title)
                 .labelCaps(size: 8.5, tracking: 0.1)
                 .lineLimit(2)
@@ -173,7 +190,8 @@ private struct MediumCatechismView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Text("Question \(entry.questionNumber) of \(entry.totalQuestions)")
+            Text(entry.childName.map { "\($0) · Question \(entry.questionNumber) of \(entry.totalQuestions)" }
+                 ?? "Add a child to begin")
                 .labelCaps(size: 8, tracking: 0.1)
             ProgressBar(progress: entry.progress)
 
@@ -209,7 +227,7 @@ private struct LargeCatechismView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(entry.title)
+            Text(childLine(entry))
                 .labelCaps(size: 9, tracking: 0.12)
             Text("Q. \(entry.questionNumber) of \(entry.totalQuestions)")
                 .font(.ccDisplay(16, semibold: true))

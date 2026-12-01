@@ -24,6 +24,9 @@ struct RootView: View {
     @Query private var reminderCards: [NoteCard]
     @Environment(\.scenePhase) private var scenePhase
     @State private var lordsDayReminder: ReminderRoute?
+    /// A widget tap (TKL-1158), handed to the tab it opens.
+    @State private var lordsDayLink: WidgetLink?
+    @State private var catechismLink: WidgetLink?
     @State private var reminderAsk: ReminderAsk?
     private let reminderScheduler = ReminderScheduler.shared
     @AppStorage("didCompleteOnboarding") private var didCompleteOnboarding = false
@@ -63,6 +66,12 @@ struct RootView: View {
             } else {
                 tabs
             }
+        }
+        .onOpenURL { WidgetLinkRouter.shared.open($0) }
+        .onChange(of: WidgetLinkRouter.shared.pending, initial: true) { _, link in
+            guard let link else { return }
+            WidgetLinkRouter.shared.pending = nil
+            openWidgetLink(link)
         }
         .task {
             #if DEBUG
@@ -136,6 +145,19 @@ struct RootView: View {
         }
     }
 
+    /// Every widget opens the app at the place it shows (TKL-1158). Both tabs hear
+    /// every link, so the one not opened closes whatever sheet or cover it had up.
+    private func openWidgetLink(_ link: WidgetLink) {
+        widgetLog.log("root follows \(link.url.absoluteString, privacy: .public)")
+        didCompleteOnboarding = true
+        switch link {
+        case .lordsDayCard, .lordsDayReview, .lordsDayCapture: selected = .lordsDay
+        case .catechismChild, .addChild: selected = .catechism
+        }
+        lordsDayLink = link
+        catechismLink = link
+    }
+
     private func refreshReminders() {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "FireReminder") != nil { return }
@@ -181,13 +203,13 @@ struct RootView: View {
                 .onHidesFloatingTabBarChange { todayHidesBar = $0 }
                 .opacity(selected == .today ? 1 : 0)
                 .allowsHitTesting(selected == .today)
-            CatechismTabView(path: $catechismPath)
+            CatechismTabView(path: $catechismPath, widgetLink: $catechismLink)
                 .onHidesFloatingTabBarChange { catechismHidesBar = $0 }
                 .opacity(selected == .catechism ? 1 : 0)
                 .allowsHitTesting(selected == .catechism)
             LordsDayTabView(
                 path: $lordsDayPath, isActive: selected == .lordsDay, startsCapture: $startsCapture,
-                reminder: $lordsDayReminder
+                reminder: $lordsDayReminder, widgetLink: $lordsDayLink
             )
                 .onHidesFloatingTabBarChange { lordsDayHidesBar = $0 }
                 .opacity(selected == .lordsDay ? 1 : 0)
