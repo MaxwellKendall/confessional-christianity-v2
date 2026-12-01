@@ -32,8 +32,15 @@ public struct JournalCard: Equatable, Sendable {
         paletteName.flatMap(QuoteCardPalette.named) ?? LordsDayFeed.rotation[index % LordsDayFeed.rotation.count]
     }
 
-    /// What a card shows: its words, or a verse's reference.
-    public var text: String { kind == .verse ? (reference ?? "") : body }
+    /// What a card shows: its words, or a verse's readable reference.
+    public var text: String { kind == .verse ? (readableReference ?? "") : body }
+
+    /// A verse card's reference to show: "Revelation 2:10" for a stored OSIS id ("Rev.2.10"),
+    /// else as written (TKL-1172). Nil for other cards.
+    public var readableReference: String? {
+        guard kind == .verse, let ref = normalizedNoteField(reference) else { return nil }
+        return LordsDayFeed.osis(for: ref) == ref ? parseOsisBibleReference(ref) : ref
+    }
 
     /// A verse card's OSIS id, when its reference parses.
     public var verseOsis: String? { kind == .verse ? reference.flatMap(LordsDayFeed.osis(for:)) : nil }
@@ -91,7 +98,7 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
         citedChapters = cited
         let readablePassage = self.passage.flatMap(LordsDayFeed.osis(for:)).map(parseOsisBibleReference)
         let words: [String?] = [self.passage, readablePassage, self.title, self.preacher, self.transcript]
-            + cards.flatMap { [$0.body, $0.reference, $0.attribution] }
+            + cards.flatMap { [$0.body, $0.reference, $0.readableReference, $0.attribution] }
         searchText = words.compactMap { $0 }.map(journalFold).joined(separator: "\n")
     }
 
@@ -109,7 +116,7 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
     public var references: [String] {
         var refs: [String] = passage.map { [$0] } ?? []
         for card in cards where card.kind == .verse {
-            if let ref = normalizedNoteField(card.reference), !refs.contains(ref) { refs.append(ref) }
+            if let ref = card.readableReference, !refs.contains(ref) { refs.append(ref) }
         }
         return refs
     }

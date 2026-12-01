@@ -61,6 +61,24 @@ import Testing
         #expect(LordsDayJournal(entries: [e]).search("advent").count == 1)
     }
 
+    // TKL-1172: a kept verse card stores its reference as OSIS ("Rev.2.10"); the journal shows it readable.
+    @Test func anOsisVerseReferenceReadsAsACitation() {
+        let osis = JournalCard(kind: .verse, body: "", reference: "Rev.2.10")
+        #expect(osis.readableReference == "Revelation 2:10")
+        #expect(osis.text == "Revelation 2:10")
+        #expect(osis.verseOsis == "Rev.2.10")
+        let written = JournalCard(kind: .verse, body: "", reference: "Psalm 118:24")
+        #expect(written.readableReference == "Psalm 118:24")
+        #expect(JournalCard(kind: .keyPoint, body: "A point").readableReference == nil)
+
+        let e = entry(day(2026, 11, 22), passage: "Revelation 2:8-11", cards: [osis])
+        #expect(e.references == ["Revelation 2:8-11", "Revelation 2:10"])
+        #expect(e.keyVerse?.readableReference == "Revelation 2:10")
+        let j = LordsDayJournal(entries: [e])
+        #expect(j.search("revelation 2:10").count == 1)
+        #expect(j.search("rev.2.10").count == 1)
+    }
+
     @Test func keyLinesAreThePointsThenTheQuotes() {
         let e = seeded.entries[0]
         #expect(e.keyLines == ["Do not fear: Christ walks among his lampstands.", "I see Christ wrestling there."])
