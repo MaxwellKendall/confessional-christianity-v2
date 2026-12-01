@@ -341,10 +341,15 @@ struct LordsDayTabView: View {
 
     /// Capture drafts and reviews are app-private, so the widget learns which note waits on
     /// review from the App Group, and redraws whenever the tab's notes or cards change (TKL-1158).
-    static func publishForWidget(pendingReview: UUID?) {
+    /// `cardCount` is how many cards that review drafted, for "6 to review" (TKL-1159).
+    static func publishForWidget(pendingReview: UUID?, cardCount: Int? = nil) {
         let defaults = UserDefaults(suiteName: sharedAppGroupID)
         if defaults?.string(forKey: LordsDayWidgetTimeline.pendingReviewKey) != pendingReview?.uuidString {
             defaults?.set(pendingReview?.uuidString, forKey: LordsDayWidgetTimeline.pendingReviewKey)
+        }
+        let count = pendingReview == nil ? nil : cardCount
+        if defaults?.object(forKey: LordsDayWidgetTimeline.pendingReviewCountKey) as? Int != count {
+            defaults?.set(count, forKey: LordsDayWidgetTimeline.pendingReviewCountKey)
         }
         WidgetCenter.shared.reloadTimelines(ofKind: "LordsDayWidget")
     }
@@ -402,7 +407,8 @@ struct LordsDayTabView: View {
         } else {
             pending = nil
         }
-        Self.publishForWidget(pendingReview: shown?.id)
+        let drafted = shown.flatMap { try? LordsDayReview.load(noteId: $0.id) }?.cards.count
+        Self.publishForWidget(pendingReview: shown?.id, cardCount: drafted.flatMap { $0 > 0 ? $0 : nil })
         Task {
             let online = await NetworkConnectivity.shared.isOnline()
             offline = !online

@@ -95,12 +95,39 @@ public struct LordsDayWidgetEntry: Equatable, Sendable {
     public let link: WidgetLink
     /// The first-Sunday sample sermon, shown labelled SAMPLE (TKL-1167).
     public var isSample: Bool = false
+    /// The sermon's lines for the medium and large faces (TKL-1159); nil with no kept sermon.
+    public var sermon: LordsDayWidgetSermon? = nil
+    /// While notes wait on review: how many cards were drafted, if the app said.
+    public var reviewCount: Int? = nil
+    /// While notes wait on review: that note's title and passage, when the notes gave them.
+    public var reviewTitle: String? = nil
+    public var reviewPassage: String? = nil
 
-    public static func empty(date: Date, reviewNoteId: UUID?) -> LordsDayWidgetEntry {
+    /// Which face of the design this entry is.
+    public enum State: Equatable, Sendable { case card, waiting, empty }
+    public var state: State { card != nil ? .card : reviewNoteId != nil ? .waiting : .empty }
+
+    /// "3 of 6", the large face's place in the deck.
+    public var positionLine: String { "\(cardIndex + 1) of \(cardCount)" }
+
+    /// A kept card's entry, for fixtures (the app's DEBUG widget gallery).
+    public static func fixture(card: LordsDayFeedCard, index: Int, count: Int, sermon: LordsDayWidgetSermon) -> LordsDayWidgetEntry {
+        let id = UUID()
+        return LordsDayWidgetEntry(
+            date: Date(), sermonId: id, sermonTitle: sermon.title, sermonMeta: nil, dateCaps: nil, card: card,
+            cardIndex: index, cardCount: count, reviewNoteId: nil, link: .lordsDayCard(noteId: id, card: index), sermon: sermon
+        )
+    }
+
+    public static func empty(date: Date, reviewNoteId: UUID?, reviewCount: Int? = nil,
+                             reviewTitle: String? = nil, reviewPassage: String? = nil) -> LordsDayWidgetEntry {
         LordsDayWidgetEntry(
             date: date, sermonId: nil, sermonTitle: nil, sermonMeta: nil, dateCaps: nil, card: nil,
             cardIndex: 0, cardCount: 0, reviewNoteId: reviewNoteId,
-            link: reviewNoteId.map { .lordsDayReview(noteId: $0) } ?? .lordsDayCapture
+            link: reviewNoteId.map { .lordsDayReview(noteId: $0) } ?? .lordsDayCapture,
+            reviewCount: reviewNoteId == nil ? nil : reviewCount,
+            reviewTitle: reviewNoteId == nil ? nil : reviewTitle,
+            reviewPassage: reviewNoteId == nil ? nil : reviewPassage
         )
     }
 }
@@ -115,11 +142,14 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
 
     /// `sermons` newest first, as `LordsDayReel` orders them; `pendingReview` is a note
     /// whose drafts wait for review (the app knows; capture files aren't in the App Group).
-    public init(sermons: [ReelSermon], pendingReview: UUID?, now: Date, calendar: Calendar = .current) {
+    public init(sermons: [ReelSermon], pendingReview: UUID?, pendingReviewCount: Int? = nil,
+                pendingReviewTitle: String? = nil, pendingReviewPassage: String? = nil,
+                now: Date, calendar: Calendar = .current) {
         // A real sermon always wins over the first-Sunday sample (TKL-1167).
         let kept = sermons.filter { !$0.cards.isEmpty }
         guard let sermon = kept.first(where: { !$0.isSample }) ?? kept.first else {
-            entries = [.empty(date: now, reviewNoteId: pendingReview)]
+            entries = [.empty(date: now, reviewNoteId: pendingReview, reviewCount: pendingReviewCount,
+                              reviewTitle: pendingReviewTitle, reviewPassage: pendingReviewPassage)]
             reloadAfter = nil
             return
         }
@@ -132,26 +162,37 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
         let slot = weekEnd.timeIntervalSince(weekStart) / Double(count)
         let slotStarts = (0..<count).map { weekStart.addingTimeInterval(Double($0) * slot) }
         let current = slotStarts.lastIndex { $0 <= now } ?? 0
+        let weekday = LordsDayWidgetSermon.weekdays[calendar.component(.weekday, from: sermon.serviceDate) - 1]
+        let lines = LordsDayWidgetSermon(title: sermon.title, passage: sermon.passage, preacher: sermon.preacher,
+                                         dateLine: "\(weekday) · \(sermon.shortDate)")
         entries = (current..<count).map { index in
             LordsDayWidgetEntry(
                 date: index == current ? max(now, slotStarts[index]) : slotStarts[index],
                 sermonId: sermon.id, sermonTitle: sermon.title, sermonMeta: sermon.meta, dateCaps: sermon.dateCaps,
                 card: sermon.cards[index], cardIndex: index, cardCount: count, reviewNoteId: nil,
                 link: .lordsDayCard(noteId: sermon.id, card: index),
-                isSample: sermon.isSample
+                isSample: sermon.isSample,
+                sermon: lines
             )
         }
         reloadAfter = weekEnd
     }
 
     /// From the store, as the widget extension reads it.
-    @MainActor public init(store: LordsDayStore, pendingReview: UUID?, now: Date = Date(), calendar: Calendar = .current) throws {
+    @MainActor public init(store: LordsDayStore, pendingReview: UUID?, pendingReviewCount: Int? = nil,
+                           now: Date = Date(), calendar: Calendar = .current) throws {
         let reel = try LordsDayReel(store: store, today: now, calendar: calendar)
-        self.init(sermons: reel.sermons, pendingReview: pendingReview, now: now, calendar: calendar)
+        let note = try pendingReview.flatMap { try store.note(id: $0) }
+        self.init(sermons: reel.sermons, pendingReview: pendingReview, pendingReviewCount: pendingReviewCount,
+                  pendingReviewTitle: note.flatMap { normalizedNoteField($0.sermonTitle) },
+                  pendingReviewPassage: note.flatMap { normalizedNoteField($0.passageRef) },
+                  now: now, calendar: calendar)
     }
 
     /// The App Group key under which the app records the note waiting on review.
     public static let pendingReviewKey = "WidgetPendingReviewNoteId"
+    /// The App Group key under which the app records how many cards that review drafted (TKL-1159).
+    public static let pendingReviewCountKey = "WidgetPendingReviewCardCount"
 }
 
 // MARK: - Catechism widget

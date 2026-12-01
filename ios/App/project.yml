@@ -116,6 +116,8 @@ targets:
     sources:
       - path: Widget/Sources
       - path: Sources/DesignSystem.swift
+      # The faces (TKL-1159), shared with the app's DEBUG widget gallery.
+      - path: Sources/Widgets
       - path: Sources/Fonts
     dependencies:
       - package: DomainKit

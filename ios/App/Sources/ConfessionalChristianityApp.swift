@@ -63,6 +63,8 @@ struct ConfessionalChristianityApp: App {
                     LordsDayReviewFixture(scene: scene)
                 } else if let scene = UserDefaults.standard.string(forKey: "LordsDayLandingFixture") {
                     LordsDayLandingFixture(scene: scene)
+                } else if let page = UserDefaults.standard.string(forKey: "WidgetGallery") {
+                    WidgetGalleryFixture(page: page)
                 } else if let scene = UserDefaults.standard.string(forKey: "GuestMergeFixture") {
                     GuestDataMergeFixture(scene: scene)
                 } else if let spec = UserDefaults.standard.string(forKey: "LibraryEntry"),
