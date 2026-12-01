@@ -34,6 +34,9 @@ struct LordsDayReelView: View {
     @Environment(SyncService.self) private var sync
     @State private var loaded: Int
     @State private var current: Int?
+    /// The last page the reel settled on. Coming back from a pushed screen (the Bible reader) re-runs the
+    /// pager's onAppear, which must return here, not to `start` (TKL-1161).
+    @State private var settled: Int?
     @State private var path = NavigationPath()
     @State private var editingNote: LordsDayNote?
     @State private var deletion: SermonDeletion?
@@ -114,6 +117,7 @@ struct LordsDayReelView: View {
         }
         .onChange(of: current) { _, new in
             guard let new else { return }
+            settled = new
             // No reveal on a page change: only a finger on the reel shows the rail (TKL-1149), so
             // opening the reel — a programmatic scroll — leaves the card clean.
             let more = reel.sermonsToLoad(loaded: loaded, atFlat: new)
@@ -301,8 +305,9 @@ struct LordsDayReelView: View {
             // last movement (TKL-1149). Observing only, so paging itself is untouched.
             .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in showRail() })
             .onAppear {
-                // A paging LazyVStack drops its first scroll position (TKL-1020): scroll after layout.
-                let target = reel.flatIndex(of: start)
+                // A paging LazyVStack drops its first scroll position (TKL-1020): scroll after layout. On a
+                // later appearance (back from the reader), return to the page it was on (TKL-1161).
+                let target = settled ?? reel.flatIndex(of: start)
                 DispatchQueue.main.async {
                     proxy.scrollTo(target, anchor: .top)
                     current = target
