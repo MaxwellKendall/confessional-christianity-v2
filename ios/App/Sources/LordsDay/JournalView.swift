@@ -8,9 +8,13 @@ import SwiftData
 import DomainKit
 import os
 
-/// Pushed from the Lord's Day tab's header.
+/// Pushed from the Lord's Day landing page's journal section (TKL-1164).
 enum JournalRoute: Hashable {
     case journal
+    /// The journal with its search field focused.
+    case search
+    /// The journal on its Scripture lens.
+    case scripture
     case sermon(UUID)
 
     var sermonID: UUID? {
@@ -103,6 +107,8 @@ struct JournalView: View {
     /// Opens the reel at this sermon; the tab presents it over the journal.
     var onOpenReel: (UUID) -> Void = { _ in }
     var initialSermon: UUID? = nil
+    var initialLens: JournalLens = .time
+    var focusesSearch = false
     var onDeleted: (UUID) -> Void = { _ in }
     @Query private var notes: [LordsDayNote]
     @Environment(\.modelContext) private var context
@@ -118,7 +124,7 @@ struct JournalView: View {
                 if model.journal.isEmpty {
                     JournalEmptyView(onBack: { dismiss() }, onCapture: onCapture)
                 } else {
-                    JournalContent(model: model, onBack: { dismiss() }, open: open, onGridReady: gridReady)
+                    JournalContent(model: model, onBack: { dismiss() }, open: open, onGridReady: gridReady, focusesSearch: focusesSearch)
                 }
             } else {
                 Color.ccPaper.ignoresSafeArea()
@@ -153,6 +159,7 @@ struct JournalView: View {
             loadStarted = Date()
             let journal = Self.load(context: context)
             model = JournalModel(journal: journal)
+            model?.lens = initialLens
             if let initialSermon, journal.entry(id: initialSermon) != nil { open(initialSermon) }
             #if DEBUG
             applyScreenshotHooks()
@@ -216,6 +223,8 @@ private struct JournalContent: View {
     let onBack: () -> Void
     let open: (UUID) -> Void
     let onGridReady: () -> Void
+    var focusesSearch = false
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -240,6 +249,12 @@ private struct JournalContent: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .background(Color.ccPaper.ignoresSafeArea())
+        .task {
+            // Opened from the landing page's search: focus once the push has settled (TKL-1164).
+            guard focusesSearch else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            searchFocused = true
+        }
     }
 
     private var header: some View {
@@ -283,6 +298,7 @@ private struct JournalContent: View {
                 .foregroundStyle(Color.ccInk)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
+                .focused($searchFocused)
                 .accessibilityIdentifier("journal.search")
             if model.hasQuery {
                 Button { model.query = "" } label: {

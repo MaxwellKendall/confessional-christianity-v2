@@ -4,7 +4,8 @@
 // before notes, notes being read (drafting carries on while you're away; a
 // tap opens the review, TKL-863), drafts waiting for review, no sermon, before
 // a first Sunday, offline and a failed read. All of it comes from the local
-// store. The header opens the sermon journal (TKL-944) and the camera (TKL-860).
+// store. The header opens the camera (TKL-860); the landing page's journal section
+// opens the sermon journal (TKL-944, TKL-1164).
 import SwiftUI
 import SwiftData
 import DomainKit
@@ -50,7 +51,9 @@ struct LordsDayTabView: View {
                     JournalView(onCapture: {
                         path = NavigationPath()
                         startCapture()
-                    }, onOpenReel: openReel(sermon:), initialSermon: route.sermonID, onDeleted: sermonDeleted)
+                    }, onOpenReel: openReel(sermon:), initialSermon: route.sermonID,
+                       initialLens: route == .scripture ? .scripture : .time, focusesSearch: route == .search,
+                       onDeleted: sermonDeleted)
                 }
         }
         .tint(.ccInk)
@@ -176,6 +179,9 @@ struct LordsDayTabView: View {
                 }
             },
             onJournal: { path.append(JournalRoute.journal) },
+            onSearchJournal: { path.append(JournalRoute.search) },
+            onScriptureLens: { path.append(JournalRoute.scripture) },
+            onOpenSermon: openReel(sermon:),
             onCapture: { startCapture() },
             onType: { startCapture(typing: true) },
             onOpenReview: openPendingReview,

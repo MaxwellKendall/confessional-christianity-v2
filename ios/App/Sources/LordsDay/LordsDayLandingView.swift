@@ -1,8 +1,9 @@
 // The Lord's Day tab's landing page (TKL-1063, design TKL-1062): "The Lord's
-// Day" with this week's title and two round buttons (Journal, Camera); this
-// week's sermon as a stack that reopens on the card you were last on, swiped
-// sideways to earlier sermons' stacks (TKL-1096); and a swipe row of earlier
-// Lord's Days ending in the journal, following the stack. Each state of the
+// Day" with this week's title and the camera; this week's sermon as a stack
+// that reopens on the card you were last on, swiped sideways to earlier
+// sermons' stacks (TKL-1096), the one way back a Sunday; and "Your journal"
+// (TKL-1164, design TKL-1163): the count kept, search, this year's grid of
+// Sundays, the Scripture lens, a year ago, and the journal. Each state of the
 // week (Sunday before notes, reading notes, review pending, no sermon, before
 // a first Sunday, offline, read failed) is drawn here from plain inputs, so
 // the tab and the screenshot fixture share it.
@@ -48,11 +49,19 @@ struct LordsDayLandingView: View {
     var onOpenReel: (ReelPosition) -> Void = { _ in }
     var onEditSermon: ((UUID) -> Void)? = nil
     var onJournal: () -> Void = {}
+    /// The journal with search focused.
+    var onSearchJournal: () -> Void = {}
+    /// The journal on its Scripture lens.
+    var onScriptureLens: () -> Void = {}
+    /// Opens a kept sermon in the reel, as the journal's Read does.
+    var onOpenSermon: (UUID) -> Void = { _ in }
     var onCapture: () -> Void = {}
     var onType: () -> Void = {}
     var onOpenReview: () -> Void = {}
     var onRetry: () -> Void = {}
     var onRefresh: (@MainActor () async -> Void)? = nil
+    /// Opens scrolled to the bottom, for screenshots of the journal section (DEBUG fixture only).
+    var startsAtBottom = false
 
     /// The sermon the stack was swiped to; nil until it moves (this week's).
     @State private var shownSermon: UUID?
@@ -75,6 +84,7 @@ struct LordsDayLandingView: View {
             await onRefresh?()
         }
         .scrollIndicators(.hidden)
+        .defaultScrollAnchor(startsAtBottom ? .bottom : .top)
         .background(Color.ccPaper)
         .accessibilityIdentifier("lordsDay.landing")
     }
@@ -91,10 +101,7 @@ struct LordsDayLandingView: View {
             }
             Spacer()
             if kind != .firstSunday {
-                HStack(spacing: 8) {
-                    roundButton("book.closed", label: "Journal", id: "lordsDay.journal", action: onJournal)
-                    roundButton("camera", label: "Photograph Sunday's notes", id: "lordsDay.capture", action: onCapture)
-                }
+                roundButton("camera", label: "Photograph Sunday's notes", id: "lordsDay.capture", action: onCapture)
             }
         }
         .padding(.horizontal, ChapelSpace.gutter)
@@ -120,26 +127,26 @@ struct LordsDayLandingView: View {
         case .week:
             if let index = reel.stackSermon(shown: shownSermon, today: today, calendar: calendar) { weekStack(at: index) }
             if emptyReviewWaiting { emptyReviewNote }
-            shelf
+            journal
         case .sundayBeforeNotes:
             sundayCapture
             if let last = earlier.first { lastWeekNote(last) }
-            shelf
+            journal
         case .readingNotes:
             reading
-            shelf
+            journal
         case .reviewPending:
             reviewStack
-            shelf
+            journal
         case .noSermon:
+            // The journal section's "A year ago" tile stands in for the old year-ago block (TKL-1164).
             noSermon
-            if let ago = reel.yearAgo(today: today, calendar: calendar) { yearAgo(ago) }
-            shelf
+            journal
         case .firstSunday:
             firstSunday
         case .readFailed:
             readFailed
-            shelf
+            journal
         }
     }
 
@@ -303,16 +310,6 @@ struct LordsDayLandingView: View {
         }
     }
 
-    private func yearAgo(_ sermon: ReelSermon) -> some View {
-        section {
-            sectionHeader("A YEAR AGO THIS WEEK")
-            SermonTile(sermon: sermon, detail: [sermon.passage, "\(sermon.cards.count) cards"].compactMap { $0 }.joined(separator: " · "))
-                .frame(height: 120)
-                .onTapGesture { onOpenReel(ReelPosition(sermon: reel.index(of: sermon.id) ?? 0, page: 0)) }
-                .accessibilityIdentifier("lordsDay.yearAgo")
-        }
-    }
-
     private var firstSunday: some View {
         VStack(spacing: 0) {
             EmptyStackArt(top: "SUNDAY", title: "Your notes, kept", line: "A stack of cards")
@@ -433,44 +430,18 @@ struct LordsDayLandingView: View {
         .accessibilityIdentifier("lordsDay.offline")
     }
 
-    // MARK: earlier Lord's Days
+    // MARK: your journal (TKL-1164)
 
-    @ViewBuilder private var shelf: some View {
-        section {
-            sectionHeader("EARLIER LORD'S DAYS", action: "Journal", id: "lordsDay.shelfJournal", perform: onJournal)
-            ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
-                    ForEach(earlier) { sermon in
-                        SermonTile(sermon: sermon, detail: sermon.passage == sermon.title ? nil : sermon.passage,
-                                   isShown: kind == .week && sermon.id == shownSermon)
-                            .frame(width: 150, height: 186)
-                            .contentShape(Rectangle())
-                            .onTapGesture { onOpenReel(ReelPosition(sermon: reel.index(of: sermon.id) ?? 0, page: 0)) }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("lordsDay.earlier.\(sermon.shortDate)")
-                    }
-                    JournalTile()
-                        .frame(width: 150, height: 186)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: onJournal)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityIdentifier("lordsDay.journalTile")
-                }
-                .padding(.horizontal, ChapelSpace.gutter)
-                .padding(.bottom, 4)
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, -ChapelSpace.gutter)
-            // The row follows the stack: swiping to an earlier sermon brings its tile into view, marked.
-            .onChange(of: shownSermon) { _, id in
-                guard kind == .week else { return }
-                let target = id.flatMap { id in earlier.contains { $0.id == id } ? id : nil }
-                guard let target = target ?? earlier.first?.id else { return }
-                if reduceMotion { proxy.scrollTo(target, anchor: .leading) }
-                else { withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(target, anchor: .leading) } }
-            }
+    /// Where the earlier-Sundays shelf was: the journal, from the reel's kept sermons. Nothing kept, nothing shown.
+    @ViewBuilder private var journal: some View {
+        if !reel.sermons.isEmpty {
+            let summary = LordsDayJournalSummary(reel: reel, today: today, calendar: calendar)
+            section {
+                sectionHeader("YOUR JOURNAL", trailing: "\(summary.keptCount) Lord's Day\(summary.keptCount == 1 ? "" : "s") kept",
+                              titleID: "lordsDay.journalSection")
+                JournalSection(summary: summary, yearAgo: summary.yearAgo.flatMap { id in reel.sermons.first { $0.id == id } },
+                               calendar: calendar, onSearch: onSearchJournal, onScripture: onScriptureLens,
+                               onOpenSermon: onOpenSermon, onJournal: onJournal)
             }
         }
     }
@@ -509,52 +480,167 @@ private struct StackFrame<Card: View>: View {
     }
 }
 
-/// A past sermon on the landing page, in its week's colour.
-private struct SermonTile: View {
+/// "Your journal" (design TKL-1163): search, this year's Sundays, the Scripture lens, a year ago, and the journal.
+private struct JournalSection: View {
+    let summary: LordsDayJournalSummary
+    let yearAgo: ReelSermon?
+    let calendar: Calendar
+    let onSearch: () -> Void
+    let onScripture: () -> Void
+    let onOpenSermon: (UUID) -> Void
+    let onJournal: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: onSearch) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold))
+                    Text("Search every word you've captured").font(.system(size: 15))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.ccInk3)
+                .padding(.horizontal, 12)
+                .frame(height: 38)
+                .background(Color.ccFill, in: RoundedRectangle(cornerRadius: ChapelRadius.control, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("lordsDay.journalSearch")
+            year.padding(.top, 14)
+            HStack(alignment: .top, spacing: 8) {
+                scriptureTile
+                if let yearAgo { YearAgoTile(sermon: yearAgo) { onOpenSermon(yearAgo.id) } }
+            }
+            .padding(.top, 14)
+            Button(action: onJournal) {
+                HStack {
+                    Text("Open the journal")
+                    Spacer()
+                    Text("→").accessibilityHidden(true)
+                }
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.ccChapel)
+                .padding(.top, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .overlay(alignment: .top) { Rectangle().fill(Color.ccLine).frame(height: 1) }
+            .padding(.top, 12)
+            .accessibilityIdentifier("lordsDay.openJournal")
+        }
+        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.ccSurface, in: RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous).strokeBorder(Color.ccLine))
+    }
+
+    private var year: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(String(summary.year)).font(.ccDisplay(14, semibold: true)).foregroundStyle(.ccInk)
+                Spacer()
+                Text("\(summary.keptThisYear) of \(summary.sundaysSoFar) Sundays").font(.system(size: 12)).foregroundStyle(.ccInk3)
+            }
+            .padding(.bottom, 6)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 27), spacing: 2) {
+                ForEach(Array(summary.cells.enumerated()), id: \.offset) { i, cell in sundayCell(cell, at: i) }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Sundays of \(String(summary.year))")
+            .accessibilityIdentifier("lordsDay.journalGrid")
+            HStack {
+                ForEach(["Jan", "Apr", "Jul", "Oct", "Dec"], id: \.self) { m in
+                    Text(m)
+                    if m != "Dec" { Spacer(minLength: 0) }
+                }
+            }
+            .font(.ccDisplay(9.5)).tracking(9.5 * 0.06).foregroundStyle(.ccInk3)
+            .padding(.top, 5)
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func sundayCell(_ cell: LordsDayJournalSummary.Cell, at i: Int) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 2, style: .continuous)
+        let isNow = i == summary.thisWeek
+        let date = calendar.date(byAdding: .day, value: 7 * i, to: summary.firstSunday) ?? summary.firstSunday
+        let label = date.formatted(.dateTime.month(.abbreviated).day())
+        let base = Color.clear
+            .aspectRatio(1 / 1.5, contentMode: .fit)
+            .background {
+                switch cell {
+                case .kept: shape.fill(Color.ccChapel)
+                case .missed: shape.fill(isNow ? Color.clear : Color.ccFill)
+                case .future: shape.strokeBorder(Color.ccLine, lineWidth: 1)
+                }
+            }
+            .overlay { if isNow { shape.strokeBorder(Color.ccGilt, lineWidth: 1.5) } }
+        if let id = cell.sermonID {
+            Button { onOpenSermon(id) } label: { base }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(label), kept")
+                .accessibilityIdentifier("lordsDay.journalSunday.\(i)")
+        } else {
+            base.accessibilityLabel(isNow ? "\(label), this week" : label)
+        }
+    }
+
+    private var scriptureTile: some View {
+        let books = summary.booksPreached
+        let tallest = max(summary.bookBars.max() ?? 1, 1)
+        return Button(action: onScripture) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("SCRIPTURE").font(.ccDisplay(9.5)).tracking(9.5 * 0.18).foregroundStyle(.ccGilt)
+                Spacer(minLength: 10)
+                Text("\(books) book\(books == 1 ? "" : "s") preached").font(.ccDisplay(14, semibold: true)).foregroundStyle(.ccInk)
+                    .multilineTextAlignment(.leading)
+                if !summary.bookBars.isEmpty {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(Array(summary.bookBars.enumerated()), id: \.offset) { _, n in
+                            RoundedRectangle(cornerRadius: 1).fill(Color.ccChapel.opacity(0.85))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: max(3, 22 * CGFloat(n) / CGFloat(tallest)))
+                        }
+                    }
+                    .frame(height: 22, alignment: .bottom)
+                    .padding(.top, 6)
+                    .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+            .background(Color.ccFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("lordsDay.journalScripture")
+    }
+}
+
+/// This week a year ago, in that sermon's colour.
+private struct YearAgoTile: View {
     let sermon: ReelSermon
-    var detail: String?
-    /// The stack above is on this sermon (TKL-1096).
-    var isShown = false
+    let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let p = LordsDayFeed.palette(sermon.coverPalette, dark: colorScheme == .dark)
-        VStack(alignment: .leading, spacing: 0) {
-            Text(sermon.dateCaps).font(.ccDisplay(10)).tracking(10 * 0.18).foregroundStyle(Color(hex: p.accent))
-            Spacer(minLength: 8)
-            Text(sermon.title).font(.ccDisplay(15, semibold: true)).lineSpacing(1).foregroundStyle(Color(hex: p.ink))
-                .lineLimit(4).minimumScaleFactor(0.8)
-            if let detail {
-                Text(detail).font(.ccBody(13)).foregroundStyle(Color(hex: p.muted)).lineLimit(2).padding(.top, 8)
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("A YEAR AGO").font(.ccDisplay(9.5)).tracking(9.5 * 0.18).foregroundStyle(Color(hex: p.accent))
+                Spacer(minLength: 10)
+                Text(sermon.title).font(.ccDisplay(14, semibold: true)).foregroundStyle(Color(hex: p.ink))
+                    .lineLimit(3).multilineTextAlignment(.leading)
+                if let passage = sermon.passage, passage != sermon.title {
+                    Text(passage).font(.ccBody(12.5)).foregroundStyle(Color(hex: p.muted)).lineLimit(1).padding(.top, 2)
+                }
             }
+            .padding(.horizontal, 12).padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+            .background(Color(hex: p.field), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(hex: p.field))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(hex: p.frame).opacity(0.5))
-                .padding(6)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            if isShown { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ccGilt, lineWidth: 2) }
-        }
-        .accessibilityAddTraits(isShown ? .isSelected : [])
-    }
-}
-
-private struct JournalTile: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("THE JOURNAL").font(.ccDisplay(10)).tracking(10 * 0.18).foregroundStyle(.ccGilt)
-            Spacer(minLength: 8)
-            Text("Every Lord's Day").font(.ccDisplay(15, semibold: true)).foregroundStyle(.ccInk)
-            Text("By year, by Scripture, or search").font(.system(size: 12)).foregroundStyle(.ccInk3).padding(.top, 8)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.ccSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ccLine, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .buttonStyle(.plain)
+        .accessibilityLabel("A year ago: \(sermon.title)")
+        .accessibilityIdentifier("lordsDay.yearAgo")
     }
 }
 
@@ -683,9 +769,10 @@ private extension View {
 /// (`keptPlusEmpty`, TKL-1103: this week's kept sermon plus a second note whose review drafted nothing;
 /// its state comes from the store through `LordsDayLanding.kind`, as on the tab)
 /// draws the landing page in that state from an in-memory store (this week's sermon is the
-/// Revelation 2:8-11 note; earlier ones are samples). `-LordsDayStackPage 4` puts the stack on that
+/// Revelation 2:8-11 note; earlier ones are samples, with one a year ago for the journal section). `-LordsDayStackPage 4` puts the stack on that
 /// page; `-LordsDayStackSermon 2` starts the stack swiped to sermon 2 (TKL-1096); `-LordsDayReelAt 0:4` opens the reel at sermon 0, page 4; `-LordsDayReelBubble YES`
-/// shows the scrub bubble as if the rail were being dragged; `-LordsDayReelCards 22` pads this week's sermon to 22 cards.
+/// shows the scrub bubble as if the rail were being dragged; `-LordsDayReelCards 22` pads this week's sermon to 22 cards;
+/// `-LordsDayLandingScroll bottom` opens scrolled down to the journal section (TKL-1164).
 struct LordsDayLandingFixture: View {
     let scene: String
     @State private var reel = LordsDayReel(testSermonPageCounts: [])
@@ -715,7 +802,9 @@ struct LordsDayLandingFixture: View {
                 reel: reel, kind: kind, today: today, isSunday: isSunday, offline: scene == "offline",
                 memory: Self.memory(reel, page: defaults.object(forKey: "LordsDayStackPage") == nil ? 4 : defaults.integer(forKey: "LordsDayStackPage")),
                 startSermon: defaults.object(forKey: "LordsDayStackSermon") == nil ? nil : defaults.integer(forKey: "LordsDayStackSermon"),
-                draft: Self.draft(scene), emptyReviewWaiting: emptyReviewWaiting, onOpenReel: { opening = $0 }
+                draft: Self.draft(scene), emptyReviewWaiting: emptyReviewWaiting, onOpenReel: { opening = $0 },
+                onOpenSermon: { id in opening = reel.index(of: id).map { ReelPosition(sermon: $0, page: 0) } },
+                startsAtBottom: defaults.string(forKey: "LordsDayLandingScroll") == "bottom"
             )
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations(path: $path)
@@ -854,7 +943,8 @@ struct LordsDayLandingFixture: View {
             try! store.appendCard(to: note, kind: .quote, body: "Your worst day is not outside his purpose.")
             try! store.appendCard(to: note, kind: .keyPoint, body: "Union with Christ is the root of every benefit.")
         }
-        if scene == "none" {
+        // A year ago this week, for the journal section's tile (TKL-1164).
+        do {
             let ago = calendar.date(byAdding: .year, value: -1, to: today)!
             let note = LordsDayNote(serviceDate: lastSunday(onOrBefore: ago, calendar: calendar), passageRef: "Acts 2:42-47",
                                     sermonTitle: "The Means of Grace", preacher: "Rev. [Preacher]")
