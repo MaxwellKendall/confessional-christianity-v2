@@ -285,8 +285,15 @@ struct RootView: View {
 
     /// Screenshot hook: `-SeedSermonWeek YES` saves the sample week (last Sunday's
     /// notes and six kept cards) to the app's own store, only when it has no notes.
+    /// `-FreshLordsDayStore YES` first clears every Lord's Day note left by an earlier run
+    /// (TKL-1162: UI tests share one simulator store, so a leftover note skipped the seed).
     private func seedSermonWeekForScreenshots() {
-        guard UserDefaults.standard.bool(forKey: "SeedSermonWeek"), sermons.isEmpty else { return }
+        var empty = sermons.isEmpty
+        if UserDefaults.standard.bool(forKey: "FreshLordsDayStore") {
+            SampleSermonWeek.clearLordsDay(container: modelContext.container)
+            empty = true
+        }
+        guard UserDefaults.standard.bool(forKey: "SeedSermonWeek"), empty else { return }
         let sample = SampleSermonWeek.seed(container: modelContext.container)
         if UserDefaults.standard.bool(forKey: "SeedSameDaySermon") {
             SampleSermonWeek.seedSameDayCompanion(container: modelContext.container, sample: sample)

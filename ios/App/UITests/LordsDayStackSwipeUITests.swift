@@ -38,7 +38,7 @@ final class LordsDayStackSwipeUITests: XCTestCase {
         deck.swipeLeft()
         sleep(1)
         shot("swiped-left")
-        headerIs(NSPredicate(format: "label == %@", "NOV 15"), "swiping left didn't move to the previous sermon")
+        headerIs(NSPredicate(format: "label == %@", Self.previousSundayCaps()), "swiping left didn't move to the previous sermon")
         XCTAssertTrue(app.descendants(matching: .any)["lordsDay.landing"].exists, "the swipe left the landing page")
 
         // And back.
@@ -52,5 +52,19 @@ final class LordsDayStackSwipeUITests: XCTestCase {
         XCTAssertLessThan(deck.frame.minY, before - 40, "vertical drag on the stack did not scroll the page")
         headerIs(thisWeek, "a vertical drag moved the stack to another sermon")
         shot("scrolled")
+    }
+
+    /// The `week` fixture dates its sermons from today (TKL-1162): this week's is last Sunday, the
+    /// previous one a week before, and "today" is that Sunday plus four days. Its header is the
+    /// sermon's `dateCaps`: "NOV 22", with ", 2025" only when the year differs from the fixture's today.
+    static func previousSundayCaps(now: Date = Date(), calendar: Calendar = .current) -> String {
+        let start = calendar.startOfDay(for: now)
+        let thisSunday = calendar.date(byAdding: .day, value: -(calendar.component(.weekday, from: start) - 1), to: start)!
+        let previous = calendar.date(byAdding: .day, value: -7, to: thisSunday)!
+        let today = calendar.date(byAdding: .day, value: 4, to: thisSunday)!
+        let parts = calendar.dateComponents([.year, .month, .day], from: previous)
+        let month = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][parts.month! - 1]
+        let sameYear = calendar.component(.year, from: today) == parts.year!
+        return "\(month) \(parts.day!)" + (sameYear ? "" : ", \(parts.year!)")
     }
 }

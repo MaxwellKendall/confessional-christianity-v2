@@ -18,8 +18,8 @@ final class LordsDayReelEditDetailsUITests: XCTestCase {
 
     @MainActor func testSavingDetailsInTheReelStaysOnThatSermonsCover() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-SeedSermonWeek", "YES", "-SeedSameDaySermon", "YES", "-StartTab", "lordsDay",
-                               "-LordsDayOpenReel", "1", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
+        app.launchArguments = ["-FreshLordsDayStore", "YES", "-SeedSermonWeek", "YES", "-SeedSameDaySermon", "YES",
+                               "-StartTab", "lordsDay", "-LordsDayOpenReel", "1", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
         app.launch()
 
         let title = app.staticTexts["lordsDay.reel.title"]
@@ -54,7 +54,7 @@ final class LordsDayDeleteSermonUITests: XCTestCase {
     @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-LordsDayDeletionFixture", "YES", "-SeedSermonWeek", "YES", "-SeedSameDaySermon", "YES",
+        app.launchArguments = ["-LordsDayDeletionFixture", "YES", "-FreshLordsDayStore", "YES", "-SeedSermonWeek", "YES", "-SeedSameDaySermon", "YES",
                                "-StartTab", "lordsDay", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"] + arguments
         app.launch()
         return app

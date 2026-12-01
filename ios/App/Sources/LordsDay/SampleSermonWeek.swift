@@ -23,6 +23,17 @@ enum SampleSermonWeek {
         return note
     }
 
+    /// `-FreshLordsDayStore YES` (TKL-1162): removes every Lord's Day note and card from the local
+    /// store, as a fresh install would have, so a UI test starts from its own seed and not from
+    /// whatever an earlier run left. A hard local delete: it queues no sync tombstones.
+    @MainActor
+    static func clearLordsDay(container: ModelContainer) {
+        let context = container.mainContext
+        try? context.delete(model: NoteCard.self)
+        try? context.delete(model: LordsDayNote.self)
+        try? context.save()
+    }
+
     /// `-SeedSameDaySermon YES` (TKL-1115): a second, older note of the same Sunday with one kept card,
     /// so the reel holds two sermons on one day (the sample first, this one after it).
     @MainActor @discardableResult
