@@ -34,6 +34,10 @@
   --cc-hero-track: #ffffff2e;
   --cc-on-gilt: #ffffff;
   --cc-shadow: #00000014;
+  /* web-only: a child's initial on the signed-in catechism cards (TKL-1192, from the TKL-1191 prototype) */
+  --cc-avatar-0: #8a6a4f;
+  --cc-avatar-1: #5c7a6e;
+  --cc-avatar-2: #6d6a8c;
 
   /* ChapelSpace */
   --cc-space-xs: 4px;

@@ -26,7 +26,7 @@ export const CheckIcon = () => (
 
 export function KidAvatar({ name, index }: { name: string; index: number }) {
   return (
-    <span className="cw-kid" style={{ background: `var(--cw-av-${index % 3})` }} aria-hidden="true">
+    <span className="cw-kid" style={{ background: `var(--cc-avatar-${index % 3})` }} aria-hidden="true">
       {name.slice(0, 1).toUpperCase()}
     </span>
   );

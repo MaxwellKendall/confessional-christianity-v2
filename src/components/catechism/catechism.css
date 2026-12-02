@@ -6,9 +6,6 @@
   --cw-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --cw-display: var(--font-cinzel), serif;
   --cw-read: var(--font-marcellus), Georgia, serif;
-  --cw-av-0: #8a6a4f;
-  --cw-av-1: #5c7a6e;
-  --cw-av-2: #6d6a8c;
   color: var(--cc-ink);
   font-family: var(--cw-read);
   padding: 22px 20px 40px;
@@ -55,7 +52,7 @@
 
 .cw-prog { height: 4px; border-radius: 2px; background: var(--cc-fill); overflow: hidden; }
 .cw-prog i { display: block; height: 100%; background: var(--cc-gilt); border-radius: 2px; }
-.cw-kid { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 600 17px var(--cw-ui); flex: none; }
+.cw-kid { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--cc-on-gilt); font: 600 17px var(--cw-ui); flex: none; }
 
 /* child cards: phone = sideways pager, desktop = grid */
 .cw-pager { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 20px -20px 0; padding: 4px 20px 8px; }

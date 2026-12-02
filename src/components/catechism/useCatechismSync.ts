@@ -42,7 +42,12 @@ export function useCatechismSync(config: PublicCognitoConfig | null, syncUrl: st
   const sync = useMemo(
     () =>
       config && syncUrl
-        ? new CatechismSync({ url: syncUrl, token: sessionTokenProvider(config), isActive: () => active.current })
+        ? new CatechismSync({
+            url: syncUrl,
+            // Built per call: the browser's localStorage doesn't exist while the page renders on the server.
+            token: (forceRefresh) => sessionTokenProvider(config)(forceRefresh),
+            isActive: () => active.current,
+          })
         : null,
     [config, syncUrl],
   );
