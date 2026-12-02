@@ -8,9 +8,12 @@
 import './catechism.css';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { ActiveProofTexts, ClauseLines, useActiveClause } from '@/components/ClauseProofTexts';
 import type { PublicCognitoConfig } from '@/lib/account/config';
+import type { CatechismQuestion } from '@/lib/catechismQuestion';
+import { activeClauseLabel } from '@/lib/clauseProofs';
 import { milestonesFor } from '@/lib/milestones';
 import { advanceChanges, jumpChanges, type CatechismChild } from '@/lib/sync/catechism';
 import { catechismSlugFor } from '@/lib/sync/programs';
@@ -22,6 +25,45 @@ import { useCatechismSync } from './useCatechismSync';
 /** The catechism division a child just finished by answering `question`, if any. */
 const finishedDivision = (child: CatechismChild, question: number) =>
   milestonesFor(catechismSlugFor(child.catechismId)).find((m) => m.range[1] === question);
+
+/** Interactive question + answer clauses + default-shown scripture (TKL-1206).
+ * Keyed by catechism+number so switching questions resets to the first clause. */
+function SessionQuestionBody({ question }: { question: CatechismQuestion }) {
+  const { activeMarker, setActiveMarker, selectableMarkers, verseTexts } = useActiveClause(question.proofs);
+  const answerLines = useMemo(() => [question.answer], [question.answer]);
+  const activeLabel = useMemo(
+    () => activeClauseLabel(answerLines, activeMarker),
+    [answerLines, activeMarker],
+  );
+
+  return (
+    <>
+      <h1 className="cw-question">{question.question}</h1>
+      <div className="cw-caps" style={{ marginBottom: 8 }}>Answer</div>
+      <div className="cw-answer">
+        <ClauseLines
+          lines={answerLines}
+          selectableMarkers={selectableMarkers}
+          activeMarker={activeMarker}
+          onSelectMarker={setActiveMarker}
+        />
+      </div>
+      <div className="cw-proofs">
+        {question.proofs.length > 0 ? (
+          <ActiveProofTexts
+            heading="The Scripture Behind It"
+            groups={question.proofs}
+            activeMarker={activeMarker}
+            activeLabel={activeLabel}
+            verseTexts={verseTexts}
+          />
+        ) : (
+          <div className="cw-meta">This catechism gives no proof texts for this question.</div>
+        )}
+      </div>
+    </>
+  );
+}
 
 function Skeleton() {
   return (
@@ -124,37 +166,10 @@ export function SessionClient({
           <p className="cw-sub">Every question has been introduced. Go back to review any of them.</p>
         </>
       ) : question.kind === 'ready' ? (
-        <>
-          <h1 className="cw-question">{question.question.question}</h1>
-          <div className="cw-caps" style={{ marginBottom: 8 }}>Answer</div>
-          <div className="cw-answer">
-            {question.question.answer.map((segment, i) => (
-              <span key={i}>
-                {segment.text}
-                {segment.marker && <sup>{segment.marker}</sup>}
-              </span>
-            ))}
-          </div>
-          <div className="cw-proofs">
-            {question.question.proofs.length > 0 ? (
-              <>
-                <div className="cw-caps" style={{ marginBottom: 8 }}>The Scripture behind it</div>
-                {question.question.proofs.map((group) => (
-                  <div className="p" key={group.marker}>
-                    <b>{group.marker}</b>
-                    <span>
-                      {group.refs.map((ref) => (
-                        <Link key={ref.osis} href={ref.href}>{ref.citation}</Link>
-                      ))}
-                    </span>
-                  </div>
-                ))}
-              </>
-            ) : (
-              <div className="cw-meta">This catechism gives no proof texts for this question.</div>
-            )}
-          </div>
-        </>
+        <SessionQuestionBody
+          key={`${question.question.catechismId}:${question.question.number}`}
+          question={question.question}
+        />
       ) : question.kind === 'loading' ? (
         <Skeleton />
       ) : (

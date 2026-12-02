@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { ProofTexts } from '@/components/ProofTexts';
+import { LibraryEntryContent } from '@/components/ClauseProofTexts';
 import { entryHeading, entryPageLabel, entryQuoteSegments, proofTextGroups } from '@/lib/entryDisplay';
 import { entryMetaDescription, entryMetaTitle } from '@/lib/entryMeta';
 import { getAllEntryParams, getEntryPage } from '@/lib/library';
@@ -63,48 +63,13 @@ export default async function EntryPage({ params }: { params: Promise<Params> })
         </Link>
       </div>
 
-      <div className="px-11 pt-5 text-center">
-        <div className="label-caps mb-4 text-[9.5px] text-ink-3">{label}</div>
-        {heading && (
-          <h2 className="-mt-2 mb-4 text-center text-ink [font:var(--cc-type-h2)]">{heading}</h2>
-        )}
-        <blockquote className="m-0 font-body text-[17px] italic leading-[1.55] text-ink">
-          {quoteLines.map((segments, i) => (
-            <span key={i}>
-              {i > 0 && <br />}
-              {segments.map((segment, j) => (
-                <span key={j}>
-                  {segment.text}
-                  {segment.marker && (
-                    <sup className="font-body text-[10.5px] not-italic text-ink-3">
-                      {segment.marker}
-                    </sup>
-                  )}
-                </span>
-              ))}
-            </span>
-          ))}
-        </blockquote>
-      </div>
-
-      {reflection && (
-        <div className="mx-5 mt-6 border-t border-line pt-4 text-center">
-          <Link
-            href={`/reflections/${reflection.slug}`}
-            className="label-caps dotted-link text-[9.5px] text-ink"
-          >
-            <span aria-hidden="true">† </span>
-            Commentary — {reflection.title}
-          </Link>
-        </div>
-      )}
-
-      {proofTexts.length > 0 && (
-        <div className="mx-5 mt-6 border-t border-line pt-4">
-          <div className="label-caps mb-2 text-[9.5px] text-ink-3">Proof Texts</div>
-          <ProofTexts groups={proofTexts} />
-        </div>
-      )}
+      <LibraryEntryContent
+        label={label}
+        heading={heading}
+        quoteLines={quoteLines}
+        groups={proofTexts}
+        commentary={reflection ? { slug: reflection.slug, title: reflection.title } : null}
+      />
 
       <div className="mx-5 mt-7 flex items-center justify-between border-t border-line pt-4 label-caps text-[10px] tracking-[0.1em]">
         {page.prevEntry ? (
