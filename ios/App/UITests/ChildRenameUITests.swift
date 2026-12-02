@@ -1,4 +1,4 @@
-// TKL-1192: renames a child through the real Edit sheet, so a check of web ↔ app
+// TKL-1192: renames (and adds) a child through the real sheets, so a check of web ↔ app
 // convergence ("edit the same child on both, newest wins") has an app-side
 // edit made the way a person makes it. Runs only when asked:
 //   TEST_RUNNER_RENAME_FROM=Ruth TEST_RUNNER_RENAME_TO="Ruth Anne" xcodebuild test … \
@@ -27,6 +27,26 @@ final class ChildRenameUITests: XCTestCase {
 
         // The sheet closes and the new name is listed; leave time for the push.
         XCTAssertTrue(app.staticTexts[to].waitForExistence(timeout: 15))
+        sleep(8)
+    }
+
+    /// Adds a child through the real Add a child sheet (TEST_RUNNER_ADD_NAME),
+    /// for the "add a child in the app → it shows on the web" check.
+    @MainActor func testAddAChildFromSettings() throws {
+        guard let name = ProcessInfo.processInfo.environment["ADD_NAME"] else {
+            throw XCTSkip("Set TEST_RUNNER_ADD_NAME to run.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-SkipNotificationOffer", "YES", "-OpenSheet", "addChild",
+            "-AddChildName", name, "-AddChildCatechism", "CfYC", "-AddChildStart", "3",
+        ]
+        app.launch()
+
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 20))
+        add.tap()
+        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 15))
         sleep(8)
     }
 }

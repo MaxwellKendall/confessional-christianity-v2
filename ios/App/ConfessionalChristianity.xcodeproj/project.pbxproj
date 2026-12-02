@@ -111,6 +111,7 @@
 		E44C18B3C8ECF39BF391F1B6 /* ShareCardImageUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD733ACA6D72F2D1A6C192B /* ShareCardImageUITests.swift */; };
 		E7543DC35B02A71F5F4D81BE /* QuestionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D892E4739FA3AAD34062EB53 /* QuestionCardView.swift */; };
 		E8964C2CFE0D60D51CB36BB9 /* DomainKit in Frameworks */ = {isa = PBXBuildFile; productRef = 98614B02AD068537C9D58C51 /* DomainKit */; };
+		EAE6D28E8E78ABD6960BB41A /* ChildRenameUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF4DB8C1F43AFD1FBDB506C /* ChildRenameUITests.swift */; };
 		EF6180A42307C70469D1AAF6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE787EFA6523867E8B169F3C /* RootView.swift */; };
 		EFA34C338B6953619F1527DD /* CatechismWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0314FB2410D204F15CCB2B2B /* CatechismWidgetBundle.swift */; };
 		F6B941A744D11BA50D05F8DE /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0DEE3A1FB42239248ABA0E9F /* Cinzel-Regular.ttf */; };
@@ -185,6 +186,7 @@
 		488B97E15ED8C9433237A75B /* LoopEventsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopEventsUITests.swift; sourceTree = "<group>"; };
 		4CCF228AB6D4A7DF3678F5FE /* WidgetGalleryFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetGalleryFixture.swift; sourceTree = "<group>"; };
 		4ED45E06DF435369D44194FD /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		4EF4DB8C1F43AFD1FBDB506C /* ChildRenameUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildRenameUITests.swift; sourceTree = "<group>"; };
 		4FF067F4A3E517CE60821058 /* FirstSunday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstSunday.swift; sourceTree = "<group>"; };
 		52EFEC9F374B7B3FE8384E73 /* CardsGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsGenerator.swift; sourceTree = "<group>"; };
 		58912A495665984DB2EDA36E /* ClauseLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClauseLabel.swift; sourceTree = "<group>"; };
@@ -415,6 +417,7 @@
 		6EEB81C947584A4448D9787B /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				4EF4DB8C1F43AFD1FBDB506C /* ChildRenameUITests.swift */,
 				044DF99E6706887F5BA10009 /* ConfessionsReaderTests.swift */,
 				488B97E15ED8C9433237A75B /* LoopEventsUITests.swift */,
 				71B8DF17CAF46678658905D4 /* LordsDayBatchImportUITests.swift */,
@@ -733,6 +736,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EAE6D28E8E78ABD6960BB41A /* ChildRenameUITests.swift in Sources */,
 				DC86ECECFC442185EF1FC948 /* ConfessionsReaderTests.swift in Sources */,
 				93D0DAB535D7FDAF4CD85114 /* LoopEventsUITests.swift in Sources */,
 				3F4BD35690B6B42E4D9235FE /* LordsDayBatchImportUITests.swift in Sources */,
