@@ -106,24 +106,35 @@ export function MeClient({ config, syncUrl }: MeClientProps) {
 
       {state.kind === 'ready' && state.library.isEmpty && (
         <p className="mt-6 text-center text-[14.5px] italic leading-relaxed text-ink-2" data-testid="me-empty">
-          Nothing here yet. Open the app to add a child or keep a sermon.
+          Nothing here yet.{' '}
+          <Link href="/me/catechism?add=1" className="dotted-link text-ink">
+            Add a child
+          </Link>
+          , or open the app to keep a sermon.
         </p>
       )}
 
       {state.kind === 'ready' && !state.library.isEmpty && (
         <div className="mx-auto mt-6 max-w-md space-y-8">
           <section>
-            <h2 className="label-caps text-[10px] text-ink-3">Children</h2>
+            <div className="flex items-baseline justify-between">
+              <h2 className="label-caps text-[10px] text-ink-3">Children</h2>
+              <Link href="/me/catechism" className="dotted-link text-[13px] text-ink-2" data-testid="me-catechism-link">
+                {state.library.children.length === 0 ? 'Add a child' : 'Catechism'}
+              </Link>
+            </div>
             {state.library.children.length === 0 ? (
               <p className="mt-2 text-[14px] italic text-ink-2">No children yet.</p>
             ) : (
               <ul className="mt-2 divide-y divide-line border-y border-line" data-testid="me-children">
                 {state.library.children.map((child) => (
                   <li key={child.id} className="py-3">
-                    <div className="font-body text-[16px] text-ink">{child.name}</div>
-                    <div className="text-[13px] italic text-ink-2">
-                      {child.catechismTitle} · Question {child.currentQuestion}
-                    </div>
+                    <Link href={`/me/catechism/${child.id}`} className="block no-underline">
+                      <div className="font-body text-[16px] text-ink">{child.name}</div>
+                      <div className="text-[13px] italic text-ink-2">
+                        {child.catechismTitle} · Question {child.currentQuestion}
+                      </div>
+                    </Link>
                   </li>
                 ))}
               </ul>
