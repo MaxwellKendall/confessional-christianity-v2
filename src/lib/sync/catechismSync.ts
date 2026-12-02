@@ -5,6 +5,9 @@
 // A REJECTED change is reported in plain words and the view reloads from the
 // server, so nothing is lost silently; RETRY and network failures keep the
 // changes on the page and resend them with backoff while it is open.
+// One session is shared by every catechism screen (sharedCatechismSync), so an
+// edit still being sent survives moving between screens: a new screen's pull
+// shows it, and its subscribers hear the notice and how it ends.
 import { pullAll, SyncError, type TokenProvider } from './client';
 import {
   applyChanges,
@@ -51,6 +54,12 @@ export interface EditOutcome {
   message: string | null;
 }
 
+export type SyncEvent =
+  /** Some changes are still unsent and will be resent. */
+  | { kind: 'pending'; message: string }
+  /** An edit was answered: the view to show, and a refusal's message (null when saved). */
+  | { kind: 'settled'; model: CatechismModel; message: string | null };
+
 const defaultNewId = () => crypto.randomUUID().toLowerCase();
 
 export class CatechismSync {
@@ -58,8 +67,16 @@ export class CatechismSync {
   private queue: Promise<unknown> = Promise.resolve();
   private wake: (() => void) | null = null;
   private readonly opts: CatechismSyncOptions;
+  private readonly listeners = new Set<(event: SyncEvent) => void>();
+  /** Changes not yet ACCEPTED or REJECTED: shown over every pull until answered. */
+  private inFlight: SyncChange[] = [];
+  /** The notice for changes still being resent, for a screen that mounts meanwhile. */
+  pendingNotice: string | null = null;
+
   /** Changes not yet ACCEPTED or REJECTED (for a leave-page warning). */
-  unsent = 0;
+  get unsent() {
+    return this.inFlight.length;
+  }
 
   constructor(opts: CatechismSyncOptions) {
     this.opts = opts;
@@ -73,8 +90,22 @@ export class CatechismSync {
           [table, await pullAll(table, { url: this.opts.url, token: this.opts.token, fetchImpl: this.opts.fetchImpl })] as const,
       ),
     );
-    this.rows = Object.fromEntries(pulled) as CatechismRows;
+    // Unsent changes are newer than anything pulled: show them on top.
+    this.rows = applyChanges(Object.fromEntries(pulled) as CatechismRows, this.inFlight);
     return buildCatechismModel(this.rows);
+  }
+
+  /** Hears pending notices and settled edits, whichever screen started them. Returns an unsubscribe. */
+  subscribe(listener: (event: SyncEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(event: SyncEvent) {
+    this.pendingNotice = event.kind === 'pending' ? event.message : this.inFlight.length > 0 ? this.pendingNotice : null;
+    for (const listener of this.listeners) listener(event);
   }
 
   /** Resends unsent changes now instead of after the backoff. */
@@ -109,7 +140,7 @@ export class CatechismSync {
     const optimistic = buildCatechismModel(this.rows);
     hooks.onOptimistic?.(optimistic);
 
-    this.unsent += changes.length;
+    this.inFlight.push(...changes);
     let settled;
     try {
       settled = await pushUntilSettled(changes, {
@@ -118,19 +149,22 @@ export class CatechismSync {
         fetchImpl: this.opts.fetchImpl,
         wait: this.opts.wait ?? this.wait,
         isActive: this.opts.isActive,
-        onPending: (pending, error) =>
-          hooks.onPending?.(
-            error
-              ? `Couldn't save ${plan.what}. It's kept on this page and will be sent again.`
-              : `Saving ${plan.what} is taking a moment. It's kept on this page and will be sent again.`,
-          ),
+        onPending: (pending, error) => {
+          const message = error
+            ? `Couldn't save ${plan.what}. It's kept on this page and will be sent again.`
+            : `Saving ${plan.what} is taking a moment. It's kept on this page and will be sent again.`;
+          hooks.onPending?.(message);
+          this.emit({ kind: 'pending', message });
+        },
       });
     } finally {
-      this.unsent -= changes.length;
+      this.inFlight = this.inFlight.filter((c) => !changes.includes(c));
     }
 
     if (settled.rejected.length === 0) {
-      return { model: optimistic, changes, rejected: [], pending: settled.pending, message: null };
+      const model = buildCatechismModel(this.rows!);
+      this.emit({ kind: 'settled', model, message: null });
+      return { model, changes, rejected: [], pending: settled.pending, message: null };
     }
     const message = rejectionMessage(plan.what, settled.rejected[0].reason, plan.removing);
     let truth = optimistic;
@@ -139,6 +173,24 @@ export class CatechismSync {
     } catch (err) {
       if (err instanceof SyncError && err.kind === 'unauthenticated') throw err;
     }
+    this.emit({ kind: 'settled', model: truth, message });
     return { model: truth, changes, rejected: settled.rejected, pending: settled.pending, message };
   }
+}
+
+const shared = new Map<string, CatechismSync>();
+
+/**
+ * The page's one session for `key` (the sync URL and the account's client),
+ * made on first use. Every catechism screen uses it, so leaving a screen with
+ * an edit still being sent doesn't drop the edit (client-side navigation fires
+ * no beforeunload).
+ */
+export function sharedCatechismSync(key: string, make: () => CatechismSync): CatechismSync {
+  let sync = shared.get(key);
+  if (!sync) {
+    sync = make();
+    shared.set(key, sync);
+  }
+  return sync;
 }

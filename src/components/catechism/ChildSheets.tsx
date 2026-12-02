@@ -5,7 +5,13 @@
 // centred dialog on desktop.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { nameError, type CatechismChild, type CatechismModel } from '@/lib/sync/catechism';
+import {
+  changedChildFields,
+  nameError,
+  type CatechismChild,
+  type CatechismModel,
+  type EditChildInput,
+} from '@/lib/sync/catechism';
 import { SYNC_PROGRAMS } from '@/lib/sync/programs';
 
 import { CheckIcon } from './parts';
@@ -142,16 +148,20 @@ export function EditChildSheet({
   child: CatechismChild;
   confirmRemove: boolean;
   onConfirmRemove: (confirm: boolean) => void;
-  onSave: (values: { name: string; catechismId: string }) => Promise<string | null>;
+  /** Only the fields the person changed, so a save never overwrites a newer value from the app. */
+  onSave: (changed: EditChildInput) => Promise<string | null>;
   onRemove: () => void;
   onClose: () => void;
 }) {
+  // What the form opened with: a save sends only what differs from it.
+  const [opened] = useState(() => ({ name: child.name, catechismId: child.catechismId }));
   const [name, setName] = useState(child.name);
   const [catechismId, setCatechismId] = useState(child.catechismId);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (confirmRemove) {
+  // Only the child's owner can remove them (the server refuses a co-guardian), so only the owner sees Remove.
+  if (confirmRemove && child.canRemove) {
     return (
       <Sheet label={`Remove ${child.name}?`} onClose={onClose}>
         <h2>Remove {child.name}?</h2>
@@ -184,7 +194,7 @@ export function EditChildSheet({
       return;
     }
     setBusy(true);
-    const failed = await onSave({ name, catechismId });
+    const failed = await onSave(changedChildFields(opened, { name, catechismId }));
     setBusy(false);
     if (failed) setError(failed);
   };
@@ -234,9 +244,11 @@ export function EditChildSheet({
         </div>
         <div style={{ marginTop: 20 }}>
           <button type="submit" className="cw-btn primary block" disabled={busy}>Save</button>
-          <button type="button" className="cw-btn danger block" style={{ marginTop: 10 }} onClick={() => onConfirmRemove(true)}>
-            Remove {child.name}
-          </button>
+          {child.canRemove && (
+            <button type="button" className="cw-btn danger block" style={{ marginTop: 10 }} onClick={() => onConfirmRemove(true)}>
+              Remove {child.name}
+            </button>
+          )}
         </div>
       </form>
     </Sheet>

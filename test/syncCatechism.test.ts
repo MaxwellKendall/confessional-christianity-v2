@@ -10,6 +10,7 @@ import {
   advanceChanges,
   applyChanges,
   buildCatechismModel,
+  changedChildFields,
   editChildChanges,
   EditError,
   jumpChanges,
@@ -19,7 +20,7 @@ import {
   stampAfter,
   type CatechismRows,
 } from '@/lib/sync/catechism';
-import { CatechismSync } from '@/lib/sync/catechismSync';
+import { CatechismSync, sharedCatechismSync } from '@/lib/sync/catechismSync';
 import { assignmentRowId, milestoneRowId, pacingRowId } from '@/lib/sync/uuid';
 
 const URL_ = 'https://example.appsync-api.us-east-1.amazonaws.com/graphql';
@@ -203,37 +204,38 @@ describe('edits', () => {
   });
 });
 
-describe('CatechismSync', () => {
-  /** A fake AppSync holding `rows`, answering pulls and pushes; pushes are judged by `judge`. */
-  const fakeAppSync = (rows: CatechismRows, judge: (input: Record<string, string>) => [string, string | null] = () => ['ACCEPTED', null]) => {
-    const log: string[] = [];
-    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      if (body.query.includes('pullSync')) {
-        log.push(`pull:${body.variables.table}`);
-        return Response.json({ data: { pullSync: rows[body.variables.table as keyof CatechismRows] } });
+/** A fake AppSync holding `rows`, answering pulls and pushes; pushes are judged by `judge`. */
+const fakeAppSync = (rows: CatechismRows, judge: (input: Record<string, string>) => [string, string | null] = () => ['ACCEPTED', null]) => {
+  const log: string[] = [];
+  const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    if (body.query.includes('pullSync')) {
+      log.push(`pull:${body.variables.table}`);
+      return Response.json({ data: { pullSync: rows[body.variables.table as keyof CatechismRows] } });
+    }
+    const inputs = body.variables.changes as Array<Record<string, string>>;
+    log.push(`push:${inputs.map((i) => i.table).join(',')}`);
+    const results = inputs.map((input) => {
+      const [status, reason] = judge(input);
+      if (status === 'ACCEPTED') {
+        const table = input.table as keyof CatechismRows;
+        const stored = rec(input.table, input.row_id, null, {
+          child_id: input.child_id,
+          updated_at: input.updated_at,
+          deleted_at: input.deleted_at ?? null,
+        });
+        stored.payload = input.payload ?? null;
+        rows[table] = [...rows[table].filter((r) => r.id !== input.row_id), stored];
       }
-      const inputs = body.variables.changes as Array<Record<string, string>>;
-      log.push(`push:${inputs.map((i) => i.table).join(',')}`);
-      const results = inputs.map((input) => {
-        const [status, reason] = judge(input);
-        if (status === 'ACCEPTED') {
-          const table = input.table as keyof CatechismRows;
-          const stored = rec(input.table, input.row_id, null, {
-            child_id: input.child_id,
-            updated_at: input.updated_at,
-            deleted_at: input.deleted_at ?? null,
-          });
-          stored.payload = input.payload ?? null;
-          rows[table] = [...rows[table].filter((r) => r.id !== input.row_id), stored];
-        }
-        return { id: input.id, status, reason };
-      });
-      return Response.json({ data: { pushSync: results } });
+      return { id: input.id, status, reason };
     });
-    return { fetchImpl, log };
-  };
+    return Response.json({ data: { pushSync: results } });
+  });
+  return { fetchImpl, log };
+};
 
+
+describe('CatechismSync', () => {
   test('every edit pulls first, shows the change at once, then pushes it', async () => {
     const server = fakeAppSync(seedRows());
     const sync = new CatechismSync({ url: URL_, token, fetchImpl: server.fetchImpl, now: () => NOW, newId: ctx().newId });
@@ -292,5 +294,87 @@ describe('CatechismSync', () => {
     const fetchImpl = vi.fn(async () => new Response('nope', { status: 500 }));
     const sync = new CatechismSync({ url: URL_, token, fetchImpl, now: () => NOW });
     await expect(sync.edit({ what: 'x', build: () => [] })).rejects.toThrow('Your library could not be loaded (500).');
+  });
+});
+
+// TKL-1192 verify fixes: a stale edit form, pending edits across in-app
+// navigation, and Remove only for the child's owner.
+describe('verify fixes', () => {
+  test('pull asks the server whether this person owns each row', async () => {
+    const { PULL_QUERY } = await import('@/lib/sync/client');
+    expect(PULL_QUERY).toMatch(/\bowned\b/);
+  });
+
+  test('only a child the server says this person owns can be removed', () => {
+    const rows = seedRows();
+    rows.children[0] = { ...rows.children[0], owned: true };
+    rows.children[1] = { ...rows.children[1], owned: false };
+    const model = buildCatechismModel(rows);
+    expect(model.children.map((c) => [c.name, c.canRemove])).toEqual([
+      ['Samuel', true],
+      ['Thomas', false],
+    ]);
+    // A child added on this page is the person's own; an edit keeps what the server said.
+    const { changes: added } = addChildChanges(model, { name: 'Ruth', catechismId: 'WSC', startingQuestion: 1 }, ctx());
+    const renamed = editChildChanges(model, TOM, { name: 'Tom' }, ctx());
+    const next = buildCatechismModel(applyChanges(rows, [...added, ...renamed]));
+    expect(next.children.map((c) => [c.name, c.canRemove])).toEqual([
+      ['Samuel', true],
+      ['Tom', false],
+      ['Ruth', true],
+    ]);
+  });
+
+  test('the edit form sends only the fields the person changed', () => {
+    expect(changedChildFields({ name: 'Samuel', catechismId: 'WSC' }, { name: 'Sam', catechismId: 'WSC' })).toEqual({ name: 'Sam' });
+    expect(changedChildFields({ name: 'Samuel', catechismId: 'WSC' }, { name: 'Samuel', catechismId: 'CFYC' })).toEqual({ catechismId: 'CFYC' });
+    expect(changedChildFields({ name: 'Samuel', catechismId: 'WSC' }, { name: ' Samuel ', catechismId: 'wsc' })).toEqual({});
+  });
+
+  test('a rename from a form opened before the app switched catechism keeps the app’s switch', () => {
+    // The form opened on WSC; the app then moved Samuel to CFYC; the person only renamed him.
+    const rows = seedRows();
+    const opened = { name: 'Samuel', catechismId: 'WSC' };
+    rows.children[0] = rec('children', SAM, { ...JSON.parse(rows.children[0].payload!), active_catechism_id: 'CFYC' }, { updated_at: '2026-12-02T11:00:00.000Z' });
+    const pulled = buildCatechismModel(rows);
+    const changes = editChildChanges(pulled, SAM, changedChildFields(opened, { name: 'Sammy', catechismId: 'WSC' }), ctx());
+    expect(changes).toHaveLength(1);
+    expect(payloadOf(changes[0])).toMatchObject({ name: 'Sammy', active_catechism_id: 'CFYC' });
+  });
+
+  test('pending edits outlive the screen: a new screen sees them, their notice, and their outcome', async () => {
+    let contended = 1;
+    const server = fakeAppSync(seedRows(), () => (contended-- > 0 ? ['RETRY', 'CONTENTION'] : ['ACCEPTED', null]));
+    let release!: () => void;
+    const sync = new CatechismSync({
+      url: URL_, token, fetchImpl: server.fetchImpl, now: () => NOW, newId: ctx().newId,
+      wait: () => new Promise<void>((r) => (release = r)),
+    });
+    const events: string[] = [];
+    const first = sync.subscribe((e) => events.push(`first:${e.kind}`));
+    const editing = sync.edit({ what: "Samuel's progress", build: (m, c) => advanceChanges(m, SAM, c) });
+    await vi.waitFor(() => expect(events).toContain('first:pending'));
+    first(); // the session screen unmounts (Catechism breadcrumb)
+
+    // The list screen mounts: its pull shows the unsent change, and it hears how it ends.
+    const later: string[] = [];
+    sync.subscribe((e) => later.push(e.kind === 'settled' ? `settled:${e.message}` : e.kind));
+    expect(sync.pendingNotice).toMatch(/kept on this page/);
+    expect((await sync.load()).children[0].currentQuestion).toBe(33);
+    expect(sync.unsent).toBe(2);
+    release();
+    await editing;
+    expect(later).toEqual(['settled:null']);
+    expect(sync.unsent).toBe(0);
+    expect(sync.pendingNotice).toBeNull();
+    expect((await sync.load()).children[0].currentQuestion).toBe(33);
+  });
+
+  test('one sync per account and endpoint, shared by every catechism screen', () => {
+    const make = vi.fn(() => new CatechismSync({ url: URL_, token }));
+    const a = sharedCatechismSync('k1', make);
+    expect(sharedCatechismSync('k1', make)).toBe(a);
+    expect(sharedCatechismSync('k2', make)).not.toBe(a);
+    expect(make).toHaveBeenCalledTimes(2);
   });
 });

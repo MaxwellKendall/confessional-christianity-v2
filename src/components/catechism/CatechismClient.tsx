@@ -148,6 +148,7 @@ export function CatechismClient({ config, syncUrl }: { config: PublicCognitoConf
             return result.formError ?? null;
           }}
           onRemove={() => {
+            if (!editing.canRemove) return;
             const name = editing.name;
             close();
             void edit({ what: `Removing ${name}`, removing: true, build: (m, ctx) => removeChildChanges(m, editing.id, ctx) }).then(

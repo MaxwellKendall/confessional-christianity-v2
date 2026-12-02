@@ -19,6 +19,8 @@ export interface SyncRecord {
   deleted_at: string | null;
   payload: string | null;
   change_id: string;
+  /** Whether the signed-in person owns the row's child or note (TKL-1192); only the owner may remove a child. */
+  owned?: boolean | null;
 }
 
 /** Returns the current ID token; `forceRefresh` asks for a freshly refreshed one. */
@@ -44,7 +46,7 @@ export interface PullOptions {
 
 export const MAX_PULL_PAGE_SIZE = 100;
 
-const PULL_QUERY = `query PullSync($table: String!, $after: String!, $limit: Int!) {
+export const PULL_QUERY = `query PullSync($table: String!, $after: String!, $limit: Int!) {
   pullSync(table: $table, after: $after, limit: $limit) {
     table
     id
@@ -54,6 +56,7 @@ const PULL_QUERY = `query PullSync($table: String!, $after: String!, $limit: Int
     deleted_at
     payload
     change_id
+    owned
   }
 }`;
 

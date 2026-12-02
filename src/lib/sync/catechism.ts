@@ -56,6 +56,8 @@ export interface CatechismChild {
   currentQuestion: number;
   finished: boolean;
   tracks: Map<string, ChildTrack>;
+  /** The server says this person owns the child: only then is Remove offered (a co-guardian's is refused). */
+  canRemove: boolean;
 }
 
 export interface CatechismModel {
@@ -191,6 +193,7 @@ export function buildCatechismModel(rows: CatechismRows): CatechismModel {
       currentQuestion,
       finished: currentQuestion > total,
       tracks,
+      canRemove: row.owned === true,
     });
   }
   children.sort(
@@ -389,6 +392,20 @@ export interface EditChildInput {
 }
 
 /**
+ * The fields an Edit form changed since it opened, so a save never writes back
+ * a value the person didn't touch over a newer one from the app.
+ */
+export function changedChildFields(
+  opened: { name: string; catechismId: string },
+  values: { name: string; catechismId: string },
+): EditChildInput {
+  const changed: EditChildInput = {};
+  if (normalizeName(values.name) !== normalizeName(opened.name)) changed.name = values.name;
+  if (values.catechismId.toUpperCase() !== opened.catechismId.toUpperCase()) changed.catechismId = values.catechismId;
+  return changed;
+}
+
+/**
  * Edit a child: rename and/or move them to another catechism (DomainKit
  * renameChild, switchCatechism). Switching resumes the child's track in that
  * catechism if they have one, else starts it at Q. 1; the old track is kept.
@@ -450,6 +467,8 @@ export function applyChanges(rows: CatechismRows, changes: SyncChange[]): Catech
       change_id: '0',
     };
     const at = next[table].findIndex((r) => r.id.toLowerCase() === record.id);
+    // Ownership doesn't change with an edit; a row this person creates is theirs.
+    record.owned = at >= 0 ? next[table][at].owned : true;
     if (at >= 0) next[table][at] = record;
     else next[table].push(record);
   }

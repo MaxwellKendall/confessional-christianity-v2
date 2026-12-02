@@ -625,3 +625,15 @@ it("finishes an interrupted owner removal when the profile tombstone is retried"
   await expect(push(owner, removal)).resolves.toEqual([accepted()]);
   await expect(pull(owner, "catechism_assignments")).resolves.toMatchObject([{ id: progress, deleted_at: removedAt }]);
 });
+
+it("tells each reader whether it owns the child, so only the owner is offered Remove (TKL-1192)", async () => {
+  const { push, pull, grant } = fixture();
+  await push(owner, profile);
+  grant(); // the guardian's stream starts at the grant: write both rows after it
+  await push(owner, { ...profile, id: secondOperation, updated_at: later });
+  await push(owner, { ...assignment, id: thirdOperation });
+  await expect(pull(owner, "children")).resolves.toMatchObject([{ id: child, owned: true }]);
+  await expect(pull(guardian, "children")).resolves.toMatchObject([{ id: child, owned: false }]);
+  await expect(pull(owner, "catechism_assignments")).resolves.toMatchObject([{ id: progress, owned: true }]);
+  await expect(pull(guardian, "catechism_assignments")).resolves.toMatchObject([{ id: progress, owned: false }]);
+});

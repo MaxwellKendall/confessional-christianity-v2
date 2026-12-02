@@ -354,12 +354,15 @@ async function pull(db, subject, { table, after = "0", limit = 50 }) {
       if (row?.version !== entry.version) return null;
       if (isNoteTable) {
         const access = await db.get(pkForNote(entry.noteId), "access");
-        return canAccessNote(access, subject) ? { ...row.record, change_id: entry.changeId } : null;
+        return canAccessNote(access, subject) ? { ...row.record, change_id: entry.changeId, owned: true } : null;
       }
       const access = await db.get(pkForChild(entry.childId), "access");
       // A removed child's rows are served only as tombstones, even mid-cascade.
       if (access?.removed_at && !row.record.deleted_at) return null;
-      return canAccess(access, subject) ? { ...row.record, change_id: entry.changeId } : null;
+      // `owned` lets a client offer Remove only to the owner (TKL-1192); the push check still decides.
+      return canAccess(access, subject)
+        ? { ...row.record, change_id: entry.changeId, owned: access.owner === subject }
+        : null;
     }));
     page.push(...records.filter(record => record !== null));
   }
