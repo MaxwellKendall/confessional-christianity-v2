@@ -74,8 +74,10 @@ async function graphql(
     if (!token) throw new SyncError('unauthenticated', 'You are signed out.');
 
     let response: Response;
+    // Called unbound: browsers throw "Illegal invocation" for window.fetch called as a method.
+    const fetchImpl = opts.fetchImpl;
     try {
-      response = await opts.fetchImpl(opts.url, {
+      response = await fetchImpl(opts.url, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json', Authorization: token },

@@ -140,6 +140,16 @@ describe('pullAll', () => {
     ).toBe('failed');
   });
 
+  test('calls fetch unbound, as browsers require (window.fetch throws "Illegal invocation" otherwise)', async () => {
+    function browserLikeFetch(this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return Promise.resolve(page([]));
+    }
+    await expect(
+      pullAll('children', { url: URL_, token: fixedToken, fetchImpl: browserLikeFetch as unknown as typeof fetch }),
+    ).resolves.toEqual([]);
+  });
+
   test('requests are never cached', async () => {
     const fetchImpl = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
       expect(init?.cache).toBe('no-store');
