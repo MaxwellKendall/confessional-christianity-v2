@@ -154,8 +154,10 @@ struct ReviewView: View {
                 + Text(FirstSundaySample.draftingCoach.rest)
             : Text("Keep").fontWeight(.semibold).foregroundColor(.ccInk) + Text(" what’s worth carrying into the week. ")
                 + Text("Remove").fontWeight(.semibold).foregroundColor(.ccInk) + Text(" anything that missed. You can edit a card’s words too.")
+        // `onChange(initial:)`, not `onAppear`: drafting turns into review in the same view,
+        // so the review line must be marked seen when the key changes too (TKL-1176).
         return CoachLine(text: line)
-            .onAppear {
+            .onChange(of: key, initial: true) { _, key in
                 coachesUp.insert(key)
                 UserDefaults.standard.set(true, forKey: Self.coachSeenKey(key))
             }

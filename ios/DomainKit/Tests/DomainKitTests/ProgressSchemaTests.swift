@@ -103,6 +103,36 @@ struct ProgressSchemaTests {
         #expect(try reopened.mainContext.fetchCount(FetchDescriptor<ChildCatechismTrack>()) == 2)
     }
 
+    // TKL-1176: LordsDayNote gained a defaulted `isSample` in TKL-1167. A store written
+    // before then (a LordsDayNote row with no such column) must open and read as not a sample.
+    @Test("a store written before TKL-1167 opens and its Lord's Day notes are not samples")
+    @MainActor
+    func upgradesPreSampleStore() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "tkl1176-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "Progress.sqlite")
+
+        let noteId = UUID()
+        let preSample = Schema([
+            LocalCatechismTrack.self, ProgressSettings.self, LocalChild.self, ChildCatechismTrack.self,
+            PreSample.LordsDayNote.self, NoteCard.self,
+        ] + syncModelTypes)
+        #expect(preSample.entities.first { $0.name == "LordsDayNote" }?.attributesByName["isSample"] == nil)
+        do {
+            let old = try ModelContainer(for: preSample, configurations: [ModelConfiguration(schema: preSample, url: url)])
+            old.mainContext.insert(PreSample.LordsDayNote(id: noteId, serviceDate: Date(timeIntervalSince1970: 1_795_348_800), sermonTitle: "Before samples"))
+            try old.mainContext.save()
+        }
+
+        let upgraded = try openProgressContainer(at: url)
+        let notes = try upgraded.mainContext.fetch(FetchDescriptor<LordsDayNote>())
+        #expect(notes.map(\.id) == [noteId])
+        #expect(notes.map(\.sermonTitle) == ["Before samples"])
+        #expect(notes.allSatisfy { !$0.isSample })
+        #expect(try upgraded.mainContext.fetchCount(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.isSample })) == 0)
+    }
+
     // TKL-825: a new guest must reach Today's empty state, so a store with no
     // progress to move gets no placeholder child. The first child is added by
     // the person (or by starting a session).
@@ -216,4 +246,27 @@ private enum ShippedProgress {
         }
     }
 
+}
+
+// LordsDayNote as it shipped before TKL-1167 added `isSample` (same entity name and attributes).
+private enum PreSample {
+    @Model
+    final class LordsDayNote {
+        @Attribute(.unique) var id: UUID
+        var userId: UUID?
+        var serviceDate: Date
+        var passageRef: String?
+        var sermonTitle: String?
+        var preacher: String?
+        var church: String?
+        var extractedText: String?
+        var createdAt: Date
+        var updatedAt: Date
+        var deletedAt: Date?
+
+        init(id: UUID, serviceDate: Date, sermonTitle: String?) {
+            self.id = id; self.serviceDate = serviceDate; self.sermonTitle = sermonTitle
+            self.createdAt = serviceDate; self.updatedAt = serviceDate
+        }
+    }
 }

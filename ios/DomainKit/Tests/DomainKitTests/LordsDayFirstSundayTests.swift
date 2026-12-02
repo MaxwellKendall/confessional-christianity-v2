@@ -43,6 +43,25 @@ private func outbox(_ ctx: ModelContext) throws -> [SyncOutboxEntry] {
 @Suite("Lord's Day first Sunday (TKL-1167)")
 @MainActor
 struct LordsDayFirstSundayTests {
+    @Test("reminders read the journal without the sample, so a kept sample is not a kept sermon (TKL-1176)")
+    func journalWithoutSample() throws {
+        let ctx = try makeContext()
+        let store = LordsDayStore(context: ctx)
+        let sample = LordsDayNote(serviceDate: sunday, sermonTitle: "To the Church at Smyrna", isSample: true)
+        try store.save(sample)
+        try store.keepCards(keptCards, for: sample)
+        let onlySample = try LordsDayJournal(store: store, calendar: utc)
+        #expect(onlySample.entries.count == 1)
+        #expect(onlySample.withoutSample.isEmpty)
+
+        let real = LordsDayNote(serviceDate: sunday.addingTimeInterval(-7 * 86_400), sermonTitle: "Real")
+        let both = LordsDayJournal(entries: [
+            JournalEntry(id: sample.id, serviceDate: sunday, passage: nil, title: nil, preacher: nil, transcript: nil, cards: [], isSample: true, calendar: utc),
+            JournalEntry(id: real.id, serviceDate: real.serviceDate, passage: nil, title: "Real", preacher: nil, transcript: nil, cards: [], calendar: utc),
+        ])
+        #expect(both.withoutSample.entries.map(\.id) == [real.id])
+    }
+
     @Test("a sample note and its cards never reach the sync outbox")
     func sampleNeverSyncs() throws {
         let ctx = try makeContext()

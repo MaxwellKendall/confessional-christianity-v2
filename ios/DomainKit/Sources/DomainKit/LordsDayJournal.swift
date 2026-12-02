@@ -253,6 +253,11 @@ public struct LordsDayJournal: Equatable, Sendable {
     }
 
     public var isEmpty: Bool { entries.isEmpty }
+    /// The journal without the first-Sunday sample (TKL-1167), for anything that should count
+    /// only real kept sermons, such as reminders (TKL-1176).
+    public var withoutSample: LordsDayJournal {
+        entries.contains(where: \.isSample) ? LordsDayJournal(entries: entries.filter { !$0.isSample }) : self
+    }
     public var cardCount: Int { entries.reduce(0) { $0 + $1.cards.count } }
 
     /// Lord's Days matching every word of `query` and the filter, newest first.

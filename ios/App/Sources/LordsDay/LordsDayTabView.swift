@@ -390,10 +390,11 @@ struct LordsDayTabView: View {
 
     private func refresh() {
         now = Date()
-        status = CaptureStatus(context: context, now: now, calendar: calendar)
         let store = sync.lordsDayStore(in: context)
-        // A real sermon synced from another phone replaces the sample here too (TKL-1167).
+        // A real sermon synced from another phone replaces the sample here too (TKL-1167),
+        // before the status reads pending reviews, so it never lists the removed sample (TKL-1176).
         try? store.removeSampleIfRealSermonKept()
+        status = CaptureStatus(context: context, now: now, calendar: calendar)
         reel = (try? LordsDayReel(store: store, today: now, calendar: calendar)) ?? LordsDayReel(testSermonPageCounts: [])
         memory = LordsDayStackMemory(stored: UserDefaults.standard.dictionary(forKey: Self.memoryKey) as? [String: Int] ?? [:])
         firstSunday = (try? FirstSundayProgress(store: store)) ?? FirstSundayProgress(drafted: false, kept: false)

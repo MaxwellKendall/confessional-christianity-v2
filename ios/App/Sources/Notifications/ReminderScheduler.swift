@@ -172,7 +172,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         isReady = true
         let calendar = Calendar.current
         let journal = context.flatMap { try? LordsDayJournal(store: LordsDayStore(context: $0), calendar: calendar) }
-        let entries = journal?.entries ?? []
+        // The first-Sunday sample is not a kept sermon (TKL-1176).
+        let entries = journal?.withoutSample.entries ?? []
         hasKeptSermon = !entries.isEmpty
         let children = context.map { LocalProgressStore(context: $0).todayChildren() } ?? []
         childNames = children.map(\.name)
