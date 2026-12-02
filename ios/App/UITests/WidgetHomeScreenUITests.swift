@@ -3,7 +3,8 @@ import XCTest
 /// TKL-1158: adds each of the app's widgets (every gallery page: the Lord's Day and
 /// Catechism widgets in small, medium and large) to the Home Screen through SpringBoard
 /// and screenshots it there. Not part of Verify; the store must already be seeded
-/// (`-SeedSermonWeek YES -SeedChildren ...`). TEST_RUNNER_WIDGET_SHOTS=/tmp/dir.
+/// (`-FreshLordsDayStore YES -SeedSermonWeek YES -SeedChildren ...`, TKL-1182: without the first,
+/// a note an earlier run left skips the seed). TEST_RUNNER_WIDGET_SHOTS=/tmp/dir.
 final class WidgetHomeScreenUITests: XCTestCase {
     @MainActor
     func testEachWidgetOnTheHomeScreen() throws {

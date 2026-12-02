@@ -10,7 +10,7 @@ final class LordsDayWeekUITests: XCTestCase {
 
     @MainActor func testTheSeededWeekOpensAsThisWeeksSermonWithItsControlsOnScreen() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-SeedSermonWeek", "YES", "-StartTab", "lordsDay", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
+        app.launchArguments = ["-FreshLordsDayStore", "YES", "-SeedSermonWeek", "YES", "-StartTab", "lordsDay", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
         app.launch()
 
         let header = app.staticTexts["lordsDay.stackHeader"]
@@ -18,7 +18,9 @@ final class LordsDayWeekUITests: XCTestCase {
         XCTAssertEqual(header.label, "THIS WEEK'S SERMON")
 
         let window = app.windows.firstMatch.frame
-        let share = app.buttons.matching(NSPredicate(format: "label == 'Share this card'")).allElementsBoundByIndex.first { $0.isHittable }
+        // The top card is the sermon's cover ("Share this sermon") or one of its cards ("Share this card").
+        let share = app.buttons.matching(NSPredicate(format: "label == 'Share this card' OR label == 'Share this sermon'"))
+            .allElementsBoundByIndex.first { $0.isHittable }
         let shareButton = try XCTUnwrap(share, "no Share on the top card")
         XCTAssertTrue(window.contains(shareButton.frame), "Share is clipped: \(shareButton.frame)")
     }

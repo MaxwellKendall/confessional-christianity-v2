@@ -10,7 +10,7 @@ final class LordsDayJournalSectionUITests: XCTestCase {
 
     @MainActor private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SeedSermonWeek", "YES", "-StartTab", "lordsDay", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
+        app.launchArguments = ["-FreshLordsDayStore", "YES", "-SeedSermonWeek", "YES", "-StartTab", "lordsDay", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
         app.launch()
         XCTAssertTrue(app.staticTexts["lordsDay.stackHeader"].waitForExistence(timeout: 20), "no sermon stack")
         return app

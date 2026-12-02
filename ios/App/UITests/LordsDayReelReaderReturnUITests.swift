@@ -7,8 +7,8 @@ final class LordsDayReelReaderReturnUITests: XCTestCase {
     @MainActor func testBackFromTheReaderStaysOnTheVerseCard() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-SeedSermonWeek", "YES", "-StartTab", "lordsDay", "-LordsDayOpenReel", "0",
-                               "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
+        app.launchArguments = ["-FreshLordsDayStore", "YES", "-SeedSermonWeek", "YES", "-StartTab", "lordsDay",
+                               "-LordsDayOpenReel", "0", "-SkipNotificationOffer", "YES", "-EsvOffline", "YES"]
         app.launch()
 
         let subtitle = app.staticTexts["lordsDay.reel.subtitle"]
