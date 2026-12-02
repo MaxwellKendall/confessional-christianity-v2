@@ -169,7 +169,7 @@ struct RootView: View {
         #if DEBUG
         let args = UserDefaults.standard
         if args.string(forKey: "OnboardingPage") != nil { return !didCompleteOnboarding }
-        if ["StartTab", "OpenSheet", "SeedChildren", "SeedSermonWeek", "FireReminder"].contains(where: { args.object(forKey: $0) != nil }) {
+        if ["StartTab", "OpenSheet", "SeedChildren", "SeedSermonWeek", "SeedOutsideVerse", "FireReminder"].contains(where: { args.object(forKey: $0) != nil }) {
             return false
         }
         #endif
@@ -293,11 +293,25 @@ struct RootView: View {
             SampleSermonWeek.clearLordsDay(container: modelContext.container)
             empty = true
         }
+        if UserDefaults.standard.bool(forKey: "SeedOutsideVerse"), empty { seedOutsideVerse(); return }
         guard UserDefaults.standard.bool(forKey: "SeedSermonWeek"), empty else { return }
         let sample = SampleSermonWeek.seed(container: modelContext.container)
         if UserDefaults.standard.bool(forKey: "SeedSameDaySermon") {
             SampleSermonWeek.seedSameDayCompanion(container: modelContext.container, sample: sample)
         }
+    }
+
+    /// Screenshot hook (TKL-1184): `-SeedOutsideVerse YES` keeps last Sunday's sermon with a verse card
+    /// the bundle doesn't hold (Psalm 71:19) through the real keep path, which fetches and saves its
+    /// text to the App Group for the widget.
+    private func seedOutsideVerse() {
+        let store = LordsDayStore(context: modelContext)
+        let note = LordsDayNote(serviceDate: lastSunday(onOrBefore: Date(), calendar: .current), passageRef: "Exodus 20:1-11",
+                                sermonTitle: "Summary of the First Table of the Law", preacher: "Rev. J. Reid")
+        try? store.save(note)
+        let kept = [KeptCard(kind: .verse, body: "", verseRef: "Ps.71.19", attribution: nil, editedByUser: false)]
+        try? store.keepCards(kept, for: note)
+        Task { await KeptVerseTexts.save(for: kept) }
     }
 
     /// Two-simulator sync proof hooks (TKL-1068, TKL-1069):

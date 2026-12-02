@@ -28,7 +28,7 @@ public struct LordsDayWidgetCardFace: Equatable, Sendable {
         self.reference = reference; self.attribution = attribution; self.palette = palette
     }
 
-    /// `verseText` is the verse's bundled text; without it a verse shows its reference as its words.
+    /// `verseText` is the verse's saved or bundled text; without it a verse shows its reference as its words.
     public init(card: LordsDayFeedCard, verseText: String?) {
         palette = card.palette
         isQuote = card.kind == .quote
@@ -49,6 +49,12 @@ public struct LordsDayWidgetCardFace: Equatable, Sendable {
                 lead = nil; text = card.reference ?? ""; reference = nil
             }
         }
+    }
+
+    /// The entry's card with the verse text the timeline carried, else the bundled text (TKL-1184).
+    public init?(entry: LordsDayWidgetEntry) {
+        guard let card = entry.card else { return nil }
+        self.init(card: card, verseText: entry.verseText ?? card.verseOsis.flatMap(bundledEsvText(for:)))
     }
 
     public func palette(dark: Bool) -> QuoteCardPalette { LordsDayFeed.palette(palette, dark: dark) }

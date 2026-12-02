@@ -208,14 +208,12 @@ private struct DraftLines: View {
 /// Everything the Lord's Day faces need, built from a timeline entry (or the gallery's fixture).
 struct LordsDayFace {
     var entry: LordsDayWidgetEntry
-    /// The current card's face, with its bundled verse text.
+    /// The current card's face, with the verse text the entry carried (saved or bundled, TKL-1184).
     var card: LordsDayWidgetCardFace?
 
     init(entry: LordsDayWidgetEntry, card: LordsDayWidgetCardFace? = nil) {
         self.entry = entry
-        self.card = card ?? entry.card.map { card in
-            LordsDayWidgetCardFace(card: card, verseText: card.verseOsis.flatMap(bundledEsvText(for:)))
-        }
+        self.card = card ?? LordsDayWidgetCardFace(entry: entry)
     }
 }
 

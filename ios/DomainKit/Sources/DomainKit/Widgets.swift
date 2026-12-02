@@ -102,6 +102,8 @@ public struct LordsDayWidgetEntry: Equatable, Sendable {
     /// While notes wait on review: that note's title and passage, when the notes gave them.
     public var reviewTitle: String? = nil
     public var reviewPassage: String? = nil
+    /// A verse card's text, saved by the app or bundled (TKL-1184); nil for other cards, or a verse with no text anywhere.
+    public var verseText: String? = nil
 
     /// Which face of the design this entry is.
     public enum State: Equatable, Sendable { case card, waiting, empty }
@@ -111,11 +113,13 @@ public struct LordsDayWidgetEntry: Equatable, Sendable {
     public var positionLine: String { "\(cardIndex + 1) of \(cardCount)" }
 
     /// A kept card's entry, for fixtures (the app's DEBUG widget gallery).
-    public static func fixture(card: LordsDayFeedCard, index: Int, count: Int, sermon: LordsDayWidgetSermon) -> LordsDayWidgetEntry {
+    public static func fixture(card: LordsDayFeedCard, index: Int, count: Int, sermon: LordsDayWidgetSermon,
+                               verseText: String? = nil) -> LordsDayWidgetEntry {
         let id = UUID()
         return LordsDayWidgetEntry(
             date: Date(), sermonId: id, sermonTitle: sermon.title, sermonMeta: nil, dateCaps: nil, card: card,
-            cardIndex: index, cardCount: count, reviewNoteId: nil, link: .lordsDayCard(noteId: id, card: index), sermon: sermon
+            cardIndex: index, cardCount: count, reviewNoteId: nil, link: .lordsDayCard(noteId: id, card: index), sermon: sermon,
+            verseText: verseText
         )
     }
 
@@ -142,8 +146,11 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
 
     /// `sermons` newest first, as `LordsDayReel` orders them; `pendingReview` is a note
     /// whose drafts wait for review (the app knows; capture files aren't in the App Group).
+    /// `verseText` gives a verse card's words by OSIS: the widget passes the App Group's saved
+    /// texts (`StoredVerseTexts.lookup()`), which fall back to the bundle (TKL-1184).
     public init(sermons: [ReelSermon], pendingReview: UUID?, pendingReviewCount: Int? = nil,
                 pendingReviewTitle: String? = nil, pendingReviewPassage: String? = nil,
+                verseText: (String) -> String? = bundledEsvText(for:),
                 now: Date, calendar: Calendar = .current) {
         // A real sermon always wins over the first-Sunday sample (TKL-1167).
         let kept = sermons.filter { !$0.cards.isEmpty }
@@ -166,13 +173,15 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
         let lines = LordsDayWidgetSermon(title: sermon.title, passage: sermon.passage, preacher: sermon.preacher,
                                          dateLine: "\(weekday) · \(sermon.shortDate)")
         entries = (current..<count).map { index in
-            LordsDayWidgetEntry(
+            let card = sermon.cards[index]
+            return LordsDayWidgetEntry(
                 date: index == current ? max(now, slotStarts[index]) : slotStarts[index],
                 sermonId: sermon.id, sermonTitle: sermon.title, sermonMeta: sermon.meta, dateCaps: sermon.dateCaps,
-                card: sermon.cards[index], cardIndex: index, cardCount: count, reviewNoteId: nil,
+                card: card, cardIndex: index, cardCount: count, reviewNoteId: nil,
                 link: .lordsDayCard(noteId: sermon.id, card: index),
                 isSample: sermon.isSample,
-                sermon: lines
+                sermon: lines,
+                verseText: card.kind == .verse ? card.verseOsis.flatMap(verseText).flatMap { normalizedNoteField($0) } : nil
             )
         }
         reloadAfter = weekEnd
@@ -180,13 +189,14 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
 
     /// From the store, as the widget extension reads it.
     @MainActor public init(store: LordsDayStore, pendingReview: UUID?, pendingReviewCount: Int? = nil,
+                           verseText: (String) -> String? = bundledEsvText(for:),
                            now: Date = Date(), calendar: Calendar = .current) throws {
         let reel = try LordsDayReel(store: store, today: now, calendar: calendar)
         let note = try pendingReview.flatMap { try store.note(id: $0) }
         self.init(sermons: reel.sermons, pendingReview: pendingReview, pendingReviewCount: pendingReviewCount,
                   pendingReviewTitle: note.flatMap { normalizedNoteField($0.sermonTitle) },
                   pendingReviewPassage: note.flatMap { normalizedNoteField($0.passageRef) },
-                  now: now, calendar: calendar)
+                  verseText: verseText, now: now, calendar: calendar)
     }
 
     /// The App Group key under which the app records the note waiting on review.

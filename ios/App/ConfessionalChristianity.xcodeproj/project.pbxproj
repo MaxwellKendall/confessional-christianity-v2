@@ -115,6 +115,7 @@
 		F6BD68695901B958DA0164D7 /* BatchImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB001545AD08CE9E2B986E27 /* BatchImportView.swift */; };
 		F9A6A194E510D0FB131952FF /* ReflectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826FFB63796815E34180F9FC /* ReflectionDetailView.swift */; };
 		FA0B96C10D7C9DC91E92D7F7 /* CardEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD976A97671B9724E12BA8AD /* CardEditor.swift */; };
+		FDBC79043F0AEF9F29942DAA /* KeptVerseTexts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96AEF53CDA3167C5995C7AFA /* KeptVerseTexts.swift */; };
 		FF630E068B55F6BCC10ECE07 /* SearchRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1355BBE9BF8900B5FE2A2F86 /* SearchRoute.swift */; };
 /* End PBXBuildFile section */
 
@@ -208,6 +209,7 @@
 		8F66F189C80417F6C6EF1A75 /* LordsDayJournalSectionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayJournalSectionUITests.swift; sourceTree = "<group>"; };
 		943068F9BE1D5E9C1869664E /* JumpToQuestionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JumpToQuestionView.swift; sourceTree = "<group>"; };
 		96AC6B242BD5EEB00B86DCB9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		96AEF53CDA3167C5995C7AFA /* KeptVerseTexts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeptVerseTexts.swift; sourceTree = "<group>"; };
 		98955822F58692860E6C5A5F /* amplify_outputs.prod.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = amplify_outputs.prod.json; sourceTree = "<group>"; };
 		98A25657E65FD99C28C300E6 /* RootTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTab.swift; sourceTree = "<group>"; };
 		99285AF1E154635D23996AA9 /* CatechismTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatechismTabView.swift; sourceTree = "<group>"; };
@@ -475,6 +477,7 @@
 			isa = PBXGroup;
 			children = (
 				72FB0289223150F84B4EF930 /* EsvClient.swift */,
+				96AEF53CDA3167C5995C7AFA /* KeptVerseTexts.swift */,
 				78ABC84F127EEF53401B4B8F /* ReaderChapterView.swift */,
 				421AEA827B9B261BB8EB27EE /* ReaderConfessionsSheet.swift */,
 				EF14FAF7C6DDB9AF53242EBE /* ReaderSettingsSheet.swift */,
@@ -783,6 +786,7 @@
 				5F0AE0B4CA8FD0DDD6ADC7BA /* JournalSermonView.swift in Sources */,
 				7E731B6ED4D8DE981A37AEBE /* JournalView.swift in Sources */,
 				1759D64CAD6C6F870DE4716A /* JumpToQuestionView.swift in Sources */,
+				FDBC79043F0AEF9F29942DAA /* KeptVerseTexts.swift in Sources */,
 				03406E43F389106CA35A9696 /* LaunchOpening.swift in Sources */,
 				C1E4EAF8F6E8528DE63DA7EB /* LibraryEntryView.swift in Sources */,
 				975E7B40260BACEB03F8649A /* LibraryIndexView.swift in Sources */,

@@ -4,6 +4,8 @@
 //   -WidgetGallery home0|home1|home2|lock   (small + medium, large Lord's Day, large catechism, Lock Screen)
 //   -WidgetGalleryLordsDay card|waiting|empty   -WidgetGalleryCatechism full|empty
 //   -WidgetGalleryCard N   (which of the six cards, default 0)
+//   -WidgetGalleryOutsideVerse YES   (the card is Psalm 71:19, outside the bundled ESV set, drawn
+//                                      through the timeline entry's saved verse text, TKL-1184)
 //   -WidgetGalleryTinted YES   (tinted Home Screen: white faces, accentable parts in a stand-in tint)
 // Light and dark follow the simulator: `xcrun simctl ui <dev> appearance light|dark`.
 import SwiftUI
@@ -43,6 +45,10 @@ struct WidgetGalleryFixture: View {
               isQuote: false, reference: "Matthew 16:24", attribution: nil, palette: .psalter),
     ]
 
+    static let outsideVerseSermon = LordsDayWidgetSermon(title: "Summary of the First Table of the Law", passage: "Exodus 20:1–11",
+                                                         preacher: "Rev. J. Reid", dateLine: "Sun · Nov 29")
+    static let psalm71v19 = "Your righteousness, O God, reaches the high heavens. You who have done great things, O God, who is like you?"
+
     private var lordsDay: LordsDayFace {
         switch ldState {
         case "waiting":
@@ -50,6 +56,10 @@ struct WidgetGalleryFixture: View {
                                               reviewTitle: Self.sermon.title, reviewPassage: Self.sermon.passage))
         case "empty":
             return LordsDayFace(entry: .empty(date: Date(), reviewNoteId: nil))
+        case _ where defaults.bool(forKey: "WidgetGalleryOutsideVerse"):
+            let card = LordsDayFeedCard(sample: .verse, reference: "Psalms 71:19", verseOsis: "Ps.71.19", palette: .hymnal)
+            return LordsDayFace(entry: .fixture(card: card, index: 9, count: 24, sermon: Self.outsideVerseSermon,
+                                                verseText: Self.psalm71v19))
         default:
             let face = Self.cards[cardIndex]
             let card = LordsDayFeedCard(sample: .keyPoint, body: face.text, palette: face.palette)

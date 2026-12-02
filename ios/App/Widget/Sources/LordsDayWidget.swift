@@ -37,7 +37,10 @@ struct LordsDayProvider: TimelineProvider {
         let defaults = UserDefaults(suiteName: sharedAppGroupID)
         let pending = defaults?.string(forKey: LordsDayWidgetTimeline.pendingReviewKey).flatMap(UUID.init(uuidString:))
         let count = defaults?.object(forKey: LordsDayWidgetTimeline.pendingReviewCountKey) as? Int
-        let timeline = (try? LordsDayWidgetTimeline(store: store, pendingReview: pending, pendingReviewCount: count, now: now))
+        // Verse texts the app saved for kept cards, else the bundle; the widget never fetches (TKL-1184).
+        let verseText = StoredVerseTexts.shared?.lookup() ?? bundledEsvText(for:)
+        let timeline = (try? LordsDayWidgetTimeline(store: store, pendingReview: pending, pendingReviewCount: count,
+                                                    verseText: verseText, now: now))
             ?? LordsDayWidgetTimeline(sermons: [], pendingReview: pending, pendingReviewCount: count, now: now)
         return (timeline.entries.map { LordsDayEntry(date: $0.date, model: $0) }, timeline.reloadAfter)
     }

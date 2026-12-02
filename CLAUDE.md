@@ -57,8 +57,13 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
   `.../catechism/child?id=<id>` or `.../catechism/add-child`; check one with `xcrun simctl openurl "CC iPhone 17 Pro" <url>`
   (grant the camera first, `xcrun simctl privacy <dev> grant camera com.confessionalchristianity.app`, or its prompt covers the
   screen). Every widget face at widget size, paired with the approved TKL-1157 prototype (TKL-1159): `-WidgetGallery home0|home1|home2|lock`
-  (small + medium, large Lord's Day, large catechism, Lock Screen) with `-WidgetGalleryLordsDay card|waiting|empty`, `-WidgetGalleryCatechism full|empty`,
+  (small + medium, large Lord's Day, large catechism, Lock Screen) with `-WidgetGalleryLordsDay card|waiting|empty`,
+  `-WidgetGalleryOutsideVerse YES` (the card is Psalm 71:19, outside the bundled ESV set, drawn from the entry's saved verse text, TKL-1184), `-WidgetGalleryCatechism full|empty`,
   `-WidgetGalleryCard N` and `-WidgetGalleryTinted YES`; the faces live in `ios/App/Sources/Widgets/`, compiled into both the app and the extension.
+  Verse text (TKL-1184): the widget never fetches. The app saves a kept verse card's ESV text to the App Group's
+  `VerseTexts.json` (DomainKit `StoredVerseTexts`) at keep time and when a card's live fetch fills one in; the widget
+  timeline and the cover share read it, then the bundle, then show the citation. `-FreshLordsDayStore YES -SeedOutsideVerse YES`
+  keeps last Sunday's sermon with a Psalm 71:19 card through that keep path (needs network once).
   Home Screen screenshots: `WidgetHomeScreenUITests` with `TEST_RUNNER_WIDGET_SHOTS=<dir>`
   `TEST_RUNNER_WIDGET_START_PAGE=N TEST_RUNNER_WIDGET_END_PAGE=M` (gallery pages 0-5, ~3 min each, so run two per call).
 - Design: colours, type, shapes and shared components are Chapel, in `ios/App/Sources/DesignSystem.swift`; no hex in screens.
@@ -70,7 +75,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 |---|---|---|
 | web unit | `npm test` (vitest, 408 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
-| DomainKit | `cd ios/DomainKit && swift test` (572 tests: 410 Swift Testing + 162 XCTest) | ~15 s |
+| DomainKit | `cd ios/DomainKit && swift test` (583 tests: 411 Swift Testing + 172 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd build` | 15+ min cold (AWS SDK), ~1 min warm |
 | infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 99 tests) | ~6 s |
 | iOS UI (loop events) | `cd ios/App && xcodegen generate && xcodebuild test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd -only-testing:ConfessionalChristianityUITests` (not a Verify check; sends real events) | ~3 min |

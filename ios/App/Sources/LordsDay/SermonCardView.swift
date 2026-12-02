@@ -87,7 +87,8 @@ struct SermonCardView<Footer: View>: View {
         self.cardActions = cardActions
         self.footerOverride = footer()
         if case .card(let card) = page {
-            _verseText = State(initialValue: card.verseOsis.flatMap(bundledEsvText).flatMap(Self.nonEmpty))
+            // A kept card's saved text first (TKL-1184), so it shows offline and needs no fetch.
+            _verseText = State(initialValue: card.verseOsis.flatMap(storedOrBundledVerseText).flatMap(Self.nonEmpty))
         }
     }
 
@@ -130,6 +131,7 @@ struct SermonCardView<Footer: View>: View {
             let text = Self.nonEmpty(await EsvClient.shared.text(for: osis))
             guard !Task.isCancelled else { return }
             verseText = text
+            if let text { KeptVerseTexts.save(text, for: osis) }
         }
         .task(id: ShareRequest(verseText: verseText, dark: colorScheme == .dark, id: card?.id)) {
             guard let card else { return }
@@ -343,7 +345,8 @@ struct SermonCardView<Footer: View>: View {
             // Sharing the sample is never counted (TKL-1167).
             .simultaneousGesture(TapGesture().onEnded { if !isSample { LoopCounter.record(.cardShared(kind: card.kind)) } })
         } else if let sermon = coverShareSermon, !sermon.cards.isEmpty {
-            let shareImages = sermon.shareImages(dark: colorScheme == .dark, verseText: bundledEsvText)
+            let shareImages = sermon.shareImages(dark: colorScheme == .dark,
+                                                verseText: StoredVerseTexts.shared?.lookup() ?? bundledEsvText)
             let renderer = SermonCardExport.renderer(for: shareImages)
             let images = shareImages.map { SermonCardExport(image: $0, renderer: renderer) }
             ShareLink(items: images, preview: { item in

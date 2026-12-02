@@ -265,6 +265,8 @@ final class ReviewModel {
         guard review.canFinish else { throw LordsDayReviewError.nothingToKeep }
         let kept = review.keptCards()
         try storeProvider().keepCards(kept, for: note)
+        // The widget reads verse texts from the App Group, never the network (TKL-1184).
+        if !note.isSample { Task { await KeptVerseTexts.save(for: kept) } }
         // The first-Sunday sample is a lesson, not a Sunday: it's never counted (TKL-1167).
         if !note.isSample { LoopCounter.record(.sermonKept(cardCount: kept.count)) }
         task?.cancel()
