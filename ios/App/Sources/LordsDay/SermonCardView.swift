@@ -72,7 +72,7 @@ struct SermonCardView<Footer: View>: View {
     var from: SermonFromLine?
     /// "The whole sermon": a resurfaced line's way to its sermon's cover.
     var onWholeSermon: (() -> Void)?
-    @State private var verseText: String?
+    @State private var verseTextState: VerseCardTextState
     @State private var shareImage: SermonShareImage?
     @Environment(\.colorScheme) private var colorScheme
 
@@ -88,8 +88,18 @@ struct SermonCardView<Footer: View>: View {
         self.footerOverride = footer()
         if case .card(let card) = page {
             // A kept card's saved text first (TKL-1184), so it shows offline and needs no fetch.
-            _verseText = State(initialValue: card.verseOsis.flatMap(storedOrBundledVerseText).flatMap(Self.nonEmpty))
+            _verseTextState = State(initialValue: VerseCardTextState(osis: card.verseOsis))
+        } else {
+            _verseTextState = State(initialValue: VerseCardTextState(osis: nil))
         }
+    }
+
+    private func localVerseText(for osis: String) -> String? {
+        isSample ? bundledEsvText(for: osis) : storedOrBundledVerseText(for: osis)
+    }
+
+    private var verseText: String? {
+        verseTextState.text(for: card?.verseOsis, lookup: localVerseText(for:))
     }
 
     private var p: QuoteCardPalette { LordsDayFeed.palette(palette, dark: colorScheme == .dark) }
@@ -122,18 +132,16 @@ struct SermonCardView<Footer: View>: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous))
         .task(id: VerseRequest(osis: card?.verseOsis, active: allowsNetwork)) {
-            guard verseText == nil, let osis = card?.verseOsis else { return }
+            verseTextState.sync(to: card?.verseOsis, lookup: localVerseText(for:))
+            guard verseTextState.text == nil, let osis = card?.verseOsis else { return }
             // The sample's verses are bundled; it never calls the network (TKL-1167).
-            guard allowsNetwork, FirstSundaySampleContent.fetchesVerseLive(isSample: isSample) else {
-                if isSample { verseText = Self.nonEmpty(bundledEsvText(for: osis)) }
-                return
-            }
+            guard allowsNetwork, FirstSundaySampleContent.fetchesVerseLive(isSample: isSample) else { return }
             let text = Self.nonEmpty(await EsvClient.shared.text(for: osis))
             guard !Task.isCancelled else { return }
-            verseText = text
+            verseTextState.applyFetched(text, for: osis)
             if let text { KeptVerseTexts.save(text, for: osis) }
         }
-        .task(id: ShareRequest(verseText: verseText, dark: colorScheme == .dark, id: card?.id)) {
+        .task(id: ShareRequest(card: card, verseText: verseText, dark: colorScheme == .dark)) {
             guard let card else { return }
             let verseText = verseText, dark = colorScheme == .dark
             let image = await Task.detached(priority: .userInitiated) { () -> SermonShareImage? in
@@ -146,7 +154,7 @@ struct SermonCardView<Footer: View>: View {
     }
 
     private struct VerseRequest: Equatable { let osis: String?; let active: Bool }
-    private struct ShareRequest: Equatable { let verseText: String?; let dark: Bool; let id: UUID? }
+    private struct ShareRequest: Equatable { let card: LordsDayFeedCard?; let verseText: String?; let dark: Bool }
 
     // MARK: binding
 

@@ -410,6 +410,11 @@ struct LordsDayTabView: View {
         }
         let drafted = shown.flatMap { try? LordsDayReview.load(noteId: $0.id) }?.cards.count
         Self.publishForWidget(pendingReview: shown?.id, cardCount: drafted.flatMap { $0 > 0 ? $0 : nil })
+        // Keep the newest real sermon's verse texts saved in the App Group after sync or edits (TKL-1209).
+        if let newest = reel.withoutSamples.sermons.first {
+            let cards = newest.cards
+            Task { await KeptVerseTexts.save(for: cards) }
+        }
         Task {
             let online = await NetworkConnectivity.shared.isOnline()
             offline = !online

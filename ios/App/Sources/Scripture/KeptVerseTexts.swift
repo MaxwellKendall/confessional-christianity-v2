@@ -9,9 +9,18 @@ enum KeptVerseTexts {
     /// Fetches and saves the text of every kept verse card the bundle doesn't hold, then
     /// redraws the Lord's Day widget. Offline, nothing is saved; the card view saves it later.
     static func save(for kept: [KeptCard]) async {
-        guard let store = StoredVerseTexts.shared else { return }
+        await save(osisList: StoredVerseTexts.osisToSave(for: kept))
+    }
+
+    /// Fetches and saves any unbundled verse texts for a kept sermon's feed cards (e.g. after sync, TKL-1209).
+    static func save(for cards: [LordsDayFeedCard]) async {
+        await save(osisList: StoredVerseTexts.osisToSave(for: cards))
+    }
+
+    private static func save(osisList: [String]) async {
+        guard let store = StoredVerseTexts.shared, !osisList.isEmpty else { return }
         var saved = false
-        for osis in StoredVerseTexts.osisToSave(for: kept) where store.text(for: osis) == nil {
+        for osis in osisList where store.text(for: osis) == nil {
             guard let text = await EsvClient.shared.text(for: osis) else { continue }
             store.save(text, for: osis)
             saved = true

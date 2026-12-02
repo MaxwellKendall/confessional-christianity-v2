@@ -111,6 +111,7 @@ struct JournalView: View {
     var focusesSearch = false
     var onDeleted: (UUID) -> Void = { _ in }
     @Query private var notes: [LordsDayNote]
+    @Query private var cards: [NoteCard]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var model: JournalModel?
@@ -152,6 +153,12 @@ struct JournalView: View {
             }
         }
         .onChange(of: Set(notes.filter { $0.deletedAt != nil }.map(\.id))) { _, _ in
+            model?.update(journal: Self.load(context: context))
+        }
+        .onChange(of: notes.map(\.updatedAt)) { _, _ in
+            model?.update(journal: Self.load(context: context))
+        }
+        .onChange(of: cards.map(\.updatedAt)) { _, _ in
             model?.update(journal: Self.load(context: context))
         }
         .task {

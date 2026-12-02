@@ -47,6 +47,11 @@ public struct JournalCard: Equatable, Sendable {
 
     /// A verse card's bundled ESV text, readable offline; nil when it isn't bundled.
     public var bundledVerseText: String? { verseOsis.flatMap(bundledEsvText(for:)) }
+
+    /// A verse card's saved or bundled ESV text, readable offline; nil when neither has it (TKL-1209).
+    public func verseText(using lookup: (String) -> String? = storedOrBundledVerseText(for:)) -> String? {
+        verseOsis.flatMap(lookup).flatMap(normalizedNoteField)
+    }
 }
 
 public struct JournalEntry: Identifiable, Equatable, Sendable {

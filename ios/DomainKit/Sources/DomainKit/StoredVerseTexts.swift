@@ -56,9 +56,67 @@ public struct StoredVerseTexts: Sendable {
             return osis
         }
     }
+
+    /// The feed cards whose text the bundle doesn't have, as OSIS, once each, in order (TKL-1209).
+    public static func osisToSave(for cards: [LordsDayFeedCard]) -> [String] {
+        var seen = Set<String>()
+        return cards.compactMap { card -> String? in
+            guard card.kind == .verse, let osis = card.verseOsis, bundledEsvText(for: osis) == nil,
+                  seen.insert(osis).inserted else { return nil }
+            return osis
+        }
+    }
 }
 
 /// A verse's text from the App Group's saved texts, else the bundle (TKL-1184).
 public func storedOrBundledVerseText(for osis: String) -> String? {
     StoredVerseTexts.shared?.text(for: osis) ?? bundledEsvText(for: osis)
+}
+
+/// Tracks a verse card's loaded text alongside the OSIS passage it belongs to,
+/// so editing a kept verse card to a new passage never leaves the previous passage's
+/// text on screen (TKL-1209).
+public struct VerseCardTextState: Equatable, Sendable {
+    public private(set) var osis: String?
+    public private(set) var text: String?
+
+    public init(osis: String?, lookup: (String) -> String? = storedOrBundledVerseText(for:)) {
+        self.osis = osis
+        self.text = Self.nonEmpty(osis.flatMap(lookup))
+    }
+
+    /// The text to display right now for `currentOsis`. If the card was edited to a new
+    /// passage, never returns the previous passage's text; falls back synchronously to
+    /// stored/bundled text for `currentOsis` until a live fetch finishes.
+    public func text(for currentOsis: String?, lookup: (String) -> String? = storedOrBundledVerseText(for:)) -> String? {
+        if currentOsis == osis { return text }
+        return Self.nonEmpty(currentOsis.flatMap(lookup))
+    }
+
+    /// Whether `currentOsis` still needs a live network fetch.
+    public func needsFetch(for currentOsis: String?, lookup: (String) -> String? = storedOrBundledVerseText(for:)) -> Bool {
+        guard let currentOsis else { return false }
+        return text(for: currentOsis, lookup: lookup) == nil
+    }
+
+    /// Brings state in step with `currentOsis` from local storage before deciding to fetch.
+    public mutating func sync(to currentOsis: String?, lookup: (String) -> String? = storedOrBundledVerseText(for:)) {
+        if osis != currentOsis {
+            osis = currentOsis
+            text = Self.nonEmpty(currentOsis.flatMap(lookup))
+        } else if text == nil {
+            text = Self.nonEmpty(currentOsis.flatMap(lookup))
+        }
+    }
+
+    /// Records the result of a live fetch for `fetchedOsis`.
+    public mutating func applyFetched(_ fetched: String?, for fetchedOsis: String) {
+        osis = fetchedOsis
+        text = Self.nonEmpty(fetched)
+    }
+
+    private static func nonEmpty(_ s: String?) -> String? {
+        guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
 }

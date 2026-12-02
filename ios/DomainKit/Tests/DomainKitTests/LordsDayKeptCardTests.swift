@@ -271,6 +271,117 @@ struct LordsDayKeptCardTests {
         try store.removeNote(note, captureRoot: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         #expect(try LordsDayReel(store: store, today: stamp(0)).sermons.isEmpty)
     }
+
+    // MARK: Verse card edit (TKL-1209)
+
+    @Test("editing a kept verse card from Romans 8:28 to Romans 8:37 updates citation and verse text everywhere")
+    func editKeptVerseCardUpdatesEverySurface() throws {
+        let ctx = try makeContext()
+        var now = stamp(10)
+        let store = LordsDayStore(context: ctx, syncSubject: subject, now: { now })
+        let rom28 = "And we know that for those who love God all things work together for good, for those who are called according to his purpose."
+        let rom37 = "No, in all these things we are more than conquerors through him who loved us."
+        let texts = StoredVerseTexts(url: FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("VerseTexts.json"))
+        texts.save(rom28, for: "Rom.8.28")
+
+        let note = LordsDayNote(serviceDate: stamp(0), passageRef: "Romans 8:28-39", sermonTitle: "More Than Conquerors",
+                                preacher: "Rev. Smith", createdAt: stamp(0), updatedAt: stamp(0))
+        try store.save(note)
+        try store.keepCards([
+            KeptCard(kind: .verse, body: "", verseRef: "Rom.8.28", attribution: nil, editedByUser: false),
+        ], for: note)
+        let keptCard = try #require(try store.cards(for: note).first)
+        let beforeReel = try LordsDayReel(store: store, today: stamp(0))
+        let beforeFeedCard = try #require(beforeReel.sermons.first?.card(atPage: 1))
+        #expect(beforeFeedCard.reference == "Romans 8:28")
+        #expect(beforeFeedCard.verseOsis == "Rom.8.28")
+        let beforePNG = try #require(beforeFeedCard.sharePNG(verseText: rom28, dark: false))
+
+        // The card view has Romans 8:28 loaded in memory.
+        var cardText = VerseCardTextState(osis: beforeFeedCard.verseOsis, lookup: texts.lookup())
+        #expect(cardText.text(for: "Rom.8.28", lookup: texts.lookup()) == rom28)
+
+        // Edit the kept verse card to Romans 8:37.
+        now = stamp(20)
+        let editedKept = KeptCard(kind: .verse, body: "", verseRef: "Rom.8.37", attribution: nil, editedByUser: true)
+        try store.editCard(keptCard, to: editedKept)
+
+        // Immediately after the edit (before Rom.8.37 is fetched), the view state must never show Rom.8.28's text.
+        #expect(cardText.text(for: "Rom.8.37", lookup: texts.lookup()) == nil)
+        #expect(cardText.needsFetch(for: "Rom.8.37", lookup: texts.lookup()))
+        #expect(StoredVerseTexts.osisToSave(for: [editedKept]) == ["Rom.8.37"])
+
+        // Once Romans 8:37 is fetched and saved for the App Group, every surface shows Romans 8:37 and its text.
+        cardText.sync(to: "Rom.8.37", lookup: texts.lookup())
+        cardText.applyFetched(rom37, for: "Rom.8.37")
+        texts.save(rom37, for: "Rom.8.37")
+        #expect(cardText.text(for: "Rom.8.37", lookup: texts.lookup()) == rom37)
+        #expect(!cardText.needsFetch(for: "Rom.8.37", lookup: texts.lookup()))
+
+        // 1. Reel
+        let afterReel = try LordsDayReel(store: store, today: stamp(0))
+        let afterFeedCard = try #require(afterReel.sermons.first?.card(atPage: 1))
+        #expect(afterFeedCard.reference == "Romans 8:37")
+        #expect(afterFeedCard.verseOsis == "Rom.8.37")
+
+        // 2. Journal sermon page
+        let journal = try LordsDayJournal(store: store)
+        let entry = try #require(journal.entry(id: note.id))
+        #expect(entry.keyVerse?.readableReference == "Romans 8:37")
+        #expect(entry.keyVerse?.verseText(using: texts.lookup()) == rom37)
+        #expect(entry.references == ["Romans 8:28-39", "Romans 8:37"])
+        #expect(!entry.references.contains("Romans 8:28"))
+
+        // 3. Shared image and share text
+        let quoteContent = afterFeedCard.quoteCardContent(verseText: rom37)
+        #expect(quoteContent.attribution.passage == "Romans 8:37")
+        #expect(afterFeedCard.shareText(verseText: rom37) == "\(rom37)\n\n— Romans 8:37 (ESV)")
+        let afterPNG = try #require(afterFeedCard.sharePNG(verseText: rom37, dark: false))
+        #expect(afterPNG != beforePNG)
+        let coverExports = try #require(afterReel.sermons.first?.shareImages(dark: false, verseText: texts.lookup()))
+        #expect(coverExports.map(\.missingVerseOsis) == [nil])
+
+        // 4. Lord's Day widget
+        let timeline = try LordsDayWidgetTimeline(store: store, pendingReview: nil, verseText: texts.lookup(), now: stamp(0))
+        let widgetEntry = try #require(timeline.entries.first)
+        #expect(widgetEntry.card?.reference == "Romans 8:37")
+        #expect(widgetEntry.verseText == rom37)
+        let face = try #require(LordsDayWidgetCardFace(entry: widgetEntry))
+        #expect(face.reference == "Romans 8:37")
+        #expect([face.lead, face.text].compactMap { $0 }.joined(separator: " ") == rom37)
+    }
+
+    @Test("editing a kept verse card from Romans 8:28 to Romans 8:37 syncs to a second device")
+    func editKeptVerseCardSyncsToSecondDevice() async throws {
+        let server = FakeCardServer()
+        let ctx1 = try makeContext(), ctx2 = try makeContext()
+        var now = stamp(1)
+        let store1 = LordsDayStore(context: ctx1, syncSubject: subject, now: { now })
+        let store2 = LordsDayStore(context: ctx2, syncSubject: subject, now: { now })
+        let engine1 = SyncEngine(context: ctx1, transport: server, tables: LordsDaySyncAdapters.all(), subject: subject)
+        let engine2 = SyncEngine(context: ctx2, transport: server, tables: LordsDaySyncAdapters.all(), subject: subject)
+        let (note, cards) = try keptSermon(store1)
+        try await engine1.sync()
+        try await engine2.sync()
+
+        let beforeOn2 = try LordsDayReel(store: store2, today: stamp(0))
+        #expect(beforeOn2.sermons.first?.card(atPage: 3)?.reference == "Romans 8:28")
+
+        now = stamp(30)
+        try store1.editCard(cards[2], to: KeptCard(kind: .verse, body: "", verseRef: "Rom.8.37", attribution: nil, editedByUser: true))
+        try await engine1.sync()
+        try await engine2.sync()
+
+        let afterReelOn2 = try LordsDayReel(store: store2, today: stamp(0))
+        #expect(afterReelOn2.sermons.first?.card(atPage: 3)?.reference == "Romans 8:37")
+        #expect(afterReelOn2.sermons.first?.card(atPage: 3)?.verseOsis == "Rom.8.37")
+        let afterJournalOn2 = try LordsDayJournal(store: store2)
+        #expect(afterJournalOn2.entry(id: note.id)?.keyVerse?.readableReference == "Romans 8:37")
+        let afterWidgetOn2 = try LordsDayWidgetTimeline(store: store2, pendingReview: nil, now: stamp(0))
+        #expect(afterWidgetOn2.entries.last?.card?.reference == "Romans 8:37")
+    }
 }
 
 /// A minimal shared server: last write wins per row, every device sees every row.

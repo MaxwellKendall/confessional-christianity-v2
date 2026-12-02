@@ -155,7 +155,10 @@ struct LordsDayReelView: View {
             KeptCardEditSheet(edit: edit) { kept in
                 let store = sync.lordsDayStore(in: context)
                 guard let card = try store.card(id: edit.id) else { return }
+                let isSample = (try? store.note(id: card.noteId)?.isSample) ?? false
                 try store.editCard(card, to: kept)
+                // Save an edited verse card's text to the App Group for the widget and cover share (TKL-1209).
+                if !isSample, kept.kind == .verse { Task { await KeptVerseTexts.save(for: [kept]) } }
                 onChanged()
             }
         }
@@ -221,7 +224,9 @@ struct LordsDayReelView: View {
                 let store = sync.lordsDayStore(in: context)
                 // Removed while it redrafted: nothing to replace.
                 guard let card = try store.card(id: id) else { return }
+                let isSample = (try? store.note(id: card.noteId)?.isSample) ?? false
                 try store.editCard(card, to: kept)
+                if !isSample, kept.kind == .verse { Task { await KeptVerseTexts.save(for: [kept]) } }
                 onChanged()
             } catch {
                 redraftFailure = (error as? CardsGeneratorError) ?? .failed

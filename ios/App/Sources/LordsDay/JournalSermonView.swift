@@ -184,10 +184,11 @@ struct JournalSermonView: View {
             }
             .padding(.top, 14)
             if let verse = entry.keyVerse {
+                let text = verse.verseText()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verse.bundledVerseText ?? verse.readableReference ?? "").font(.ccBody(16)).lineSpacing(3).foregroundStyle(Color.ccInk)
+                    Text(text ?? verse.readableReference ?? "").font(.ccBody(16)).lineSpacing(3).foregroundStyle(Color.ccInk)
                         .fixedSize(horizontal: false, vertical: true)
-                    if verse.bundledVerseText != nil, let ref = verse.readableReference { Text(ref).chapelCaps() }
+                    if text != nil, let ref = verse.readableReference { Text(ref).chapelCaps() }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -257,7 +258,7 @@ private struct JournalMiniCard: View {
     let passage: String?
 
     var body: some View {
-        let text = card.kind == .verse ? (card.bundledVerseText ?? card.readableReference ?? "") : card.body
+        let text = card.kind == .verse ? (card.verseText() ?? card.readableReference ?? "") : card.body
         let label = card.kind == .verse ? (card.readableReference ?? "") : card.kind == .quote ? (card.attribution ?? passage ?? "") : (passage ?? "")
         VStack(alignment: .leading, spacing: 8) {
             (Text(String(text.prefix(1))).font(.ccDisplay(17)) + Text(String(text.dropFirst())).font(.ccBody(10.5)))
