@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
 import {
@@ -364,6 +365,12 @@ export function AccountClient({ config }: AccountClientProps) {
 
           <p className="mt-5 text-center text-[13px] italic leading-relaxed text-ink-2">
             This is the same account you use in the Confessional Christianity iOS app.
+          </p>
+
+          <p className="mt-3 text-center text-[13px] italic text-ink-2">
+            <Link href="/me" className="dotted-link text-ink" data-testid="account-library-link">
+              See your children and kept sermons
+            </Link>
           </p>
 
           <div className="mt-6">
