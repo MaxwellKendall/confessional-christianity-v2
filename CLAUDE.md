@@ -118,6 +118,11 @@ Never commit in the main checkout: it often holds Maxwell's uncommitted work on 
   in `ios/App`, builds Release (`--configuration Debug` for the dev Cognito pool), installs, records each successful
   install with its configuration in the shared git directory, and puts back anything the build changed (with a warning
   that main's committed project lags `project.yml`). Add `--dry-run` to print the plan without building or installing.
+- **Subscriptions (Plus):** `appstore/subscriptions.json` is the catalog; `npm run subscriptions -- --dry-run` compares it with
+  App Store Connect ("No changes." when they match), and without `--dry-run` it writes the difference from a clean `origin/main`
+  (never deletes; `--screenshots` also uploads review screenshots). The code is `@studio/appstore`, vendored at
+  `packages/studio-appstore` from studio-platform (TKL-1180): don't edit the copy (`scripts/ios/subscriptions.test.mjs` fails);
+  change it in `studio-platform/packages/appstore` and re-vendor with its `npm run vendor -- <this repo>/packages/studio-appstore`.
 - **iOS:** `npm run ios:release` (`scripts/ios/release.mjs`, TKL-814) from a worktree of `origin/main`. It reads every build
   ever uploaded from App Store Connect, sets `CURRENT_PROJECT_VERSION` in `ios/App/project.yml` to one above the highest (local
   or uploaded), runs `xcodegen generate`, `xcodebuild archive`, `-exportArchive -allowProvisioningUpdates` to a local `.ipa`,

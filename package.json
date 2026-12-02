@@ -15,6 +15,7 @@
     "ios:sync-content": "node scripts/ios/sync-content.mjs",
     "ios:sync-esv-text": "node scripts/ios/sync-esv-text.mjs",
     "ios:release": "node scripts/ios/release.mjs",
+    "subscriptions": "node scripts/ios/subscriptions.mjs",
     "eval:cards": "vitest run --config evals/vitest.config.ts",
     "device-install": "node scripts/ios/device-install.mjs",
     "check:removed-refs": "node scripts/checks/removed-refs.mjs"
