@@ -1,0 +1,269 @@
+{
+  "cases" : [
+    {
+      "catechismId" : "WSC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "40a8742b-0481-50b1-9b1c-526c0d925de0",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "92dad86b-8aac-5115-b9e6-6bdc765c9735",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 1,
+      "rowId" : "9773900d-0e51-5232-ad40-9d71f40cdd57",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 12,
+      "rowId" : "c3200a66-19bb-50f0-b2d1-68fee951a8e4",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 107,
+      "rowId" : "2d7cb884-10b5-5de0-9330-43ed425fd18d",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "9e4404bf-f6f4-52ea-9250-e0e85119ecb8",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "fa78ebde-1569-5286-9d7a-0958a0a73db1",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 1,
+      "rowId" : "5a04e592-8b15-505f-a731-5847fd68a5bc",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 12,
+      "rowId" : "dcc9826b-dc6a-5e3b-be17-272823d48539",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 107,
+      "rowId" : "dc11bee4-45b7-56bd-b5be-ddd84582dba5",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "db462531-02a3-55ee-b4bd-8e4039db4326",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "e5b954e2-5573-5564-9bd3-b15c6a3632b4",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 1,
+      "rowId" : "d222eafe-9b73-5a7f-a4ed-64fe3027fc34",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 12,
+      "rowId" : "748a5051-e84b-5202-8bfc-8437be1301d8",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 107,
+      "rowId" : "7c58c1a0-2c25-52dd-af82-84d163722e76",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "ebdc102e-1389-5134-b473-3d40fda2f808",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "rowId" : "f24a602a-7b1b-590d-8662-146a3cbf97fa",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 1,
+      "rowId" : "73b9d7ff-694c-518f-8803-65dfd4399591",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 12,
+      "rowId" : "deec3211-e665-527a-a165-532e8c4865e8",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "2f1c7a52-9d3e-4b8a-a1c4-6e5d2b7f9a10",
+      "question" : 107,
+      "rowId" : "f219c980-a705-5189-883d-89f38eb11351",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "098faaae-9157-55aa-8946-81e10406f3cf",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "142d68c1-8c88-5501-ada7-363911b93cfa",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 1,
+      "rowId" : "d979d318-ddf5-512a-b217-13dafaea58ef",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 12,
+      "rowId" : "b4c2aa8e-9f56-5a51-a1fb-49cf5962982e",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WSC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 107,
+      "rowId" : "02bbdb70-460a-5230-9893-cb44b17c5860",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "7842745f-e1b1-5f31-9d22-54afe37a70a7",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "1d9416cb-734d-554f-8011-8758a081c643",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 1,
+      "rowId" : "f98d6d27-4b48-56b6-98a4-ec934c108f04",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 12,
+      "rowId" : "28b9adbd-997b-5ea9-9605-3ae9aa0b9c5d",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "CFYC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 107,
+      "rowId" : "0967825d-b1fb-5d7c-9135-f102a116cd24",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "ab371d4d-24b0-57c5-ac33-4c1b2d8512f1",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "4355776d-8f07-54d8-b979-f13576767407",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 1,
+      "rowId" : "b762cc67-ad45-532e-b7f9-f03a0bb4bb3e",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 12,
+      "rowId" : "f25d9118-d50a-5059-a495-be852f8cdf5b",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "WLC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 107,
+      "rowId" : "9193daa6-c522-5019-9b46-c16115b139c0",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "2a4aabb9-838b-5364-bb8b-70e44fbd0733",
+      "table" : "catechism_assignments"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "rowId" : "9a26a701-3206-5422-abe0-cd7cfa773861",
+      "table" : "catechism_pacing"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 1,
+      "rowId" : "35f4151e-0b2f-5dbe-bf46-ea32028d6928",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 12,
+      "rowId" : "7d33d4bc-8fa7-5062-b957-395531469ed3",
+      "table" : "catechism_milestones"
+    },
+    {
+      "catechismId" : "HC",
+      "childId" : "00000000-0000-4000-8000-000000000001",
+      "question" : 107,
+      "rowId" : "e34456e9-d889-53a0-a1ba-0af3b0ccc963",
+      "table" : "catechism_milestones"
+    }
+  ],
+  "note" : "Generated by ios\/DomainKit SyncRowIdFixtureTests (SYNC_ROW_ID_RECORD=1 swift test). Do not edit by hand."
+}

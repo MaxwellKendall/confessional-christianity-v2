@@ -1,6 +1,6 @@
-// Read-only client for the AppSync sync store (infra/SYNC.md, TKL-1190).
-// The browser calls AppSync directly with the signed-in person's Cognito ID
-// token; there is no Next.js proxy. Writes (pushSync) come in later passes.
+// Client for the AppSync sync store (infra/SYNC.md): pull (TKL-1190) and push
+// (TKL-1192). The browser calls AppSync directly with the signed-in person's
+// Cognito ID token; there is no Next.js proxy.
 
 export type SyncTable =
   | 'children'
@@ -57,18 +57,28 @@ const PULL_QUERY = `query PullSync($table: String!, $after: String!, $limit: Int
   }
 }`;
 
-interface GraphQLEnvelope {
-  data?: { pullSync?: SyncRecord[] | null } | null;
+export interface GraphQLEnvelope<T = { pullSync?: SyncRecord[] | null }> {
+  data?: T | null;
   errors?: Array<{ message?: string; errorType?: string }>;
 }
 
-const isUnauthorized = (body: GraphQLEnvelope | null) =>
+const isUnauthorized = (body: GraphQLEnvelope<unknown> | null) =>
   !!body?.errors?.some((e) => e.errorType === 'UnauthorizedException');
 
-async function graphql(
-  opts: Required<Pick<PullOptions, 'url' | 'token'>> & { fetchImpl: typeof fetch },
+export interface GraphQLContext {
+  url: string;
+  token: TokenProvider;
+  fetchImpl: typeof fetch;
+  /** What failed, for messages: "Your library could not be loaded", "Your change could not be saved". */
+  failure?: string;
+}
+
+export async function graphql<T = { pullSync?: SyncRecord[] | null }>(
+  opts: GraphQLContext,
   variables: Record<string, unknown>,
-): Promise<GraphQLEnvelope> {
+  query: string = PULL_QUERY,
+): Promise<GraphQLEnvelope<T>> {
+  const failure = opts.failure ?? 'Your library could not be loaded';
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await opts.token(attempt > 0);
     if (!token) throw new SyncError('unauthenticated', 'You are signed out.');
@@ -81,15 +91,15 @@ async function graphql(
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json', Authorization: token },
-        body: JSON.stringify({ query: PULL_QUERY, variables }),
+        body: JSON.stringify({ query, variables }),
       });
     } catch {
       throw new SyncError('failed', 'Could not reach your library. Check your connection.');
     }
 
-    let body: GraphQLEnvelope | null = null;
+    let body: GraphQLEnvelope<T> | null = null;
     try {
-      body = (await response.json()) as GraphQLEnvelope;
+      body = (await response.json()) as GraphQLEnvelope<T>;
     } catch {
       body = null;
     }
@@ -100,10 +110,10 @@ async function graphql(
       throw new SyncError('unauthenticated', 'Your sign-in has expired. Sign in again.');
     }
     if (!response.ok) {
-      throw new SyncError('failed', `Your library could not be loaded (${response.status}).`);
+      throw new SyncError('failed', `${failure} (${response.status}).`);
     }
     if (!body || (body.errors && body.errors.length > 0)) {
-      throw new SyncError('failed', body?.errors?.[0]?.message || 'Your library could not be loaded.');
+      throw new SyncError('failed', body?.errors?.[0]?.message || `${failure}.`);
     }
     return body;
   }
