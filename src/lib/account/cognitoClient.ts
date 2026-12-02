@@ -322,6 +322,18 @@ export async function verifyCode(
   };
 }
 
+/**
+ * Fired on `window` whenever this tab saves or clears a session, so the site
+ * header can switch between its signed-in and signed-out nav (TKL-1208).
+ * Other tabs hear about it through the `storage` event.
+ */
+export const SESSION_CHANGE_EVENT = 'cc-account-session';
+
+const notifySessionChange = () => {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+};
+
 export const saveSession = (
   config: PublicCognitoConfig,
   session: StoredSession,
@@ -332,6 +344,7 @@ export const saveSession = (
   } catch {
     // Storage may be unavailable in restricted browsing contexts.
   }
+  notifySessionChange();
 };
 
 export const loadSession = (
@@ -370,6 +383,22 @@ export const clearSession = (
   } catch {
     // Ignore storage errors.
   }
+  notifySessionChange();
+};
+
+/**
+ * The person in this browser's stored session, without any network call: the
+ * header's signed-in check (TKL-1208). An expired ID token still counts while
+ * the session is stored, since pages refresh it on load and clear it if the
+ * refresh fails (which fires SESSION_CHANGE_EVENT).
+ */
+export const storedUser = (
+  config: PublicCognitoConfig | null,
+  storage: CognitoStorage = window.localStorage,
+): AccountUser | null => {
+  if (!config) return null;
+  const session = loadSession(config, storage);
+  return session ? userFromIdToken(session.idToken) : null;
 };
 
 export async function restoreSession(

@@ -1,32 +1,10 @@
-import Link from 'next/link';
+import { publicCognitoConfig } from '@/lib/account/config';
 
-import { SearchIcon } from './SearchIcon';
+import { SiteHeaderClient } from './SiteHeaderClient';
 
-// Primary nav: wordmark, small-caps text links (Library · Resources), search
-// icon. Catechisms and Devotions left with TKL-856. No per-child switcher
-// lives here (§5.5). Sized for the phone frame at the base scale, stepping
-// up with the full-bleed shell on wider screens.
+// The site header (TKL-1208). Without account config it is always the
+// signed-out header; with it, the browser shows the signed-in nav when this
+// browser holds a session. The markup is SiteHeaderView.
 export function SiteHeader() {
-  return (
-    <header className="border-b border-line px-5 pt-4 pb-3.5 text-center sm:px-10 sm:pt-6 sm:pb-5">
-      <div className="flex items-center justify-between">
-        {/* spacer balancing the search icon so the wordmark stays centered */}
-        <span className="w-[22px]" aria-hidden="true" />
-        <Link
-          href="/"
-          className="site-wordmark text-ink no-underline"
-        >
-          Confessional Christianity
-        </Link>
-        <Link href="/search" aria-label="Search" className="p-1 text-ink">
-          <SearchIcon />
-        </Link>
-      </div>
-      <nav className="mt-3 flex justify-center gap-[22px] label-caps text-[9.5px] tracking-[0.1em] text-ink-3 sm:mt-4 sm:gap-9 sm:text-[11.5px]">
-        <Link href="/library" className="text-ink no-underline">Library</Link>
-        <Link href="/reflections" className="text-ink-3 no-underline">Resources</Link>
-        <Link href="/account" className="text-ink-3 no-underline">Account</Link>
-      </nav>
-    </header>
-  );
+  return <SiteHeaderClient config={publicCognitoConfig()} />;
 }
