@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { ProofTexts } from '@/components/ProofTexts';
-import { entryPageLabel, entryQuoteSegments, proofTextGroups } from '@/lib/entryDisplay';
+import { entryHeading, entryPageLabel, entryQuoteSegments, proofTextGroups } from '@/lib/entryDisplay';
 import { entryMetaDescription, entryMetaTitle } from '@/lib/entryMeta';
 import { getAllEntryParams, getEntryPage } from '@/lib/library';
 import { loadConfessionContent } from '@/lib/confessionContent';
@@ -48,6 +48,7 @@ export default async function EntryPage({ params }: { params: Promise<Params> })
 
   const content = await loadConfessionContent(confession);
   const label = entryPageLabel(page.item, content?.contentById);
+  const heading = entryHeading(page.item, content?.contentById);
   const quoteLines = entryQuoteSegments(page.item);
   const proofTexts = proofTextGroups(page.item);
   const reflection = await getReflectionByEntryId(page.item.id);
@@ -64,6 +65,9 @@ export default async function EntryPage({ params }: { params: Promise<Params> })
 
       <div className="px-11 pt-5 text-center">
         <div className="label-caps mb-4 text-[9.5px] text-ink-3">{label}</div>
+        {heading && (
+          <h2 className="-mt-2 mb-4 text-center text-ink [font:var(--cc-type-h2)]">{heading}</h2>
+        )}
         <blockquote className="m-0 font-body text-[17px] italic leading-[1.55] text-ink">
           {quoteLines.map((segments, i) => (
             <span key={i}>

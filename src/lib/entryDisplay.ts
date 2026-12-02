@@ -31,6 +31,26 @@ export const entryPageLabel = (entry: ConfessionEntry, contentById?: ContentById
   return head;
 };
 
+const titleAfterHead = (title?: string): string | undefined => {
+  const colon = title?.indexOf(':') ?? -1;
+  if (!title || colon < 0) return undefined;
+  const rest = title.slice(colon + 1).trim();
+  return rest || undefined;
+};
+
+// The chapter title shown under the label, mirroring DomainKit's entryHeading
+// (TKL-952): none for Q&A entries, the entry's own title after its colon,
+// else its parent's ("Of God, and of the Holy Trinity" for WCoF 2.1).
+export const entryHeading = (
+  entry: ConfessionEntry,
+  contentById?: ContentById,
+): string | undefined => {
+  if (QUESTION_PREFIX.test(entry.title ?? '')) return undefined;
+  const own = titleAfterHead(entry.title);
+  if (own) return own;
+  return titleAfterHead(contentById?.[entry.parent.replace(/-(articles|rejections)$/, '')]?.title);
+};
+
 // The entry's reading text. Q&A entries render as question + answer lines;
 // footnote markers are stripped for display (proof texts render separately).
 export const entryQuoteLines = (entry: ConfessionEntry): string[] => {
