@@ -113,8 +113,11 @@ Never commit in the main checkout: it often holds Maxwell's uncommitted work on 
 ## Deploy
 - **Web:** Vercel serves https://confessionalchristianity.com (`server: Vercel`). A push to `main` deploys to production by itself (Vercel git integration; confirmed 2026-11-30: production deploy `dpl_HoDFPBtuEZD2xMYNuMaXViCkcmSy` carries `githubCommitSha` eef3335, source `git`). Post-deploy: `/`, `/library`, `/search` return 200.
 - **Maxwell's iPhone 17 Pro:** install **only when he asks** (never after every landing; routine builds reach him on TestFlight), and only with `npm run device-install -- --device 00008150-001035213A44C01C`.
-  Run it from a clean checkout of landed code. It builds Release and records each successful install in the
-  shared git directory. Add `--dry-run` to print the plan without building or installing.
+  The dispatcher never installs on the phone (`dispatcher.syncBeforeBuild.repos` is null for this repo in
+  `~/dev/factory/factory.config.json`, TKL-1013). Run it from a clean checkout of landed code. It runs `xcodegen generate`
+  in `ios/App`, builds Release (`--configuration Debug` for the dev Cognito pool), installs, records each successful
+  install with its configuration in the shared git directory, and puts back anything the build changed (with a warning
+  that main's committed project lags `project.yml`). Add `--dry-run` to print the plan without building or installing.
 - **iOS:** `npm run ios:release` (`scripts/ios/release.mjs`, TKL-814) from a worktree of `origin/main`. It reads every build
   ever uploaded from App Store Connect, sets `CURRENT_PROJECT_VERSION` in `ios/App/project.yml` to one above the highest (local
   or uploaded), runs `xcodegen generate`, `xcodebuild archive`, `-exportArchive -allowProvisioningUpdates` to a local `.ipa`,

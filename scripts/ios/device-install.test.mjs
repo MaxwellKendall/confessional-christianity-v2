@@ -110,15 +110,17 @@ test("refuses a dirty landed checkout", () => {
   expect(calls).toEqual([]);
 });
 
-test("builds the Release app and records each successful device install", { timeout: 30_000 }, () => {
+test("regenerates the project, then builds the Release app and records each successful device install", { timeout: 30_000 }, () => {
   commitOutputs("prod");
   expect(install("--device", "PHONE")).toBe(0);
   const appDir = join(git("rev-parse", "--show-toplevel"), "ios/App");
-  expect(calls[0]).toEqual(["xcodebuild", expect.arrayContaining([
+  expect(calls.map(([command]) => command)).toEqual(["xcodegen", "xcodebuild", "xcrun"]);
+  expect(calls[0]).toEqual(["xcodegen", ["generate"], appDir]);
+  expect(calls[1]).toEqual(["xcodebuild", expect.arrayContaining([
     "-scheme", "ConfessionalChristianity", "-configuration", "Release",
     "-destination", "generic/platform=iOS",
   ]), appDir]);
-  expect(calls[1]).toEqual(["xcrun", [
+  expect(calls[2]).toEqual(["xcrun", [
     "devicectl", "device", "install", "app", "--device", "PHONE",
     expect.stringMatching(/Release-iphoneos\/ConfessionalChristianity\.app$/),
   ], appDir]);
@@ -133,8 +135,8 @@ test("builds the Release app and records each successful device install", { time
 test("--configuration Debug builds, installs and records the Debug app using amplify_outputs.dev.json", { timeout: 30_000 }, () => {
   commitOutputs("dev");
   expect(install("--device", "PHONE", "--configuration", "Debug")).toBe(0);
-  expect(calls[0][1]).toEqual(expect.arrayContaining(["-configuration", "Debug"]));
-  expect(calls[1][1].at(-1)).toMatch(/Debug-iphoneos\/ConfessionalChristianity\.app$/);
+  expect(calls[1][1]).toEqual(expect.arrayContaining(["-configuration", "Debug"]));
+  expect(calls[2][1].at(-1)).toMatch(/Debug-iphoneos\/ConfessionalChristianity\.app$/);
   expect(record().PHONE.configuration).toBe("Debug");
 });
 
@@ -150,6 +152,62 @@ test("rejects an unknown configuration before building", () => {
   expect(install("--device", "PHONE", "--configuration", "Profile")).toBe(1);
   expect(log).toHaveBeenCalledWith(expect.stringMatching(/Release or Debug/));
   expect(calls).toEqual([]);
+});
+
+// The committed .xcodeproj can lag project.yml; xcodegen regenerates it. Whatever the
+// regeneration or build changes is reported and put back, so the checkout stays clean.
+function commitProject() {
+  const project = join(root, "ios/App/ConfessionalChristianity.xcodeproj");
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(root, "ios/App/project.yml"), "name: ConfessionalChristianity\n");
+  writeFileSync(join(project, "project.pbxproj"), "committed\n");
+  git("add", ".");
+  git("commit", "-qm", "project");
+  return project;
+}
+
+test("a regeneration that changes the project is reported and leaves the tree as it found it", { timeout: 30_000 }, () => {
+  commitOutputs("prod");
+  const project = commitProject();
+  expect(run(["--device", "PHONE"], {
+    cwd: join(root, "ios/App"),
+    log,
+    exec: (command, argv, cwd) => {
+      calls.push([command, argv, cwd]);
+      if (command === "xcodegen") {
+        writeFileSync(join(project, "project.pbxproj"), "regenerated\n");
+        writeFileSync(join(project, "new-file"), "");
+      }
+      if (command === "xcodebuild") fakeBuild(argv);
+    },
+  })).toBe(0);
+  expect(calls.map(([command]) => command)).toEqual(["xcodegen", "xcodebuild", "xcrun"]);
+  expect(log).toHaveBeenCalledWith(expect.stringMatching(/WARNING.*project\.pbxproj.*xcodegen generate.*commit/s));
+  expect(git("status", "--porcelain", "--untracked-files=all")).toBe("");
+  expect(readFileSync(join(project, "project.pbxproj"), "utf8")).toBe("committed\n");
+  expect(record().PHONE.configuration).toBe("Release");
+});
+
+test("a regeneration that changes nothing logs no warning", { timeout: 30_000 }, () => {
+  commitOutputs("prod");
+  commitProject();
+  expect(install("--device", "PHONE")).toBe(0);
+  expect(log).not.toHaveBeenCalledWith(expect.stringMatching(/WARNING/));
+});
+
+test("restores the tree even when the build fails after regenerating", { timeout: 30_000 }, () => {
+  commitOutputs("prod");
+  const project = commitProject();
+  expect(run(["--device", "PHONE"], {
+    cwd: root,
+    log,
+    exec: (command) => {
+      if (command === "xcodegen") writeFileSync(join(project, "project.pbxproj"), "regenerated\n");
+      if (command === "xcodebuild") throw new Error("build failed");
+    },
+  })).toBe(1);
+  expect(git("status", "--porcelain", "--untracked-files=all")).toBe("");
+  expect(record).toThrow(/ENOENT/);
 });
 
 test("a failed install leaves the record alone and can be retried", { timeout: 30_000 }, () => {
@@ -170,7 +228,7 @@ test("refuses to install a built app that lacks the configuration's amplify_outp
   commitOutputs("prod");
   expect(run(["--device", "PHONE"], { cwd: root, log, exec: execWith({ bundle: null }) })).toBe(2);
   expect(log).toHaveBeenCalledWith(expect.stringMatching(/refused.*built app.*amplify_outputs\.prod\.json.*xcodegen/i));
-  expect(calls.map(([command]) => command)).toEqual(["xcodebuild"]);
+  expect(calls.map(([command]) => command)).toEqual(["xcodegen", "xcodebuild"]);
   expect(record).toThrow(/ENOENT/);
 });
 
@@ -179,7 +237,7 @@ test("refuses to install a built app whose bundled amplify_outputs has no pool i
   const bundle = JSON.stringify({ version: "1.4", auth: {} });
   expect(run(["--device", "PHONE"], { cwd: root, log, exec: execWith({ bundle }) })).toBe(2);
   expect(log).toHaveBeenCalledWith(expect.stringMatching(/refused.*built app.*user_pool_id/i));
-  expect(calls.map(([command]) => command)).toEqual(["xcodebuild"]);
+  expect(calls.map(([command]) => command)).toEqual(["xcodegen", "xcodebuild"]);
   expect(record).toThrow(/ENOENT/);
 });
 
@@ -212,7 +270,7 @@ test.each(Object.keys(defects))("refuses a built app whose bundled outputs have 
   expect(run(["--device", "PHONE"], { cwd: root, log, exec: execWith({ bundle }) })).toBe(2);
   expect(log).toHaveBeenCalledWith(expect.stringMatching(/refused.*built app.*amplify_outputs\.prod\.json.*guest/i));
   expect(log).toHaveBeenCalledWith(expect.stringMatching(fieldOf(name)));
-  expect(calls.map(([command]) => command)).toEqual(["xcodebuild"]);
+  expect(calls.map(([command]) => command)).toEqual(["xcodegen", "xcodebuild"]);
   expect(record).toThrow(/ENOENT/);
 });
 

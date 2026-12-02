@@ -57,14 +57,14 @@ function checkAuthOutputs(appDir, configuration) {
   );
 }
 
-// The source file existing is not enough: a project generated before the file
-// landed builds without it (TKL-1036 verify). Check what is actually bundled.
+// The source file existing is not enough: a project that does not list the file
+// builds without it (TKL-1036 verify). Check what is actually bundled.
 function checkBuiltApp(app, configuration) {
   const file = outputsByConfiguration[configuration];
   return amplifyOutputsProblem(
     join(app, file),
     `the built app's ${file}`,
-    `the built app has no ${file}, so it would run as a guest; the Xcode project predates the file: run \`xcodegen generate\` in ios/App and commit the project`,
+    `the built app has no ${file}, so it would run as a guest; check that ios/App/project.yml (what \`xcodegen generate\` builds the project from) bundles it as a resource`,
   );
 }
 
@@ -90,6 +90,20 @@ function saveInstall(path, device, entry) {
 
 function execute(command, args, cwd) {
   execFileSync(command, args, { cwd, stdio: "inherit" });
+}
+
+// The tree was clean before the build, so anything xcodegen or xcodebuild changed is
+// put back: an install never leaves a dirty checkout behind. A change means main's
+// committed project lags project.yml, which is worth fixing upstream (TKL-1013).
+function restoreTree(git, top, log) {
+  const at = (...args) => git("-C", top, ...args);
+  const list = (...args) => at(...args).split("\n").filter(Boolean);
+  const tracked = list("diff", "--name-only", "HEAD");
+  const untracked = list("ls-files", "--others", "--exclude-standard");
+  if (tracked.length + untracked.length === 0) return;
+  log(`device-install: WARNING: the build changed ${[...tracked, ...untracked].join(", ")}; main's committed files differ from what xcodegen and xcodebuild produce; run \`xcodegen generate\` in ios/App and commit the result upstream. Restoring the tree.`);
+  if (tracked.length) at("restore", "--source=HEAD", "--staged", "--worktree", "--", ...tracked);
+  if (untracked.length) at("clean", "-fdq");
 }
 
 export function run(argv, { cwd = process.cwd(), exec = execute, log = console.log } = {}) {
@@ -130,7 +144,8 @@ export function run(argv, { cwd = process.cwd(), exec = execute, log = console.l
       return 2;
     }
 
-    const appDir = join(git("rev-parse", "--show-toplevel"), "ios/App");
+    const top = git("rev-parse", "--show-toplevel");
+    const appDir = join(top, "ios/App");
     const outputsProblem = checkAuthOutputs(appDir, configuration);
     if (outputsProblem) {
       log(`device-install: refused: ${outputsProblem}`);
@@ -143,6 +158,8 @@ export function run(argv, { cwd = process.cwd(), exec = execute, log = console.l
     readRecord(path);
     const derived = mkdtempSync(join(tmpdir(), "cc-device-build-"));
     try {
+      // project.yml is the source of truth; the committed .xcodeproj can lag it.
+      exec("xcodegen", ["generate"], appDir);
       exec("xcodebuild", [
         "-project", "ConfessionalChristianity.xcodeproj", "-scheme", "ConfessionalChristianity",
         "-configuration", configuration, "-destination", "generic/platform=iOS",
@@ -158,6 +175,7 @@ export function run(argv, { cwd = process.cwd(), exec = execute, log = console.l
       saveInstall(path, device, { sha, branch, configuration, installedAt: new Date().toISOString(), onMain: true });
     } finally {
       rmSync(derived, { recursive: true, force: true });
+      restoreTree(git, top, log);
     }
     log(`device-install: installed ${sha.slice(0, 8)} and recorded it in ${path}`);
     return 0;
