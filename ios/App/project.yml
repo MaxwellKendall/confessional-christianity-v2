@@ -150,6 +150,9 @@ targets:
         SWIFT_VERSION: "6.0"
         SKIP_INSTALL: "YES"
         CODE_SIGN_ENTITLEMENTS: Widget/ConfessionalChristianityWidgetExtension.entitlements
+        # The shared faces draw the rail as NextLordsDayCardIntent's button only here (TKL-1186):
+        # the intent lives in the extension alone, so the app's gallery draws the bare rail.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
         DEVELOPMENT_TEAM: 7GZKY29XJH
         CODE_SIGN_STYLE: Automatic
 

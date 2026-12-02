@@ -96,6 +96,44 @@ private struct Pips: View {
     }
 }
 
+/// The rail as the next-card button (TKL-1186). It draws exactly the `Pips`; only the hit area
+/// grows: the full footer row (32 pt tall) from the rail's leading edge to the widget's trailing
+/// edge, by padding inside the button and the same padding taken back outside it, so nothing moves.
+/// Everything outside the button still falls through to the face's `widgetURL`.
+private struct NextCardRail: View {
+    let index: Int
+    let count: Int
+    let ink: WidgetInk
+    /// The face's trailing padding: the distance from the rail's row to the widget's edge.
+    let trailingInset: CGFloat
+    /// True where the rail sits at the row's leading edge (the small face): the row then runs on to the trailing edge.
+    var fillsRow = false
+
+    private static let rowHeight: CGFloat = 32
+    private static let pipHeight: CGFloat = 5
+
+    var body: some View {
+        let vertical = (Self.rowHeight - Self.pipHeight) / 2
+        let rail = Pips(index: index, count: count, ink: ink)
+            .frame(maxWidth: fillsRow ? .infinity : nil, alignment: .leading)
+            .padding(.vertical, vertical)
+            .padding(.trailing, trailingInset)
+            .contentShape(Rectangle())
+        #if WIDGET_EXTENSION
+        Button(intent: NextLordsDayCardIntent()) { rail }
+            .buttonStyle(.plain)
+            .padding(.vertical, -vertical)
+            .padding(.trailing, -trailingInset)
+            .accessibilityLabel("Next card")
+        #else
+        // The app's gallery: the same rail and layout, without the extension's intent.
+        rail
+            .padding(.vertical, -vertical)
+            .padding(.trailing, -trailingInset)
+        #endif
+    }
+}
+
 private struct Rule: View {
     let ink: WidgetInk
     var body: some View { Rectangle().fill(ink.frame).frame(height: 1) }
@@ -308,7 +346,7 @@ private struct CardFace: View {
                 .lineSpacing(14.5 * 0.03)
                 .lineLimit(card.isQuote ? 3 : 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            Pips(index: entry.cardIndex, count: entry.cardCount, ink: ink)
+            NextCardRail(index: entry.cardIndex, count: entry.cardCount, ink: ink, trailingInset: 13, fillsRow: true)
         }
         .padding(EdgeInsets(top: 13, leading: 13, bottom: 11, trailing: 13))
     }
@@ -327,7 +365,7 @@ private struct CardFace: View {
             HStack {
                 footerLine(card, ink: ink)
                 Spacer(minLength: 8)
-                Pips(index: entry.cardIndex, count: entry.cardCount, ink: ink)
+                NextCardRail(index: entry.cardIndex, count: entry.cardCount, ink: ink, trailingInset: 16)
             }
         }
         .padding(EdgeInsets(top: 13, leading: 16, bottom: 12, trailing: 16))
@@ -356,7 +394,7 @@ private struct CardFace: View {
             HStack {
                 Text(entry.sermon?.passage ?? "").font(.ccUI(11)).foregroundStyle(ink.muted).lineLimit(1)
                 Spacer(minLength: 8)
-                Pips(index: entry.cardIndex, count: entry.cardCount, ink: ink)
+                NextCardRail(index: entry.cardIndex, count: entry.cardCount, ink: ink, trailingInset: 16)
             }
             .padding(EdgeInsets(top: 10, leading: 16, bottom: 13, trailing: 16))
         }

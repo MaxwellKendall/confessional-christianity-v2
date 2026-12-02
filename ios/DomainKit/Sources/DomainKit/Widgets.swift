@@ -143,6 +143,11 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
     public let entries: [LordsDayWidgetEntry]
     /// When WidgetKit should ask again: the end of the current week, or nil to wait for the app.
     public let reloadAfter: Date?
+    /// The sermon shown, the start of its current week and its card count: what the next-card
+    /// tap stores its offset against (TKL-1186). Nil with no kept sermon.
+    public let sermonId: UUID?
+    public let weekStart: Date?
+    public let cardCount: Int
 
     /// `sermons` newest first, as `LordsDayReel` orders them; `pendingReview` is a note
     /// whose drafts wait for review (the app knows; capture files aren't in the App Group).
@@ -151,6 +156,7 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
     public init(sermons: [ReelSermon], pendingReview: UUID?, pendingReviewCount: Int? = nil,
                 pendingReviewTitle: String? = nil, pendingReviewPassage: String? = nil,
                 verseText: (String) -> String? = bundledEsvText(for:),
+                cardOffset: LordsDayWidgetCardOffset? = nil,
                 now: Date, calendar: Calendar = .current) {
         // A real sermon always wins over the first-Sunday sample (TKL-1167).
         let kept = sermons.filter { !$0.cards.isEmpty }
@@ -158,6 +164,9 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
             entries = [.empty(date: now, reviewNoteId: pendingReview, reviewCount: pendingReviewCount,
                               reviewTitle: pendingReviewTitle, reviewPassage: pendingReviewPassage)]
             reloadAfter = nil
+            sermonId = nil
+            weekStart = nil
+            cardCount = 0
             return
         }
         let serviceDay = calendar.startOfDay(for: sermon.serviceDate)
@@ -169,13 +178,19 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
         let slot = weekEnd.timeIntervalSince(weekStart) / Double(count)
         let slotStarts = (0..<count).map { weekStart.addingTimeInterval(Double($0) * slot) }
         let current = slotStarts.lastIndex { $0 <= now } ?? 0
+        // The rail's taps (TKL-1186) move every slot on by the same offset, wrapping, while the
+        // schedule keeps running; a stored offset from another sermon or week counts as none.
+        let offset = cardOffset?.offset(sermonId: sermon.id, weekStart: weekStart) ?? 0
         let weekday = LordsDayWidgetSermon.weekdays[calendar.component(.weekday, from: sermon.serviceDate) - 1]
         let lines = LordsDayWidgetSermon(title: sermon.title, passage: sermon.passage, preacher: sermon.preacher,
                                          dateLine: "\(weekday) · \(sermon.shortDate)")
-        entries = (current..<count).map { index in
+        entries = (current..<count).map { slotIndex in
+            let index = (slotIndex + offset) % count
             let card = sermon.cards[index]
             return LordsDayWidgetEntry(
-                date: index == current ? max(now, slotStarts[index]) : slotStarts[index],
+                // The first entry is always now: WidgetKit shows the newest entry whose date has
+                // passed, so a rebuilt timeline starting in the future would leave the face stale.
+                date: slotIndex == current ? now : slotStarts[slotIndex],
                 sermonId: sermon.id, sermonTitle: sermon.title, sermonMeta: sermon.meta, dateCaps: sermon.dateCaps,
                 card: card, cardIndex: index, cardCount: count, reviewNoteId: nil,
                 link: .lordsDayCard(noteId: sermon.id, card: index),
@@ -185,24 +200,65 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
             )
         }
         reloadAfter = weekEnd
+        sermonId = sermon.id
+        self.weekStart = weekStart
+        cardCount = count
     }
 
     /// From the store, as the widget extension reads it.
     @MainActor public init(store: LordsDayStore, pendingReview: UUID?, pendingReviewCount: Int? = nil,
                            verseText: (String) -> String? = bundledEsvText(for:),
+                           cardOffset: LordsDayWidgetCardOffset? = nil,
                            now: Date = Date(), calendar: Calendar = .current) throws {
         let reel = try LordsDayReel(store: store, today: now, calendar: calendar)
         let note = try pendingReview.flatMap { try store.note(id: $0) }
         self.init(sermons: reel.sermons, pendingReview: pendingReview, pendingReviewCount: pendingReviewCount,
                   pendingReviewTitle: note.flatMap { normalizedNoteField($0.sermonTitle) },
                   pendingReviewPassage: note.flatMap { normalizedNoteField($0.passageRef) },
-                  verseText: verseText, now: now, calendar: calendar)
+                  verseText: verseText, cardOffset: cardOffset, now: now, calendar: calendar)
     }
 
     /// The App Group key under which the app records the note waiting on review.
     public static let pendingReviewKey = "WidgetPendingReviewNoteId"
     /// The App Group key under which the app records how many cards that review drafted (TKL-1159).
     public static let pendingReviewCountKey = "WidgetPendingReviewCardCount"
+}
+
+/// How many cards the Lord's Day widget's rail has been tapped on past its schedule (TKL-1186),
+/// stored in the App Group with the sermon and week it belongs to, so a new sermon kept or the
+/// week rolling starts again from the schedule.
+public struct LordsDayWidgetCardOffset: Codable, Equatable, Sendable {
+    public let sermonId: UUID
+    public let weekStart: Date
+    /// Cards ahead of the schedule, 0..<count.
+    public let offset: Int
+
+    public init(sermonId: UUID, weekStart: Date, offset: Int) {
+        self.sermonId = sermonId; self.weekStart = weekStart; self.offset = offset
+    }
+
+    /// The offset for that sermon and week: this one's, or 0 if it was stored for another.
+    public func offset(sermonId: UUID, weekStart: Date) -> Int {
+        sermonId == self.sermonId && weekStart == self.weekStart ? max(0, offset) : 0
+    }
+
+    /// One tap: one card further than `stored` (when it is this sermon's and week's), wrapping at `count`.
+    public static func advanced(_ stored: LordsDayWidgetCardOffset?, sermonId: UUID, weekStart: Date,
+                                count: Int) -> LordsDayWidgetCardOffset {
+        let now = stored?.offset(sermonId: sermonId, weekStart: weekStart) ?? 0
+        return LordsDayWidgetCardOffset(sermonId: sermonId, weekStart: weekStart, offset: count > 0 ? (now + 1) % count : 0)
+    }
+
+    /// The App Group key it is saved under.
+    public static let key = "WidgetLordsDayCardOffset"
+
+    public static func load(from defaults: UserDefaults) -> LordsDayWidgetCardOffset? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(LordsDayWidgetCardOffset.self, from: $0) }
+    }
+
+    public func save(to defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+    }
 }
 
 // MARK: - Catechism widget

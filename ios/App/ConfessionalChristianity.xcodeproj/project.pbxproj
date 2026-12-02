@@ -33,8 +33,10 @@
 		35CB0D9648A80934EC311FF2 /* LordsDayStackSwipeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38AF05E7396D366BFF71D559 /* LordsDayStackSwipeUITests.swift */; };
 		3739A33AC30DEAF56A3F62A9 /* ScriptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DE21E2EC93C342F162E7EB8 /* ScriptureView.swift */; };
 		3A8177803277E0833708FC6C /* SampleSermonWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB84AC98193447820C31550B /* SampleSermonWeek.swift */; };
+		3E247B36252B9F54A3CC1CC9 /* NextLordsDayCardIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764B012394BDBFAED81311FA /* NextLordsDayCardIntent.swift */; };
 		3E6D00B4CA23EBC3805923A5 /* SignInSheetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1092716DFCAAFBFA67FC835E /* SignInSheetUITests.swift */; };
 		3F4BD35690B6B42E4D9235FE /* LordsDayBatchImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71B8DF17CAF46678658905D4 /* LordsDayBatchImportUITests.swift */; };
+		43914DC20D09964448F92182 /* WidgetNextCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80FCDE73B561A725C9FBB5FD /* WidgetNextCardUITests.swift */; };
 		4BF1AA038DAF23E878D34262 /* SiteHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA107B8B544A9F504E2D6E4F /* SiteHeaderView.swift */; };
 		4C9F8EC58B6134846888E049 /* ReaderChapterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78ABC84F127EEF53401B4B8F /* ReaderChapterView.swift */; };
 		56B336546490659E9EDB103C /* WidgetHomeScreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D23AE440A3A16D7E2EB521 /* WidgetHomeScreenUITests.swift */; };
@@ -193,11 +195,13 @@
 		6F0B1A13CFCB4351B4180520 /* LibraryRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryRoute.swift; sourceTree = "<group>"; };
 		71B8DF17CAF46678658905D4 /* LordsDayBatchImportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayBatchImportUITests.swift; sourceTree = "<group>"; };
 		72FB0289223150F84B4EF930 /* EsvClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EsvClient.swift; sourceTree = "<group>"; };
+		764B012394BDBFAED81311FA /* NextLordsDayCardIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextLordsDayCardIntent.swift; sourceTree = "<group>"; };
 		786FDD2AB314C8BC32806E54 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		78ABC84F127EEF53401B4B8F /* ReaderChapterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderChapterView.swift; sourceTree = "<group>"; };
 		7CB00260AC3C7D9B2C799DB8 /* ReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
 		7DE1AC353D71995F0F3B39F7 /* WidgetLinkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLinkUITests.swift; sourceTree = "<group>"; };
 		7E69BB26BAE59E9A1DD9E9FB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		80FCDE73B561A725C9FBB5FD /* WidgetNextCardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetNextCardUITests.swift; sourceTree = "<group>"; };
 		81D5508EB376718085AA71A6 /* TabIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabIcons.swift; sourceTree = "<group>"; };
 		826FFB63796815E34180F9FC /* ReflectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionDetailView.swift; sourceTree = "<group>"; };
 		82F6656D056CA75FE62409F4 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
@@ -329,6 +333,7 @@
 				9C4BE3D3CA7C31C59ACB5286 /* CatechismWidget.swift */,
 				0314FB2410D204F15CCB2B2B /* CatechismWidgetBundle.swift */,
 				65E3C2D6F8DDE98D15A8C2D8 /* LordsDayWidget.swift */,
+				764B012394BDBFAED81311FA /* NextLordsDayCardIntent.swift */,
 				96AC6B242BD5EEB00B86DCB9 /* PrivacyInfo.xcprivacy */,
 				31CFABDCC52DF004119909C4 /* SelectChildIntent.swift */,
 			);
@@ -423,6 +428,7 @@
 				1092716DFCAAFBFA67FC835E /* SignInSheetUITests.swift */,
 				D5D23AE440A3A16D7E2EB521 /* WidgetHomeScreenUITests.swift */,
 				7DE1AC353D71995F0F3B39F7 /* WidgetLinkUITests.swift */,
+				80FCDE73B561A725C9FBB5FD /* WidgetNextCardUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -740,6 +746,7 @@
 				3E6D00B4CA23EBC3805923A5 /* SignInSheetUITests.swift in Sources */,
 				56B336546490659E9EDB103C /* WidgetHomeScreenUITests.swift in Sources */,
 				7814554949432C8F02E9130E /* WidgetLinkUITests.swift in Sources */,
+				43914DC20D09964448F92182 /* WidgetNextCardUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -751,6 +758,7 @@
 				EFA34C338B6953619F1527DD /* CatechismWidgetBundle.swift in Sources */,
 				A33BEF33F6012F5244225E37 /* DesignSystem.swift in Sources */,
 				0590F6F8E67EEB4D72E6945C /* LordsDayWidget.swift in Sources */,
+				3E247B36252B9F54A3CC1CC9 /* NextLordsDayCardIntent.swift in Sources */,
 				9DE90BCEA1A2A12CCE43D126 /* SelectChildIntent.swift in Sources */,
 				6A64E5CC479AEDE55CD2690D /* WidgetFaceViews.swift in Sources */,
 			);
@@ -1013,6 +1021,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.confessionalchristianity.app.widget;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -1100,6 +1109,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.confessionalchristianity.app.widget;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};

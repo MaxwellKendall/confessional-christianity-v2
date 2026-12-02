@@ -110,6 +110,89 @@ import XCTest
         XCTAssertEqual(two.entries.map(\.date), [weekStart, weekStart.addingTimeInterval(3.5 * 86_400)])
     }
 
+    // MARK: Next card (TKL-1186)
+
+    /// The rail's tap moves the widget one card on; the offset persists through the week and wraps.
+    func testTheCardOffsetAdvancesOneCardAndWraps() throws {
+        let store = try makeStore()
+        let note = try sermon(store, day(2026, 11, 22), title: "Seven", cards: 7)
+        let wednesday = day(2026, 11, 25, hour: 12)   // card 3's slot
+        let plain = try LordsDayWidgetTimeline(store: store, pendingReview: nil, now: wednesday, calendar: calendar)
+        XCTAssertEqual(plain.sermonId, note.id)
+        XCTAssertEqual(plain.weekStart, calendar.startOfDay(for: day(2026, 11, 22)))
+        XCTAssertEqual(plain.cardCount, 7)
+
+        let one = LordsDayWidgetCardOffset.advanced(nil, sermonId: note.id, weekStart: plain.weekStart!, count: 7)
+        XCTAssertEqual(one.offset, 1)
+        let advanced = try LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: one, now: wednesday, calendar: calendar)
+        XCTAssertEqual(advanced.entries.map(\.cardIndex), [4, 5, 6, 0])
+        XCTAssertEqual(advanced.entries.map(\.link), [4, 5, 6, 0].map { .lordsDayCard(noteId: note.id, card: $0) })
+        XCTAssertEqual(advanced.entries.first?.card?.body, "Seven 4")
+        // The schedule keeps running: the later cards still hang off the slots that are left.
+        XCTAssertEqual(advanced.entries.dropFirst().map(\.date), plain.entries.dropFirst().map(\.date))
+
+        // Three more taps from 4 wraps past the last card to the first.
+        var offset = one
+        for _ in 0..<3 { offset = .advanced(offset, sermonId: note.id, weekStart: plain.weekStart!, count: 7) }
+        XCTAssertEqual(offset.offset, 4)
+        let wrapped = try LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: offset, now: wednesday, calendar: calendar)
+        XCTAssertEqual(wrapped.entries.first?.cardIndex, 0)
+        // Seven taps is the whole deck: back where the schedule is, stored as 0.
+        for _ in 0..<3 { offset = .advanced(offset, sermonId: note.id, weekStart: plain.weekStart!, count: 7) }
+        XCTAssertEqual(offset.offset, 0)
+    }
+
+    func testTheCardOffsetResetsWhenANewSermonIsKept() throws {
+        let store = try makeStore()
+        let old = try sermon(store, day(2026, 11, 22), title: "Old", cards: 4)
+        let weekStart = calendar.startOfDay(for: day(2026, 11, 22))
+        let stored = LordsDayWidgetCardOffset(sermonId: old.id, weekStart: weekStart, offset: 2)
+        try sermon(store, day(2026, 11, 22, hour: 18), title: "Evening", cards: 4)
+        let now = day(2026, 11, 22, hour: 20)
+        let timeline = try LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: stored, now: now, calendar: calendar)
+        XCTAssertNotEqual(timeline.sermonId, old.id)
+        XCTAssertEqual(timeline.entries.first?.cardIndex, 0)
+        // A tap on the new sermon starts counting from it, not from the old offset.
+        let next = LordsDayWidgetCardOffset.advanced(stored, sermonId: timeline.sermonId!, weekStart: timeline.weekStart!, count: 4)
+        XCTAssertEqual(next.offset, 1)
+        XCTAssertEqual(next.sermonId, timeline.sermonId)
+    }
+
+    func testTheCardOffsetResetsWhenTheWeekRolls() throws {
+        let store = try makeStore()
+        let note = try sermon(store, day(2026, 11, 22), title: "Four", cards: 4)
+        let lastWeek = calendar.startOfDay(for: day(2026, 11, 22))
+        let stored = LordsDayWidgetCardOffset(sermonId: note.id, weekStart: lastWeek, offset: 2)
+        let nextSunday = day(2026, 11, 29, hour: 1)
+        let timeline = try LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: stored, now: nextSunday, calendar: calendar)
+        XCTAssertEqual(timeline.weekStart, calendar.startOfDay(for: day(2026, 11, 29)))
+        XCTAssertEqual(timeline.entries.map(\.cardIndex), [0, 1, 2, 3])
+        let next = LordsDayWidgetCardOffset.advanced(stored, sermonId: note.id, weekStart: timeline.weekStart!, count: 4)
+        XCTAssertEqual(next.offset, 1)
+    }
+
+    /// WidgetKit shows the newest entry whose date has passed, so the rebuilt timeline after a
+    /// tap must start now, never at a future slot (or the face stays stale).
+    func testTheFirstEntryOfAnOffsetTimelineIsDatedNow() throws {
+        let store = try makeStore()
+        let note = try sermon(store, day(2026, 11, 22), title: "Seven", cards: 7)
+        let weekStart = calendar.startOfDay(for: day(2026, 11, 22))
+        let stored = LordsDayWidgetCardOffset(sermonId: note.id, weekStart: weekStart, offset: 3)
+        for now in [weekStart, day(2026, 11, 25, hour: 12), day(2026, 11, 28, hour: 23)] {
+            let timeline = try LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: stored, now: now, calendar: calendar)
+            XCTAssertEqual(timeline.entries.first?.date, now)
+            XCTAssertTrue(timeline.entries.dropFirst().allSatisfy { $0.date > now })
+        }
+    }
+
+    func testTheCardOffsetRoundTripsThroughUserDefaults() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "WidgetsTests.\(UUID())"))
+        XCTAssertNil(LordsDayWidgetCardOffset.load(from: defaults))
+        let offset = LordsDayWidgetCardOffset(sermonId: UUID(), weekStart: day(2026, 11, 22, hour: 0), offset: 5)
+        offset.save(to: defaults)
+        XCTAssertEqual(LordsDayWidgetCardOffset.load(from: defaults), offset)
+    }
+
     // MARK: Catechism widget
 
     private func child(_ name: String) -> TodayChild {
