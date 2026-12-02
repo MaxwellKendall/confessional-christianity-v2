@@ -60,6 +60,12 @@ export const PULL_QUERY = `query PullSync($table: String!, $after: String!, $lim
   }
 }`;
 
+// The pull without `owned`, for an API deployed before it (prod until TKL-1146).
+const LEGACY_PULL_QUERY = PULL_QUERY.replace(/\n\s*owned\b/, '');
+let serverKnowsOwned = true;
+const isOwnedUndefined = (err: unknown) =>
+  err instanceof SyncError && /FieldUndefined/.test(err.message) && /'owned'/.test(err.message);
+
 export interface GraphQLEnvelope<T = { pullSync?: SyncRecord[] | null }> {
   data?: T | null;
   errors?: Array<{ message?: string; errorType?: string }>;
@@ -136,7 +142,15 @@ export async function pullAll(table: SyncTable, opts: PullOptions): Promise<Sync
 
   // Guard against a server that never shortens its pages.
   for (let pages = 0; pages < 10_000; pages++) {
-    const body = await graphql(ctx, { table, after, limit });
+    let body;
+    try {
+      body = await graphql(ctx, { table, after, limit }, serverKnowsOwned ? PULL_QUERY : LEGACY_PULL_QUERY);
+    } catch (err) {
+      // An API without `owned` yet: pull without it from now on (rows then carry no ownership).
+      if (!serverKnowsOwned || !isOwnedUndefined(err)) throw err;
+      serverKnowsOwned = false;
+      body = await graphql(ctx, { table, after, limit }, LEGACY_PULL_QUERY);
+    }
     const rows = body.data?.pullSync ?? [];
     for (const row of rows) {
       const key = row.id.toLowerCase();

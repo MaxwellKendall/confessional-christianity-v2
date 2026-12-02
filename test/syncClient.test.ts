@@ -383,3 +383,34 @@ describe('config and session token provider', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+// TKL-1192: `owned` is new in the sync API. Until the prod stack is deployed
+// (TKL-1146) AppSync rejects the field, so the pull falls back to the old
+// query, and rows come back without `owned` (the web then offers no Remove).
+describe('pull before the API serves owned', () => {
+  test('a FieldUndefined error on owned retries without it, and later pulls skip it', async () => {
+    const queries: string[] = [];
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const { query } = JSON.parse(String(init?.body));
+      queries.push(query);
+      if (/\bowned\b/.test(query)) {
+        return jsonResponse({
+          data: null,
+          errors: [{ errorType: 'ValidationError', message: "Validation error of type FieldUndefined: Field 'owned' in type 'SyncRecord' is undefined @ 'pullSync/owned'" }],
+        });
+      }
+      return page([record({ payload: { name: 'Samuel' } })]);
+    }) as unknown as typeof fetch;
+    const token: TokenProvider = async () => 'tok';
+    const rows = await pullAll('children', { url: URL_, token, fetchImpl });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].owned).toBeUndefined();
+    await pullAll('children', { url: URL_, token, fetchImpl });
+    expect(queries.map((q) => /\bowned\b/.test(q))).toEqual([true, false, false]);
+  });
+
+  test('any other GraphQL error still fails the pull', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ data: null, errors: [{ message: 'boom' }] })) as unknown as typeof fetch;
+    await expect(pullAll('children', { url: URL_, token: async () => 'tok', fetchImpl })).rejects.toThrow('boom');
+  });
+});
