@@ -1,7 +1,7 @@
 export type MasteryState = 'not_started' | 'reviewing' | 'mastered';
 
 // The single mastery glyph (PRD §5.6): outline = not started, muted fill =
-// reviewing, filled ochre = mastered — used identically everywhere progress
+// reviewing, filled gilt = mastered — used identically everywhere progress
 // appears. Always labeled; never a bare icon.
 const GLYPH: Record<MasteryState, string> = {
   not_started: '♡',
@@ -12,7 +12,7 @@ const GLYPH: Record<MasteryState, string> = {
 const COLOR: Record<MasteryState, string> = {
   not_started: 'text-muted',
   reviewing: 'text-heart-reviewing',
-  mastered: 'text-ochre',
+  mastered: 'text-gilt',
 };
 
 export function Heart({

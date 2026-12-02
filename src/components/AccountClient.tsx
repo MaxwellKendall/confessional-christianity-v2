@@ -234,7 +234,7 @@ export function AccountClient({ config }: AccountClientProps) {
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full border-b border-ink bg-transparent pb-2 font-body text-[15px] text-ink outline-none placeholder:text-muted disabled:opacity-60"
+                className="chapel-input placeholder:text-ink-3 disabled:opacity-60"
               />
             </div>
 
@@ -257,7 +257,7 @@ export function AccountClient({ config }: AccountClientProps) {
 
       {(phase.kind === 'awaitingCode' || phase.kind === 'verifying' || phase.kind === 'signingIn') && (
         <div className="mx-auto mt-6 max-w-md">
-          <div className="rounded-sm border border-hairline bg-fill px-5 py-4 text-center">
+          <div className="chapel-card px-5 py-4 text-center">
             <div className="label-caps text-[9px] text-ink-3">Code Sent To</div>
             <div className="mt-1 font-body text-[15px] text-ink">{phase.email}</div>
           </div>
@@ -292,7 +292,7 @@ export function AccountClient({ config }: AccountClientProps) {
                     ? '6-digit code'
                     : '8-digit code'
                 }
-                className="w-full border-b border-ink bg-transparent pb-2 font-mono text-[18px] tracking-[0.2em] text-ink outline-none placeholder:font-body placeholder:text-[15px] placeholder:tracking-normal placeholder:text-muted disabled:opacity-60"
+                className="chapel-input font-mono tracking-[0.2em] placeholder:font-ui placeholder:tracking-normal placeholder:text-ink-3 disabled:opacity-60"
               />
             </div>
 
@@ -338,7 +338,7 @@ export function AccountClient({ config }: AccountClientProps) {
 
       {phase.kind === 'signedIn' && (
         <div className="mx-auto mt-6 max-w-md">
-          <div className="rounded-sm border border-hairline bg-fill px-5 py-5 space-y-4">
+          <div className="chapel-card px-5 py-5 space-y-4">
             <div>
               <div className="label-caps text-[9px] text-ink-3">Signed In As</div>
               <div className="mt-1 font-body text-[15.5px] text-ink" data-testid="account-email">
@@ -346,7 +346,7 @@ export function AccountClient({ config }: AccountClientProps) {
               </div>
             </div>
 
-            <div className="border-t border-hairline pt-4">
+            <div className="border-t border-line pt-4">
               <div className="label-caps text-[9px] text-ink-3">Account ID</div>
               <div
                 className="mt-1 break-all font-mono text-[12.5px] text-ink-2 select-all"
@@ -357,7 +357,7 @@ export function AccountClient({ config }: AccountClientProps) {
             </div>
 
             {serverVerified && (
-              <div className="border-t border-hairline pt-3 text-[12px] italic text-ink-3">
+              <div className="border-t border-line pt-3 text-[12px] italic text-ink-3">
                 Verified with your Confessional Christianity account.
               </div>
             )}
@@ -377,7 +377,7 @@ export function AccountClient({ config }: AccountClientProps) {
             <button
               type="button"
               onClick={handleSignOut}
-              className="action-button w-full cursor-pointer bg-transparent"
+              className="action-button w-full cursor-pointer"
             >
               Sign Out
             </button>

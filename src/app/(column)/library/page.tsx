@@ -24,7 +24,7 @@ export default function LibraryPage() {
           <Link
             key={doc.slug}
             href={`/library/${doc.slug}`}
-            className="border-t border-hairline py-[13px] text-ink no-underline"
+            className="border-t border-line py-[13px] text-ink no-underline"
           >
             <div className="mb-1 font-display text-sm font-semibold">{doc.name}</div>
             <div className="text-xs italic text-ink-2">{doc.blurb}</div>
@@ -32,7 +32,7 @@ export default function LibraryPage() {
         ))}
       </div>
 
-      <div className="mx-5 mt-4 border-t border-hairline pt-4 text-center">
+      <div className="mx-5 mt-4 border-t border-line pt-4 text-center">
         <span className="text-[13px] italic text-ink-2">
           New here? Start with the{' '}
           <Link href="/library/westminster-shorter-catechism" className="dotted-link text-ink">

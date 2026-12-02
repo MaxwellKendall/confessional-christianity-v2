@@ -8,7 +8,7 @@ import { SearchIcon } from './SearchIcon';
 // up with the full-bleed shell on wider screens.
 export function SiteHeader() {
   return (
-    <header className="border-b border-hairline px-5 pt-4 pb-3.5 text-center sm:px-10 sm:pt-6 sm:pb-5">
+    <header className="border-b border-line px-5 pt-4 pb-3.5 text-center sm:px-10 sm:pt-6 sm:pb-5">
       <div className="flex items-center justify-between">
         {/* spacer balancing the search icon so the wordmark stays centered */}
         <span className="w-[22px]" aria-hidden="true" />

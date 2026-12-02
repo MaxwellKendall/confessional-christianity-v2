@@ -41,7 +41,7 @@ export default function RootLayout({
           routes — content pages share a centered column via the (column)
           route group, the homepage manages its own wider measure.
         */}
-        <div className="flex min-h-screen w-full flex-col bg-card">
+        <div className="flex min-h-screen w-full flex-col bg-paper">
           <SiteHeader />
           <main className="flex flex-1 flex-col">{children}</main>
         </div>

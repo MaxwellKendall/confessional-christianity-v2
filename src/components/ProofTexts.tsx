@@ -53,7 +53,7 @@ export function ProofTexts({ groups }: { groups: ProofTextGroup[] }) {
               })}
             </div>
             {group.refs.filter((ref) => open.has(ref.osis)).map((ref) => (
-              <div key={ref.osis} className="mt-2 mb-2 border-l border-hairline pl-3.5">
+              <div key={ref.osis} className="mt-2 mb-2 border-l border-line pl-3.5">
                 <p className="m-0 font-body text-[12.5px] italic leading-relaxed text-ink-2">
                   {ref.osis in texts
                     ? (texts[ref.osis] ?? ref.citation)

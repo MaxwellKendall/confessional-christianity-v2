@@ -48,7 +48,7 @@ export default async function AuthorPage({ params }: { params: Promise<Params> }
           <Link
             key={post.slug}
             href={`/reflections/${post.slug}`}
-            className="border-t border-hairline py-[13px] text-ink no-underline"
+            className="border-t border-line py-[13px] text-ink no-underline"
           >
             <div className="mb-1 font-display text-[13.5px] font-semibold">{post.title}</div>
             <div className="label-caps mb-1 text-[9px] tracking-[0.1em] text-ink-3">

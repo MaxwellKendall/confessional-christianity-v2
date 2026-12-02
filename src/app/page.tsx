@@ -21,7 +21,7 @@ export default function Home() {
           <Link
             key={c.slug}
             href={`/library/${c.slug}`}
-            className="block rounded-sm bg-fill px-5 py-5 text-ink no-underline sm:px-7 sm:py-7"
+            className="chapel-card block px-5 py-5 text-ink no-underline sm:px-7 sm:py-7"
           >
             <div className="font-display text-[14px] font-semibold leading-snug sm:text-[15.5px]">
               {c.title}
@@ -33,7 +33,7 @@ export default function Home() {
         ))}
       </div>
 
-      <div className="mt-9 border-t border-hairline pt-5 text-center sm:mt-14 sm:pt-7">
+      <div className="mt-9 border-t border-line pt-5 text-center sm:mt-14 sm:pt-7">
         <span className="text-[13px] italic text-ink-2 sm:text-[15px]">
           Read every confession and catechism in the{' '}
           <Link href="/library" className="dotted-link text-ink">Library</Link>, or the essays in{' '}

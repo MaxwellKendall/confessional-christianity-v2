@@ -66,7 +66,7 @@ export default async function ConfessionTocPage(
         {entries.map((entry, i) => (entry.isParent ? (
           <div
             key={entry.id}
-            className={`border-t border-hairline pt-4 pb-1.5 label-caps text-[9.5px] tracking-[0.1em] text-ink-3 ${i === 0 ? '' : 'mt-2'}`}
+            className={`border-t border-line pt-4 pb-1.5 label-caps text-[9.5px] tracking-[0.1em] text-ink-3 ${i === 0 ? '' : 'mt-2'}`}
           >
             {entry.title}
           </div>
@@ -74,7 +74,7 @@ export default async function ConfessionTocPage(
           <Link
             key={entry.id}
             href={`/library/${confession}/${entryIdToPathSegment(entry.id, documentId)}`}
-            className="border-t border-hairline py-[11px] text-ink no-underline last:border-b"
+            className="border-t border-line py-[11px] text-ink no-underline last:border-b"
           >
             <span className="font-display text-[13.5px] font-semibold">
               {hasCommentary.has(entry.id) && <span aria-hidden="true">† </span>}

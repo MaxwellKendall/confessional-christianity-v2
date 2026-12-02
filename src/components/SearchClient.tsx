@@ -27,7 +27,7 @@ function Highlighted({ value, fallback }: { value?: string; fallback: string }) 
 function ConfessionRow({ hit }: { hit: AggregateHit }) {
   const href = generateCanonicalEntryLink(hit.id) ?? generateSearchLink(hit.id);
   return (
-    <Link href={href} className="border-t border-hairline px-5 py-4 text-ink no-underline">
+    <Link href={href} className="border-t border-line px-5 py-4 text-ink no-underline">
       <div className="label-caps mb-1 text-[9px] tracking-[0.1em] text-ink-3">{hit.document}</div>
       <div className="mb-1 font-display text-sm font-semibold">
         <Highlighted value={hit._highlightResult?.title?.value} fallback={hit.title} />
@@ -56,7 +56,7 @@ function CitationRow({ hit }: { hit: CitationHit }) {
   const remainder = citedBy.length - shown.length;
 
   return (
-    <div className="border-t border-hairline px-5 py-4 text-ink">
+    <div className="border-t border-line px-5 py-4 text-ink">
       <div className="label-caps mb-1 text-[9px] tracking-[0.1em] text-ink-3">Scripture</div>
       <div className="mb-1 font-display text-sm font-semibold">
         {scriptureHref ? (
@@ -156,15 +156,15 @@ export function SearchClient() {
     <div className="pb-7">
       <div className="px-5 pt-6">
         <div className="label-caps mb-2.5 text-[9.5px] text-ink-3">Search</div>
-        <div className="mb-3.5 flex items-center gap-2.5 border-b border-ink pb-2">
-          <span className="text-ink"><SearchIcon /></span>
+        <div className="mb-3.5 flex min-h-[50px] items-center gap-2.5 rounded-control bg-fill px-4">
+          <span className="text-ink-3"><SearchIcon /></span>
           <input
             type="search"
             value={input}
             onChange={(e) => onInputChange(e.target.value)}
             placeholder="Keyword, citation, or WSC.1"
             aria-label="Search the confessions"
-            className="w-full bg-transparent font-body text-[15px] italic text-ink outline-none placeholder:text-muted"
+            className="w-full bg-transparent font-ui text-[17px] text-ink outline-none placeholder:text-ink-3"
           />
         </div>
         {outcome && (
@@ -187,7 +187,7 @@ export function SearchClient() {
 
       {outcome?.hasMore && (
         <div className="px-5 pt-5">
-          <button type="button" onClick={loadMore} className="action-button w-full cursor-pointer bg-transparent">
+          <button type="button" onClick={loadMore} className="action-button w-full cursor-pointer">
             {isLoading ? 'Loading…' : 'More Results'}
           </button>
         </div>

@@ -84,7 +84,7 @@ export default async function EntryPage({ params }: { params: Promise<Params> })
       </div>
 
       {reflection && (
-        <div className="mx-5 mt-6 border-t border-hairline pt-4 text-center">
+        <div className="mx-5 mt-6 border-t border-line pt-4 text-center">
           <Link
             href={`/reflections/${reflection.slug}`}
             className="label-caps dotted-link text-[9.5px] text-ink"
@@ -96,13 +96,13 @@ export default async function EntryPage({ params }: { params: Promise<Params> })
       )}
 
       {proofTexts.length > 0 && (
-        <div className="mx-5 mt-6 border-t border-hairline pt-4">
+        <div className="mx-5 mt-6 border-t border-line pt-4">
           <div className="label-caps mb-2 text-[9.5px] text-ink-3">Proof Texts</div>
           <ProofTexts groups={proofTexts} />
         </div>
       )}
 
-      <div className="mx-5 mt-7 flex items-center justify-between border-t border-hairline pt-4 label-caps text-[10px] tracking-[0.1em]">
+      <div className="mx-5 mt-7 flex items-center justify-between border-t border-line pt-4 label-caps text-[10px] tracking-[0.1em]">
         {page.prevEntry ? (
           <Link href={page.prevEntry.href} className="dotted-link text-ink">
             ← {page.prevEntry.title}

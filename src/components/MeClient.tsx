@@ -98,7 +98,7 @@ export function MeClient({ config, syncUrl }: MeClientProps) {
           <p role="alert" className="text-[14.5px] italic text-ink-2">
             {state.message}
           </p>
-          <button type="button" onClick={() => void load()} className="action-button mt-4 cursor-pointer bg-transparent">
+          <button type="button" onClick={() => void load()} className="action-button mt-4 cursor-pointer">
             Retry
           </button>
         </div>
@@ -117,7 +117,7 @@ export function MeClient({ config, syncUrl }: MeClientProps) {
             {state.library.children.length === 0 ? (
               <p className="mt-2 text-[14px] italic text-ink-2">No children yet.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-hairline border-y border-hairline" data-testid="me-children">
+              <ul className="mt-2 divide-y divide-line border-y border-line" data-testid="me-children">
                 {state.library.children.map((child) => (
                   <li key={child.id} className="py-3">
                     <div className="font-body text-[16px] text-ink">{child.name}</div>
@@ -135,7 +135,7 @@ export function MeClient({ config, syncUrl }: MeClientProps) {
             {state.library.sermons.length === 0 ? (
               <p className="mt-2 text-[14px] italic text-ink-2">No kept sermons yet.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-hairline border-y border-hairline" data-testid="me-sermons">
+              <ul className="mt-2 divide-y divide-line border-y border-line" data-testid="me-sermons">
                 {state.library.sermons.map((sermon) => (
                   <li key={sermon.id} className="py-3">
                     <div className="text-[12px] text-ink-3">{formatServiceDate(sermon.serviceDate)}</div>

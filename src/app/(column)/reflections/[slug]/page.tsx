@@ -78,7 +78,7 @@ export default async function ReflectionPage({ params }: { params: Promise<Param
       {entry && entryHref && (
         <Link
           href={entryHref}
-          className="mx-5 mt-6 block rounded-[2px] bg-fill px-5 py-[22px] text-inherit no-underline"
+          className="mx-5 mt-6 chapel-card block px-5 py-[22px] text-inherit no-underline"
         >
           <div className="label-caps mb-2.5 text-center text-[9.5px] text-ink-3">
             {parseConfessionId(entry.id.split('-')[0])} · {entryPageLabel(entry)}
@@ -98,7 +98,7 @@ export default async function ReflectionPage({ params }: { params: Promise<Param
         <Markdown source={post.body} />
       </div>
 
-      <div className="mx-5 mt-7 flex items-center justify-between border-t border-hairline pt-4 label-caps text-[10px] tracking-[0.1em]">
+      <div className="mx-5 mt-7 flex items-center justify-between border-t border-line pt-4 label-caps text-[10px] tracking-[0.1em]">
         {prev ? (
           <Link href={`/reflections/${prev.slug}`} className="dotted-link text-ink">
             ← {prev.part ? `Part ${prev.part}` : prev.title}

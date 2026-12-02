@@ -1,48 +1,188 @@
 @import "tailwindcss";
 
 /*
- * Design tokens from the design handoff (design_handoff_confessional_christianity,
- * "Design Tokens"). These are final values, not placeholders — every screen
- * draws from this theme; nothing hardcodes hex.
+ * Chapel, the app's design system (ios/App/Sources/DesignSystem.swift,
+ * TKL-938), on the web (TKL-1195). Every colour is a light/dark pair named as
+ * in Swift (ccInk2 → --cc-ink-2) and follows the system setting, as the app
+ * does; there is no toggle. test/chapelWeb.test.ts parses both files, so the
+ * values cannot drift. This block is the only place a hex may appear.
  */
-@theme {
-  /* canvas is the page background only, never app chrome */
-  --color-canvas: #e9e6dd;
-  /* app/card background */
-  --color-card: #faf9f6;
-  /* ink: primary / secondary-meta / tertiary-label text */
-  --color-ink: #211e19;
-  --color-ink-2: #5c574c;
-  --color-ink-3: #8a8378;
-  /* hairline borders */
-  --color-hairline: #ddd8cd;
-  --color-hairline-2: #e2ddd0;
-  /* subtle fill (cards, active rows) */
-  --color-fill: #f4f2ea;
-  /* muted border / dotted accents */
-  --color-muted: #c9c4b6;
+:root {
+  color-scheme: light dark;
+
+  /* app background */
+  --cc-paper: #f5f5f1;
+  /* cards, sheets */
+  --cc-surface: #fcfcfa;
+  /* inputs, icon wells, quiet buttons */
+  --cc-fill: #ecede7;
+  /* hairlines */
+  --cc-line: #d9dbd2;
+  /* primary / secondary / label text */
+  --cc-ink: #1c1f1c;
+  --cc-ink-2: #545a53;
+  --cc-ink-3: #858b83;
+  /* the primary action, the hero, the selected tab */
+  --cc-chapel: #2e4a3e;
+  /* text on chapel */
+  --cc-on-chapel: #f2f4ef;
+  /* progress and done marks only */
+  --cc-gilt: #a67a2c;
+  /* destructive text, and its fill */
+  --cc-danger: #9b3328;
+  --cc-danger-fill: #f6e9e6;
+  --cc-hero-track: #ffffff2e;
+  --cc-on-gilt: #ffffff;
+  --cc-shadow: #00000014;
+
+  /* ChapelSpace */
+  --cc-space-xs: 4px;
+  --cc-space-s: 8px;
+  --cc-space-m: 12px;
+  --cc-space-l: 16px;
+  --cc-space-xl: 24px;
+  --cc-space-xxl: 32px;
+  --cc-space-xxxl: 48px;
+  --cc-space-gutter: 20px;
+
+  /* ChapelRadius (circular corners) */
+  --cc-radius-sheet: 22px;
+  --cc-radius-card: 14px;
+  --cc-radius-control: 12px;
+  --cc-radius-tab-bar: 26px;
+  --cc-radius-well: 10px;
+
+  --cc-hairline: 1px;
+
   /*
-   * ochre: the app's one departure from monochrome, scoped strictly to
-   * progress bars and the "mastered" heart state (PRD §5.6).
+   * Type roles: Cinzel for titles and tracked caps labels, Marcellus for
+   * anything read, the system font for UI (inputs, buttons, lists, numbers).
    */
-  --color-ochre: #ab7e2e;
-  /* the "reviewing" heart tone sits between muted and ochre */
-  --color-heart-reviewing: #c9a468;
-  /* child-avatar colors: arbitrary per child, rotated through this set */
-  --color-avatar-1: #8a6a4f;
-  --color-avatar-2: #5c7a6e;
-  --color-avatar-3: #6d6a8c;
+  --cc-type-title: 600 25px/1.25 var(--font-cinzel), serif;
+  --cc-type-h2: 600 19px/1.3 var(--font-cinzel), serif;
+  --cc-type-label-caps: 400 10.5px/1.3 var(--font-cinzel), serif;
+  --cc-type-reading: 400 16.5px/1.5 var(--font-marcellus), Georgia, serif;
+  --cc-type-ui: 400 15.5px/1.35 system-ui, -apple-system, sans-serif;
+
+  /* QuoteCardPalette (QuoteCard.swift): the share cards' house palettes */
+  /* vellum */
+  --qc-vellum-field: #f3ead8;
+  --qc-vellum-edge: #e6d8bc;
+  --qc-vellum-ink: #2a2119;
+  --qc-vellum-accent: #7b2323;
+  --qc-vellum-muted: #7c6a55;
+  --qc-vellum-frame: #b9a27f;
+  /* psalter */
+  --qc-psalter-field: #1c2333;
+  --qc-psalter-edge: #121826;
+  --qc-psalter-ink: #ece3cf;
+  --qc-psalter-accent: #c9a45c;
+  --qc-psalter-muted: #9aa3b5;
+  --qc-psalter-frame: #4a5570;
+  /* cloister */
+  --qc-cloister-field: #e5e8df;
+  --qc-cloister-edge: #d3d8cb;
+  --qc-cloister-ink: #253029;
+  --qc-cloister-accent: #4b6b50;
+  --qc-cloister-muted: #66756a;
+  --qc-cloister-frame: #a5b2a2;
+  /* vespers */
+  --qc-vespers-field: #3b1619;
+  --qc-vespers-edge: #280d10;
+  --qc-vespers-ink: #f2e7d6;
+  --qc-vespers-accent: #d8b46a;
+  --qc-vespers-muted: #c9a9a0;
+  --qc-vespers-frame: #6e3a3c;
+  /* hymnal */
+  --qc-hymnal-field: #1d3529;
+  --qc-hymnal-edge: #12241b;
+  --qc-hymnal-ink: #ece4cf;
+  --qc-hymnal-accent: #c8a65a;
+  --qc-hymnal-muted: #a3b2a6;
+  --qc-hymnal-frame: #3f5a4b;
+  /* lectern */
+  --qc-lectern-field: #fbf9f4;
+  --qc-lectern-edge: #efebe1;
+  --qc-lectern-ink: #17140f;
+  --qc-lectern-accent: #8a6a3a;
+  --qc-lectern-muted: #80776a;
+  --qc-lectern-frame: #d2c7b3;
+  /* ironstone */
+  --qc-ironstone-field: #f5f3ee;
+  --qc-ironstone-edge: #e6e3da;
+  --qc-ironstone-ink: #1b2640;
+  --qc-ironstone-accent: #2c4a80;
+  --qc-ironstone-muted: #6a7286;
+  --qc-ironstone-frame: #c3c8d4;
+  /* ember */
+  --qc-ember-field: #262422;
+  --qc-ember-edge: #1a1817;
+  --qc-ember-ink: #eee7dc;
+  --qc-ember-accent: #d29a4e;
+  --qc-ember-muted: #a29a8f;
+  --qc-ember-frame: #4c4640;
+  /* puritan */
+  --qc-puritan-field: #171615;
+  --qc-puritan-edge: #0d0c0c;
+  --qc-puritan-ink: #ece7dc;
+  --qc-puritan-accent: #c9a45c;
+  --qc-puritan-muted: #8f8a80;
+  --qc-puritan-frame: #3d3a36;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cc-paper: #121513;
+    --cc-surface: #1a1e1b;
+    --cc-fill: #232823;
+    --cc-line: #2e342f;
+    --cc-ink: #ebece6;
+    --cc-ink-2: #aeb4ac;
+    --cc-ink-3: #7d847c;
+    --cc-chapel: #a8c6b6;
+    --cc-on-chapel: #102019;
+    --cc-gilt: #d3a654;
+    --cc-danger: #ec8a7c;
+    --cc-danger-fill: #2c1b18;
+    --cc-hero-track: #00000026;
+  }
+}
+
+/* Tailwind utilities (bg-paper, text-ink-2, border-line …) read the tokens. */
+@theme inline {
+  --color-paper: var(--cc-paper);
+  --color-surface: var(--cc-surface);
+  --color-fill: var(--cc-fill);
+  --color-line: var(--cc-line);
+  --color-ink: var(--cc-ink);
+  --color-ink-2: var(--cc-ink-2);
+  --color-ink-3: var(--cc-ink-3);
+  --color-chapel: var(--cc-chapel);
+  --color-on-chapel: var(--cc-on-chapel);
+  --color-gilt: var(--cc-gilt);
+  --color-danger: var(--cc-danger);
+  --color-danger-fill: var(--cc-danger-fill);
+  --color-on-gilt: var(--cc-on-gilt);
+  /* as Swift's ccMuted and ccHeartReviewing: disabled and dotted marks */
+  --color-muted: color-mix(in srgb, var(--cc-ink-3) 55%, transparent);
+  --color-heart-reviewing: color-mix(in srgb, var(--cc-gilt) 65%, transparent);
+
+  --radius-card: var(--cc-radius-card);
+  --radius-control: var(--cc-radius-control);
+  --radius-sheet: var(--cc-radius-sheet);
+  --radius-well: var(--cc-radius-well);
 
   /* Cinzel: display/labels (tracked uppercase). Marcellus: body/reading. */
   --font-display: var(--font-cinzel), serif;
   --font-body: var(--font-marcellus), Georgia, serif;
+  --font-ui: system-ui, -apple-system, sans-serif;
 
-  --shadow-frame: 0 16px 44px rgba(33, 30, 25, 0.12);
+  --shadow-frame: 0 8px 24px var(--cc-shadow);
 }
 
 body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
+  background: var(--cc-paper);
+  color: var(--cc-ink);
   font-family: var(--font-body);
 }
 
@@ -175,31 +315,57 @@ body {
   color: var(--color-ink);
 }
 
-/* bordered small-caps action button (outline style used across the mockups) */
+/* Chapel's quiet button (ChapelQuietButtonStyle): ink on fill */
 @utility action-button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 var(--cc-space-l);
+  border: 0;
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-fill);
+  font-family: var(--font-ui);
+  font-size: 16.5px;
+  font-weight: 600;
   text-align: center;
-  padding: 0.8125rem;
-  border: 1px solid var(--color-ink);
-  border-radius: 2px;
-  font-family: var(--font-display);
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  color: var(--color-ink);
-  text-transform: uppercase;
+  color: var(--cc-ink);
 }
 
-/* solid variant — the primary CTAs on the entry funnel (mockups 7b/7d) */
+/* Chapel's primary button (ChapelPrimaryButtonStyle): the screen's one filled button */
 @utility action-button-solid {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 var(--cc-space-l);
+  border: 0;
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-chapel);
+  font-family: var(--font-ui);
+  font-size: 16.5px;
+  font-weight: 600;
   text-align: center;
-  padding: 0.8125rem;
-  border: 1px solid var(--color-ink);
-  border-radius: 2px;
-  background: var(--color-ink);
-  font-family: var(--font-display);
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  color: var(--color-card);
-  text-transform: uppercase;
+  color: var(--cc-on-chapel);
+}
+
+/* Chapel's bordered card on surface (chapelCard) */
+@utility chapel-card {
+  border: var(--cc-hairline) solid var(--cc-line);
+  border-radius: var(--cc-radius-card);
+  background: var(--cc-surface);
+}
+
+/* Chapel's input well: system font on fill, control corners */
+@utility chapel-input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 var(--cc-space-l);
+  border: 0;
+  border-radius: var(--cc-radius-control);
+  background: var(--cc-fill);
+  font-family: var(--font-ui);
+  font-size: 17px;
+  color: var(--cc-ink);
+  outline: none;
 }

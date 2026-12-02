@@ -14,7 +14,7 @@ function ReflectionRow({ post }: { post: Reflection }) {
   return (
     <Link
       href={`/reflections/${post.slug}`}
-      className="border-t border-hairline py-3 text-ink no-underline"
+      className="border-t border-line py-3 text-ink no-underline"
     >
       <div className="mb-1 font-display text-[13.5px] font-semibold">
         {post.part ? `Part ${post.part}: ${post.title}` : post.title}

@@ -64,7 +64,7 @@ export default async function ScripturePage({ params }: { params: Promise<Params
         <EsvPassage osis={osis} />
       </div>
 
-      <div className="mx-5 mt-7 border-t border-hairline pt-4">
+      <div className="mx-5 mt-7 border-t border-line pt-4">
         <div className="label-caps mb-3 text-[9.5px] text-ink-3">Cited in the Confessions</div>
         <div className="flex flex-col gap-4">
           {byDocument.map((group) => (
