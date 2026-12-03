@@ -141,7 +141,7 @@ Never commit in the main checkout: it often holds Maxwell's uncommitted work on 
   dependency on the account; it goes away once the key is allowed cloud-managed distribution certificates or this Mac holds an
   `Apple Distribution` identity, with no code change. Versions stay on manual release.
 - **iOS build numbers so far** (App Store Connect, checked 2026-11-20): builds **1** and **2** were version `0.1.0` (Aug 2026, expired);
-  build **3** is version `1.1` (uploaded 2026-11-20); builds 4-8 are `1.1` too (8 uploaded 2026-11-30 from eef3335; 7 was uploaded 2026-11-28 without a bump commit, so check App Store Connect, not `project.yml`). The `0.1.0` train is closed (a `0.1.0` build was approved), so uploads need a
+  build **3** is version `1.1` (uploaded 2026-11-20); builds 4-8 are `1.1` too (8 uploaded 2026-11-30 from eef3335; 7 was uploaded 2026-11-28 without a bump commit, so check App Store Connect, not `project.yml`; builds 9-21 were uploaded without bump commits too, and build **22** is `1.1`, uploaded 2026-12-03 from a3799ff with its bump committed). The `0.1.0` train is closed (a `0.1.0` build was approved), so uploads need a
   `MARKETING_VERSION` above it. The App Store *version record* is `1.0` READY_FOR_SALE and points at build 2, so don't infer the next
   build number from the store version. Next build number is one above the highest ever uploaded, expired or not; query
   `/v1/builds?filter[app]=6797692942` (app id) rather than the builds list on the app, which hides expired builds.
