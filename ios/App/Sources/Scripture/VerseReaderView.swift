@@ -134,7 +134,7 @@ struct VerseReaderView: View {
             if fixtureStart != nil { return }
             #endif
             passage = .loading
-            let verses = await EsvClient.shared.verses(for: osis)
+            let verses = await EsvClient.shared.verses(for: source)
             guard !Task.isCancelled else { return }
             if let verses {
                 passage = .verses(verses)
@@ -355,7 +355,9 @@ struct VerseReaderView: View {
     private func verseActions(_ verse: ReaderVerse, reference: String, sealColor: Color) -> some View {
         HStack(spacing: 34) {
             confessionsSeal(osis: verse.osis, reference: reference, color: sealColor)
-            if let chapter = ReaderChapter.chapterOSIS(for: verse.osis) {
+            // A family-reading page is already the whole chapter, and the chapter view keeps
+            // its text in memory, so "In context" is left out there (TKL-1220, TKL-881).
+            if readerKeepsFetchedText(for: source), let chapter = ReaderChapter.chapterOSIS(for: verse.osis) {
                 Button { contextChapter = chapter } label: {
                     actionLabel("In context", icon: "text.alignleft")
                 }

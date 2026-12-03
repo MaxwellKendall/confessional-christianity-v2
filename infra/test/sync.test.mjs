@@ -639,7 +639,10 @@ it("tells each reader whether it owns the child, so only the owner is offered Re
 });
 
 // TKL-1220: the family's Bible reading place, one account-scoped row (no child_id, no note_id).
-const readingRow = "abababab-abab-4bab-8bab-abababababab";
+// Its row id is UUIDv5("family_reading:<sub>") under the app's namespace, the same value
+// DomainKit's SyncTable.familyReadingRowId(subject:) computes (pinned in FamilyReadingTests).
+const readingRow = "a0df1245-a5cb-57bb-82b8-78498c761618"; // owner's
+const strangerReadingRow = "8faa9d1a-3980-5352-b2fb-87be7da7f756"; // stranger's
 const reading = (fields = {}) => ({
   id: operation, table: "family_reading", row_id: readingRow, updated_at: stamp,
   payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-21" }), ...fields,
@@ -671,6 +674,35 @@ it("keeps one account's family reading place from every other account (TKL-1220)
     .resolves.toEqual([rejected("UNAUTHORIZED", secondOperation)]);
   await expect(pull(stranger, "family_reading")).resolves.toEqual([]);
   await expect(pull(owner, "family_reading")).resolves.toMatchObject([{ updated_at: stamp }]);
+});
+
+it("refuses another account's claim on a family's row id before the family's first write (TKL-1220)", async () => {
+  const { push, pull } = fixture();
+  // The stranger writes first, using the owner's deterministic id: refused, nothing stored.
+  await expect(push(stranger, reading())).resolves.toEqual([rejected("UNAUTHORIZED")]);
+  await expect(pull(stranger, "family_reading")).resolves.toEqual([]);
+  // The family's own first write still lands.
+  await expect(push(owner, reading({ id: secondOperation }))).resolves.toEqual([accepted(secondOperation)]);
+  await expect(pull(owner, "family_reading")).resolves.toMatchObject([{ id: readingRow, updated_at: stamp }]);
+  // The stranger's own row is its own.
+  await expect(push(stranger, reading({ id: thirdOperation, row_id: strangerReadingRow })))
+    .resolves.toEqual([accepted(thirdOperation)]);
+  await expect(pull(stranger, "family_reading")).resolves.toMatchObject([{ id: strangerReadingRow }]);
+});
+
+it("keeps exactly one family reading row per account (TKL-1220)", async () => {
+  const { push, pull } = fixture();
+  await expect(push(owner, reading())).resolves.toEqual([accepted()]);
+  // Any other id from the same account is refused, so a second row can never exist.
+  await expect(push(owner, reading({ id: secondOperation, row_id: "abababab-abab-4bab-8bab-abababababab", updated_at: later })))
+    .resolves.toEqual([rejected("UNAUTHORIZED", secondOperation)]);
+  await expect(push(owner, reading({ id: thirdOperation, row_id: strangerReadingRow, updated_at: later })))
+    .resolves.toEqual([rejected("UNAUTHORIZED", thirdOperation)]);
+  const rows = await pull(owner, "family_reading");
+  expect(new Set(rows.map(row => row.id))).toEqual(new Set([readingRow]));
+  // Upper-case ids are the same row.
+  await expect(push(owner, reading({ id: secondOperation, row_id: readingRow.toUpperCase(), updated_at: later })))
+    .resolves.toEqual([accepted(secondOperation)]);
 });
 
 it("validates the family reading row's shape (TKL-1220)", async () => {

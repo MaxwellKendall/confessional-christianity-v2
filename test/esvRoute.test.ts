@@ -263,3 +263,40 @@ describe('existing responses are unchanged', () => {
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ headers: { Authorization: 'Token test-key' } });
   });
 });
+
+// TKL-1220 / TKL-881: the family-reading reader opens one whole chapter a day. It asks the proxy
+// not to keep the chapter: no 30-day data cache on the server, and no-store for every cache after it.
+describe('store=none', () => {
+  const inits: RequestInit[] = [];
+  const serveCapturing = (body: unknown) => {
+    inits.length = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        requested.push(new URL(url));
+        inits.push(init);
+        return { ok: true, json: async () => body } as Response;
+      }),
+    );
+  };
+
+  test('fetches the chapter without the data cache and answers no-store', async () => {
+    serveCapturing(fixture('romans-8-28-30.numbered'));
+    const response = await GET(new NextRequest('http://localhost/api/esv?osis=Rom.8.28-Rom.8.30&verses=true&store=none'));
+    const body = await response.json();
+
+    expect(body.verses).toHaveLength(3);
+    expect(inits).toHaveLength(1);
+    expect(inits[0].cache).toBe('no-store');
+    expect((inits[0] as { next?: unknown }).next).toBeUndefined();
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  test('without it, proof texts keep their 30-day revalidation', async () => {
+    serveCapturing(fixture('romans-8-28-30.numbered'));
+    const response = await GET(new NextRequest('http://localhost/api/esv?osis=Rom.8.28-Rom.8.30&verses=true'));
+
+    expect((inits[0] as { next?: { revalidate: number } }).next).toEqual({ revalidate: 60 * 60 * 24 * 30 });
+    expect(response.headers.get('cache-control')).toBeNull();
+  });
+});

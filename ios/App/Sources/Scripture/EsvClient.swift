@@ -27,6 +27,15 @@ actor EsvClient {
     }()
     private var verseCache: [String: Task<[ReaderVerse]?, Never>] = [:]
 
+    /// The reader's verses for a source. Sources that may be kept share the in-memory cache;
+    /// a family-reading chapter is fetched with `store=none` and never cached (TKL-1220, TKL-881).
+    func verses(for source: ReaderSource) async -> [ReaderVerse]? {
+        guard readerKeepsFetchedText(for: source) else {
+            return await Self.fetchVerses(query: readerFetchQuery(for: source))
+        }
+        return await verses(for: readerPassageOsis(for: source))
+    }
+
     func verses(for osis: String) async -> [ReaderVerse]? {
         if let existing = verseCache[osis] {
             return await existing.value
@@ -41,16 +50,20 @@ actor EsvClient {
     }
 
     private static func fetchVerses(osis: String) async -> [ReaderVerse]? {
+        await fetchVerses(query: [
+            ReaderFetchQueryItem(name: "osis", value: osis),
+            ReaderFetchQueryItem(name: "verses", value: "true"),
+        ])
+    }
+
+    private static func fetchVerses(query: [ReaderFetchQueryItem]) async -> [ReaderVerse]? {
         #if DEBUG
         // Screenshot hook: `-EsvOffline YES` simulates no network for the reader.
         if UserDefaults.standard.bool(forKey: "EsvOffline") { return nil }
         #endif
         guard await NetworkConnectivity.shared.isOnline() else { return nil }
         guard var components = URLComponents(string: baseURL) else { return nil }
-        components.queryItems = [
-            URLQueryItem(name: "osis", value: osis),
-            URLQueryItem(name: "verses", value: "true")
-        ]
+        components.queryItems = query.map { URLQueryItem(name: $0.name, value: $0.value) }
         guard let url = components.url else { return nil }
         do {
             let (data, response) = try await readerSession.data(from: url)

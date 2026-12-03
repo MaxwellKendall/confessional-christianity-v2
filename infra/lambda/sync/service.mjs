@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 export const MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
@@ -16,6 +16,19 @@ const noteTables = new Set(["lords_day_notes", "note_cards"]);
 // TKL-1220: rows that belong to the account itself (no child, no note). The owner is stored
 // beside the record and indexed as account#<sub>/owned_record#<table>#<id> for account deletion.
 const accountTables = new Set(["family_reading"]);
+
+// TKL-1220: the account's one family_reading row id, UUIDv5("family_reading:<sub>") under the
+// app's sync namespace. DomainKit's SyncTable.familyReadingRowId(subject:) computes the same value.
+// The server accepts no other id for the table, so each account has exactly one row and no
+// account can write (or pre-claim) another's.
+const syncNamespace = Buffer.from("7e53f24a94b14b9c8b645d0a1a2c3e4f", "hex");
+export function familyReadingRowId(subject) {
+  const bytes = createHash("sha1").update(syncNamespace).update(`family_reading:${subject.toLowerCase()}`).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 const chapterPattern = /^[1-3]?[A-Z][a-z]{1,5}\.[1-9][0-9]{0,2}$/;
 const cardKinds = new Set(["key_point", "quote", "verse"]);
 const maxPayloadBytes = (table) => (table === "lords_day_notes" ? 65536 : 4096);
@@ -209,6 +222,7 @@ async function applyNoteChange(db, subject, record, sleep) {
 }
 
 async function applyAccountChange(db, subject, record, sleep) {
+  if (record.id !== familyReadingRowId(subject)) return { status: "REJECTED", reason: "UNAUTHORIZED" };
   const recordKey = pkForRecord(record.table, record.id);
   const accountKey = pkForUser(subject);
 

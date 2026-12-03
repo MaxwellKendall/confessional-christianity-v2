@@ -36,6 +36,35 @@ public func readerPassageOsis(for source: ReaderSource) -> String {
     }
 }
 
+/// Whether the app may keep a source's fetched ESV text in memory for later reads.
+/// A family-reading chapter is fetched for the one read and kept nowhere (TKL-881, TKL-1220).
+public func readerKeepsFetchedText(for source: ReaderSource) -> Bool {
+    if case .familyReading = source { return false }
+    return true
+}
+
+public struct ReaderFetchQueryItem: Equatable, Sendable {
+    public let name: String
+    public let value: String
+    public init(name: String, value: String) {
+        self.name = name
+        self.value = value
+    }
+}
+
+/// The `/api/esv` query for a source's verses. `store=none` asks the proxy to skip its
+/// data cache and answer `Cache-Control: no-store`.
+public func readerFetchQuery(for source: ReaderSource) -> [ReaderFetchQueryItem] {
+    var items = [
+        ReaderFetchQueryItem(name: "osis", value: readerPassageOsis(for: source)),
+        ReaderFetchQueryItem(name: "verses", value: "true"),
+    ]
+    if !readerKeepsFetchedText(for: source) {
+        items.append(ReaderFetchQueryItem(name: "store", value: "none"))
+    }
+    return items
+}
+
 public enum ReaderCard: Equatable, Hashable, Sendable {
     case intro
     case verse(ReaderVerse)

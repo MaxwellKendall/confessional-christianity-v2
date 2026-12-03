@@ -11,7 +11,7 @@
 // TKL-1091: children, notes, memberships and stream batches are worked on CONCURRENCY at a time, and the hook
 // checks its Lambda deadline between units of work. Short of time, it throws SyncDeleteNotFinished; the studio
 // caller records the deletion as pending and retries it (its next call or the 15-minute sweep), which resumes here.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { SyncDeleteNotFinished } from "./errors.mjs";
 
@@ -177,7 +177,25 @@ async function deleteOwnedNotes(db, accountKey, subject, sleep, checkpoint) {
   });
 }
 
-async function deleteOwnedRecords(db, accountKey, checkpoint) {
+
+// TKL-1220: the account's one family_reading row id, UUIDv5("family_reading:<sub>") under the
+// app's sync namespace. DomainKit's SyncTable.familyReadingRowId(subject:) computes the same value.
+// The server accepts no other id for the table, so each account has exactly one row and no
+// account can write (or pre-claim) another's.
+const syncNamespace = Buffer.from("7e53f24a94b14b9c8b645d0a1a2c3e4f", "hex");
+function familyReadingRowId(subject) {
+  const bytes = createHash("sha1").update(syncNamespace).update(`family_reading:${subject.toLowerCase()}`).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function deleteOwnedRecords(db, accountKey, subject, checkpoint) {
+  // The family_reading row's key comes from the subject alone, so it is removed even if its
+  // index entry is missing; the owned_record# entries cover anything else account-scoped.
+  checkpoint();
+  await db.remove(pkForRecord("family_reading", familyReadingRowId(subject)), "value");
   const owned = await db.queryPrefix(accountKey, "owned_record#");
   await forEachLimited(owned, CONCURRENCY, async (entry) => {
     checkpoint();
@@ -267,7 +285,7 @@ export function createDeleteHandler(store, { sleep = delay } = {}) {
     // Step 3: retire and purge owned Lord's Day notes and their cards.
     await deleteOwnedNotes(db, accountKey, subject, sleep, checkpoint);
     // Step 3b: delete account-scoped records (the family's Bible reading place).
-    await deleteOwnedRecords(db, accountKey, checkpoint);
+    await deleteOwnedRecords(db, accountKey, subject, checkpoint);
     // Step 4: remove departing subject from other owners' children atomically with member# entries.
     await removeMemberships(db, accountKey, subject, sleep, checkpoint);
     // Step 5: purge departing subject's change stream and sequence (keep disabled marker).

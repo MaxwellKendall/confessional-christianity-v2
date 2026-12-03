@@ -319,8 +319,9 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
 
   it("deletes the account's family reading place and leaves another account's alone (TKL-1220)", async () => {
     const world = createWorld();
-    const mine = "abababab-abab-4bab-8bab-abababababab";
-    const theirs = "abababab-abab-4bab-8bab-abababababac";
+    // UUIDv5("family_reading:<sub>"): the only row id the server accepts for each account.
+    const mine = "a0df1245-a5cb-57bb-82b8-78498c761618";
+    const theirs = "f24ab59d-66d9-5204-8ea4-2f33cc8af6e2";
     const row = (id, rowId) => ({
       id, table: "family_reading", row_id: rowId, updated_at: stamp,
       payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-27" }),
@@ -336,6 +337,20 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
     await expect(world.pull(coGuardian, "family_reading")).resolves.toMatchObject([{ id: theirs }]);
     // Idempotent on retry.
     await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+  });
+
+  it("deletes the account's family reading row by its account-derived key even without an index entry (TKL-1220)", async () => {
+    const world = createWorld();
+    const mine = "a0df1245-a5cb-57bb-82b8-78498c761618";
+    await expect(world.push(departing, {
+      id: op(22), table: "family_reading", row_id: mine, updated_at: stamp,
+      payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-27" }),
+    })).resolves.toMatchObject([{ status: "ACCEPTED" }]);
+    // Simulate a lost owned_record# index entry: deletion must still find the row from the subject.
+    await world.db.remove(`account#${departing}`, `owned_record#family_reading#${mine}`);
+
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+    expect(await world.db.get(`record#family_reading#${mine}`, "value")).toBeUndefined();
   });
 
   it("deletes catalog rows and records even when the container's access item is missing (TKL-1091)", async () => {

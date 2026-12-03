@@ -28,8 +28,11 @@ export async function GET(request: NextRequest) {
   // offset. Both ask the ESV for verse numbers and strip them out here.
   const verses = request.nextUrl.searchParams.get('verses') === 'true';
   const anchors = formatted && request.nextUrl.searchParams.get('anchors') === 'true';
+  // store=none (TKL-1220, TKL-881): the family-reading reader's whole chapter. Not kept in the
+  // server's data cache, and every response says no-store so nothing downstream keeps it either.
+  const keep = request.nextUrl.searchParams.get('store') !== 'none';
   if (verses || anchors) {
-    return versesResponse(osis, verses ? 'verses' : 'anchors');
+    return versesResponse(osis, verses ? 'verses' : 'anchors', keep);
   }
 
   const citation = parseOsisBibleReference(osis);
@@ -71,14 +74,19 @@ export async function GET(request: NextRequest) {
 
 type VersesMode = 'verses' | 'anchors';
 
-const degraded = (citation: string, mode: VersesMode) =>
-  NextResponse.json(mode === 'verses' ? { citation, verses: null } : { citation, text: null, anchors: null });
+const noStore = { headers: { 'Cache-Control': 'no-store' } };
 
-async function versesResponse(osis: string, mode: VersesMode) {
+const degraded = (citation: string, mode: VersesMode, keep: boolean) =>
+  NextResponse.json(
+    mode === 'verses' ? { citation, verses: null } : { citation, text: null, anchors: null },
+    keep ? undefined : noStore,
+  );
+
+async function versesResponse(osis: string, mode: VersesMode, keep: boolean) {
   const citation = parseOsisBibleReference(osis);
   const key = process.env.ESV_API_KEY;
   if (!key) {
-    return degraded(citation, mode);
+    return degraded(citation, mode, keep);
   }
 
   const params = new URLSearchParams({
@@ -93,17 +101,17 @@ async function versesResponse(osis: string, mode: VersesMode) {
 
   const response = await fetch(`https://api.esv.org/v3/passage/text/?${params}`, {
     headers: { Authorization: `Token ${key}` },
-    next: { revalidate: 60 * 60 * 24 * 30 },
+    ...(keep ? { next: { revalidate: 60 * 60 * 24 * 30 } } : { cache: 'no-store' as const }),
   });
 
   if (!response.ok) {
-    return degraded(citation, mode);
+    return degraded(citation, mode, keep);
   }
 
   const data = (await response.json()) as EsvPassageResponse;
   const passages = data.passages ?? [];
   if (passages.length === 0 || !data.parsed || data.parsed.length !== passages.length) {
-    return degraded(citation, mode);
+    return degraded(citation, mode, keep);
   }
 
   // Same cleanup as the formatted=true path, so the anchored text matches it.
@@ -116,8 +124,9 @@ async function versesResponse(osis: string, mode: VersesMode) {
     allAnchors.push(...anchored.anchors.map((a) => ({ ...a, offset: a.offset + base })));
   });
 
+  const init = keep ? undefined : noStore;
   if (mode === 'verses') {
-    return NextResponse.json({ citation, verses: splitVerses(text, allAnchors) });
+    return NextResponse.json({ citation, verses: splitVerses(text, allAnchors) }, init);
   }
-  return NextResponse.json({ citation, text, anchors: allAnchors });
+  return NextResponse.json({ citation, text, anchors: allAnchors }, init);
 }

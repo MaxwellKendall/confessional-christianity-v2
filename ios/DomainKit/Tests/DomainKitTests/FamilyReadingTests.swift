@@ -124,6 +124,28 @@ private func day(_ y: Int, _ m: Int, _ d: Int, hour: Int = 12) -> Date {
     @Test func passageIsTheChapterItself() {
         #expect(readerPassageOsis(for: .familyReading(chapterOsis: "Gen.3")) == "Gen.3")
     }
+
+    // TKL-881: a family-reading chapter is fetched for the one read and kept nowhere.
+    @Test func familyReadingChapterIsNotKept() {
+        #expect(readerKeepsFetchedText(for: .familyReading(chapterOsis: "Gen.3")) == false)
+        #expect(readerFetchQuery(for: .familyReading(chapterOsis: "Gen.3")) == [
+            ReaderFetchQueryItem(name: "osis", value: "Gen.3"),
+            ReaderFetchQueryItem(name: "verses", value: "true"),
+            ReaderFetchQueryItem(name: "store", value: "none"),
+        ])
+    }
+
+    @Test func proofAndSermonTextsKeepTheirCache() {
+        let proof = ReaderSource.proofText(catechismSlug: "wsc", questionNumber: 1, question: "Q", answer: "A", osis: "Rom.11.36")
+        let sermon = ReaderSource.sermonText(passageOsis: "Rom.8.28", weekday: "Monday", dayIndex: 1, daysInWeek: 6, notesKeyPoint: nil)
+        for source in [proof, sermon] {
+            #expect(readerKeepsFetchedText(for: source))
+            #expect(readerFetchQuery(for: source) == [
+                ReaderFetchQueryItem(name: "osis", value: readerPassageOsis(for: source)),
+                ReaderFetchQueryItem(name: "verses", value: "true"),
+            ])
+        }
+    }
 }
 
 @MainActor
@@ -165,6 +187,8 @@ private func day(_ y: Int, _ m: Int, _ d: Int, hour: Int = 12) -> Date {
         // One row per account, the same on every device; different per account.
         #expect(SyncTable.familyReadingRowId(subject: subject) == SyncTable.familyReadingRowId(subject: subject.uppercased()))
         #expect(SyncTable.familyReadingRowId(subject: subject) != SyncTable.familyReadingRowId(subject: "99999999-2222-3333-4444-555555555555"))
+        // The sync server accepts only this id for the account (infra/test/sync.test.mjs pins the same vector).
+        #expect(SyncTable.familyReadingRowId(subject: "11111111-1111-4111-8111-111111111111") == "a0df1245-a5cb-57bb-82b8-78498c761618")
     }
 }
 
