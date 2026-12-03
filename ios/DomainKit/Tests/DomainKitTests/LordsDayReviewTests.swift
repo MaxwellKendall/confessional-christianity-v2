@@ -1025,6 +1025,57 @@ final class LordsDayReviewTests: XCTestCase {
         XCTAssertNil(try store.note(id: note.id), "a note with no cards goes with its review")
     }
 
+    // TKL-1085 pass 4: "no cards found" offers Retake and Type instead; the page stays saved.
+    func testReopeningAnEmptyReviewResumesItsCaptureWithThePhotosKept() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("reopen-empty-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let container = try ModelContainer(for: progressSchema, configurations: [ModelConfiguration(schema: progressSchema, isStoredInMemoryOnly: true)])
+        let store = LordsDayStore(context: ModelContext(container))
+
+        let note = LordsDayNote(serviceDate: Date(), passageRef: "Romans 8")
+        try store.save(note)
+        try CaptureDraft(noteId: note.id, root: root).addPage(Data([0xFF, 0xD8, 0xFF]))
+        var review = LordsDayReview(noteId: note.id, pageCount: 1)
+        _ = review.begin()
+        review.apply(.page(0, cardCount: 0))
+        review.apply(.done(failedPages: []))
+        try review.save(root: root)
+        XCTAssertTrue(review.hasNothingToKeep)
+
+        try store.reopenCapture(note, root: root)
+
+        XCTAssertEqual(try CaptureDraft.activeNoteId(root: root), note.id, "the capture resumes this note")
+        XCTAssertFalse(LordsDayReview.exists(noteId: note.id, root: root), "Done drafts it afresh")
+        XCTAssertEqual(CaptureDraft.savedPageCount(noteId: note.id, root: root), 1, "the page stays saved")
+        XCTAssertEqual(try store.note(id: note.id)?.passageRef, "Romans 8")
+        XCTAssertEqual(try store.pendingReviewNotes(root: root).map(\.id), [], "it is the capture in progress, not a review")
+
+        // Done on the capture: it is a pending review again, not yet drafted.
+        try CaptureDraft.setActive(nil, root: root)
+        XCTAssertEqual(try store.pendingReviewNotes(root: root).map(\.id), [note.id])
+    }
+
+    func testReopeningAReviewWithCardsToKeepIsRefused() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("reopen-kept-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let container = try ModelContainer(for: progressSchema, configurations: [ModelConfiguration(schema: progressSchema, isStoredInMemoryOnly: true)])
+        let store = LordsDayStore(context: ModelContext(container))
+
+        let note = LordsDayNote(serviceDate: Date())
+        try store.save(note)
+        try CaptureDraft(noteId: note.id, root: root).addPage(Data([0xFF, 0xD8, 0xFF]))
+        var review = LordsDayReview(noteId: note.id, pageCount: 1)
+        _ = review.begin()
+        review.apply(.page(0, cardCount: 1))
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "A card worth keeping.")))
+        review.apply(.done(failedPages: []))
+        try review.save(root: root)
+
+        XCTAssertThrowsError(try store.reopenCapture(note, root: root))
+        XCTAssertTrue(LordsDayReview.exists(noteId: note.id, root: root), "drafted cards are never thrown away by a retake")
+        XCTAssertNil(try CaptureDraft.activeNoteId(root: root))
+    }
+
     func testDiscardingAReviewKeepsANoteThatAlreadyHasCards() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("discard-kept-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

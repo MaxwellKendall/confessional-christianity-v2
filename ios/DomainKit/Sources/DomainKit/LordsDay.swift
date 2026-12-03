@@ -248,6 +248,19 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         }
     }
 
+    /// Takes a review that has nothing to keep back to its capture (TKL-1085 pass 4), for
+    /// "no cards found": Retake and Type instead. The saved review goes, the note and its
+    /// photos stay, and the note becomes the capture in progress, so the capture resumes it
+    /// and its Done drafts it afresh. A review with cards to keep is never thrown away.
+    public func reopenCapture(_ note: LordsDayNote, root: URL = CaptureDraft.defaultRoot) throws {
+        if let review = try LordsDayReview.load(noteId: note.id, root: root), !review.hasNothingToKeep {
+            throw LordsDayReviewError.cardsToKeep
+        }
+        let file = LordsDayReview.url(noteId: note.id, root: root)
+        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        try CaptureDraft.setActive(note.id, root: root)
+    }
+
     private static func removeCaptureFiles(for id: UUID, root: URL) throws {
         // review.json lives in the same per-sermon folder as the photos and page manifest.
         let folder = root.appendingPathComponent(id.uuidString, isDirectory: true)

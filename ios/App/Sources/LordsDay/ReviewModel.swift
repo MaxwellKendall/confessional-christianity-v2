@@ -285,6 +285,18 @@ final class ReviewModel {
         Self.sessions[noteId] = nil
     }
 
+    /// Whether these notes are photos (Retake) rather than typed.
+    var hasPhotos: Bool { CaptureDraft.savedPageCount(noteId: note.id, root: root) > 0 }
+
+    /// "No cards found": back to the capture for Retake or Type instead (TKL-1085 pass 4).
+    /// The note and its photos stay; the capture's Done drafts them afresh.
+    func reopenCapture() throws {
+        guard !isSample else { throw LordsDayReviewError.cardsToKeep }
+        task?.cancel()
+        try storeProvider().reopenCapture(note, root: root)
+        Self.sessions[noteId] = nil
+    }
+
     // MARK: The note's sermon fields
 
     /// What the notes named fills only what the person left empty.

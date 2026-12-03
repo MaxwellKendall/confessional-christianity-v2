@@ -12,6 +12,9 @@ struct ReviewView: View {
     @Bindable var model: ReviewModel
     var onClose: () -> Void
     var onFinish: () -> Void
+    /// "No cards found" (TKL-1085 pass 4): back to the capture for these notes, on the typing
+    /// sheet when `true`. Without it (batch import, the sample) the empty state offers neither.
+    var onReopenCapture: ((_ typing: Bool) -> Void)? = nil
     #if DEBUG
     /// Screenshot hook: the card the pager opens at.
     var startAt: String?
@@ -421,12 +424,35 @@ struct ReviewView: View {
         VStack(spacing: 10) {
             Text(review.phase == .notStarted ? "Your notes are saved." : "No cards came back from these notes.")
                 .font(.ccBody(19))
-            Text(review.phase == .notStarted ? "Cards are drafted from them when you try again." : "Try again, or retake the photos with the whole page in frame.")
+            Text(review.phase == .notStarted
+                 ? "Cards are drafted from them when you try again."
+                 : (model.hasPhotos ? "Your photos are saved. Retake them with the whole page in frame, or type the main lines instead."
+                                    : "Your notes are saved. Add a little more, or photograph the page instead."))
                 .font(.ccUI(14))
                 .foregroundStyle(.ccInk2)
+            if review.phase != .notStarted, let onReopenCapture, !model.isSample {
+                HStack(spacing: 10) {
+                    Button(model.hasPhotos ? "Retake" : "Photograph notes") { reopen(onReopenCapture, typing: false) }
+                        .buttonStyle(ChapelQuietButtonStyle())
+                        .accessibilityIdentifier("review.retake")
+                    Button(model.hasPhotos ? "Type instead" : "Edit typed notes") { reopen(onReopenCapture, typing: true) }
+                        .buttonStyle(ChapelQuietButtonStyle())
+                        .accessibilityIdentifier("review.typeInstead")
+                }
+                .padding(.top, 6)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(32)
+    }
+
+    private func reopen(_ action: (Bool) -> Void, typing: Bool) {
+        do {
+            try model.reopenCapture()
+            action(typing)
+        } catch {
+            finishFailed = true
+        }
     }
 
     private func palette(for card: ReviewCard, index: Int) -> QuoteCardPalette {
@@ -1004,6 +1030,7 @@ struct LordsDayReviewFixture: View {
                     onFinish: {
                         if persistsToAppStore { finished = true }
                     },
+                    onReopenCapture: { _ in },
                     startAt: d.string(forKey: "LordsDayReviewCard"),
                     fixtureOpenDetails: openDetails,
                     fixtureEditCard: d.string(forKey: "LordsDayReviewEditCard")

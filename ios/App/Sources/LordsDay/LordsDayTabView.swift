@@ -87,6 +87,11 @@ struct LordsDayTabView: View {
                 review = nil
                 // The sample isn't a Sunday kept: no reminder prompt for it (TKL-1167).
                 ReminderScheduler.shared.refresh(in: context, keptSermon: !model.isSample)
+            }, onReopenCapture: { typing in
+                review = nil
+                pending = nil
+                // Let the review's cover finish closing before the capture covers the tab.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { reopenCapture(typing: typing) }
             })
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in
@@ -248,6 +253,14 @@ struct LordsDayTabView: View {
 
     private func makeStoreProvider() -> @MainActor () -> LordsDayStore {
         { [sync, context] in sync.lordsDayStore(in: context) }
+    }
+
+    /// The capture resumes the note `ReviewModel.reopenCapture` made active, photos and all.
+    private func reopenCapture(typing: Bool) {
+        capturesTyping = typing
+        let model = CaptureModel(context: context, storeProvider: makeStoreProvider())
+        model.typingReplacesPages = typing
+        capture = model
     }
 
     private func startCapture(typing: Bool = false) {

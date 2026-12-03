@@ -87,7 +87,7 @@ public enum LordsDayCardsEvent: Equatable, Sendable {
 // MARK: The review
 
 public enum LordsDayReviewError: Error, Equatable {
-    case noSuchCard, verseNeedsReference, versesHaveNoWords, onlyQuotesAreAttributed, unreviewedCards, unreadPagesRemaining, nothingToKeep
+    case noSuchCard, verseNeedsReference, versesHaveNoWords, onlyQuotesAreAttributed, unreviewedCards, unreadPagesRemaining, nothingToKeep, cardsToKeep
 }
 
 /// One drafted card as the user is reviewing it.

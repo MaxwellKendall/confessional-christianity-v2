@@ -17,6 +17,9 @@ final class CaptureModel {
     private(set) var saveState: SaveState = .idle
     /// The page the next shutter or photo replaces.
     var retakeTarget: UUID?
+    /// "Type instead" from a review that found nothing (TKL-1085 pass 4): once typed notes are
+    /// finished, they replace the photos. Until then the photos stay saved.
+    var typingReplacesPages = false
 
     var serviceDate: Date { didSet { if oldValue != serviceDate { write { $0.serviceDate = self.serviceDate } } } }
     var passage: String { didSet { if oldValue != passage { write { $0.passageRef = normalizedNoteField(self.passage) } } } }
@@ -112,6 +115,11 @@ final class CaptureModel {
 
     /// The note is kept with its pages; the pages wait on the device for the generator call (TKL-863).
     func finish() {
+        if typingReplacesPages, normalizedNoteField(typedText) != nil, !pages.isEmpty {
+            try? draft.discard()
+            pages = []
+            thumbnails = [:]
+        }
         persistNote()
         try? CaptureDraft.setActive(nil, root: root)
     }
