@@ -25,7 +25,9 @@ import { pageReplayKey, type CachedPage, type CachedPageCard, type PageReplayCac
 //   { type: "thought", page, text }   (the model's thought-summary headline while it reads that page; TKL-1098)
 //   { type: "page", page, extractedText, rejected, cardCount, generationId }
 //   { type: "sermon", page, sermon }   (only when that page names something; TKL-1061)
-//   { type: "card", card } per card
+//   { type: "card", card } per card: sent as the model closes each one (TKL-1228), so some or all
+//     of a page's cards can come before its "page" event; the rest follow it. A page that fails
+//     after some cards went out gets an "error" and its cards are left out of `done`.
 //   { type: "error", page, code, message }            (that page failed; others continue)
 //   { type: "done", cards: [...ordered by page, order], rejected, failedPages, costUsd, sermon }
 // `sermon` is { title, preacher, passage, church, serviceDate }, each a string or null:
@@ -139,6 +141,18 @@ const parseBody = (body: unknown): ParsedRequest | Response => {
   return { pages, ...meta, ...replay };
 };
 
+const cachedCard = (generationId: string, card: DraftCard): CachedPageCard => ({
+  sourceKey: `${generationId}:${card.order}`,
+  kind: card.kind,
+  order: card.order,
+  ...(card.text !== undefined ? { text: card.text } : {}),
+  ...(card.reference !== undefined ? { reference: card.reference } : {}),
+  ...(card.osis !== undefined ? { osis: card.osis } : {}),
+  ...(card.attribution !== undefined ? { attribution: card.attribution } : {}),
+});
+
+const draftCard = (page: number, card: CachedPageCard): DraftCard => ({ id: `p${page}-${card.order}`, page, ...card });
+
 export const handleCardsRequest = async (request: Request, deps: CardsDeps): Promise<Response> => {
   if (!deps.geminiApiKey) return fail(503, 'generator_not_configured');
   if (!deps.verifyAccessToken) return fail(503, 'auth_not_configured');
@@ -194,29 +208,39 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
             const mustReplay = replayOnlyPages.has(page);
             const expectedGenId = expectedGenerationIds.get(page);
 
+            // This request's own draft, when it makes one: its cards stream as the model closes them.
+            const generationId = randomUUID();
+            let streamed = 0;
             const generatePage = async (): Promise<{ page: CachedPage; costUsd: number }> => {
               // the preacher is never sent: attribution is metadata, not model output
               // thought summaries go to this stream only: never logged or cached (TKL-1098)
               const result = await draftPage(
                 input,
                 { passage, title },
-                { apiKey: geminiApiKey, model, thinkingLevel, fetchImpl, retryDelayMs, onThought: (text) => send({ type: 'thought', page, text }) },
+                {
+                  apiKey: geminiApiKey,
+                  model,
+                  thinkingLevel,
+                  fetchImpl,
+                  retryDelayMs,
+                  onThought: (text) => send({ type: 'thought', page, text }),
+                  // Validation only looks back, so the cards of a prefix are a prefix of the page's cards.
+                  onCards: (rawCards, sourceText) => {
+                    const { cards: sofar } = validateGeneratedCards(rawCards, { sourceText, preacher, page });
+                    while (streamed < sofar.length) {
+                      const card = sofar[streamed];
+                      streamed += 1;
+                      send({ type: 'card', card: draftCard(page, cachedCard(generationId, card)) });
+                    }
+                  },
+                },
               );
               const { cards: validated, rejected: pageRejected } = validateGeneratedCards(result.rawCards, {
                 sourceText: result.extractedText,
                 preacher,
                 page,
               });
-              const generationId = randomUUID();
-              const cachedCards: CachedPageCard[] = validated.map((card) => ({
-                sourceKey: `${generationId}:${card.order}`,
-                kind: card.kind,
-                order: card.order,
-                ...(card.text !== undefined ? { text: card.text } : {}),
-                ...(card.reference !== undefined ? { reference: card.reference } : {}),
-                ...(card.osis !== undefined ? { osis: card.osis } : {}),
-                ...(card.attribution !== undefined ? { attribution: card.attribution } : {}),
-              }));
+              const cachedCards: CachedPageCard[] = validated.map((card) => cachedCard(generationId, card));
               return {
                 page: {
                   generationId,
@@ -251,11 +275,7 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
 
             costUsd += resolved.costUsd;
             rejected += resolved.page.rejected;
-            const cards: DraftCard[] = resolved.page.cards.map((card) => ({
-              id: `p${page}-${card.order}`,
-              page,
-              ...card,
-            }));
+            const cards: DraftCard[] = resolved.page.cards.map((card) => draftCard(page, card));
             all.push(...cards);
             send({
               type: 'page',
@@ -268,7 +288,9 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
             const sermon = resolved.page.sermon ?? emptySermon();
             sermons.set(page, sermon);
             if (hasSermonDetails(sermon)) send({ type: 'sermon', page, sermon });
-            for (const card of cards) send({ type: 'card', card });
+            // cards this request already streamed from its own draft aren't sent twice
+            const alreadySent = resolved.page.generationId === generationId ? streamed : 0;
+            for (const card of cards.slice(alreadySent)) send({ type: 'card', card });
           } catch (error) {
             failedPages.push(page);
             const known = error instanceof CardsError;

@@ -239,7 +239,7 @@ describe('request validation', () => {
 });
 
 describe('the stream', () => {
-  test('streams NDJSON: started, then each page and its cards as the page finishes, then done with the ordered list', async () => {
+  test('streams NDJSON: started, then each page\'s cards as the model closes them and the page, then done with the ordered list', async () => {
     // page 0 finishes after page 1, so events arrive out of page order
     const fetchImpl = fakeGemini(pageReply, (body) => (imageData(body) === 'cGFnZTE=' ? 30 : 0));
     const response = await handleCardsRequest(
@@ -252,23 +252,25 @@ describe('the stream', () => {
 
     const events = await readEvents(response);
     expect(events[0]).toEqual({ type: 'started', pages: 2, model: 'gemini-3.8-flash' });
-    expect(events.map((e) => e.type)).toEqual(['started', 'page', 'card', 'page', 'card', 'card', 'card', 'done']);
+    // TKL-1228: a page's cards go out as they close, before its page event
+    expect(events.map((e) => e.type)).toEqual(['started', 'card', 'page', 'card', 'card', 'card', 'page', 'done']);
     // page 1 (the fast one) arrives first
-    expect(events[1]).toEqual({
+    expect(events[1].card.page).toBe(1);
+    expect(events[2]).toEqual({
       type: 'page',
       page: 1,
       extractedText: 'Page two. Strife does not come from the gospel.',
       rejected: 2,
       cardCount: 1,
-      generationId: (events[2].card.sourceKey as string).split(':')[0],
+      generationId: (events[1].card.sourceKey as string).split(':')[0],
     });
-    expect(events[3]).toEqual({
+    expect(events[6]).toEqual({
       type: 'page',
       page: 0,
       extractedText: 'Page one. "God is ready to forgive." Ps 86:5',
       rejected: 0,
       cardCount: 3,
-      generationId: (events[4].card.sourceKey as string).split(':')[0],
+      generationId: (events[3].card.sourceKey as string).split(':')[0],
     });
 
     const done = events.at(-1);

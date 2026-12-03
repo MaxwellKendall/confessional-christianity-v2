@@ -973,6 +973,8 @@ private struct ProgressLine: View {
 /// `-LordsDayReviewApplyDetails "Title|Preacher|Passage|Church"`, `-LordsDayReviewEditCard p0-0`,
 /// `-LordsDayReviewRedrafting p0-0`. `filling` streams the model's thought headings (TKL-1148);
 /// add `-LordsDayReviewPages 1` for a one-page read whose thought line changes every 2 s.
+/// `streaming`: one page whose four cards arrive 3 s apart before its page event, as the server
+/// sends them while the model writes (TKL-1228).
 struct LordsDayReviewFixture: View {
     let scene: String
     @Environment(\.modelContext) private var appContext
@@ -1057,13 +1059,23 @@ struct LordsDayReviewFixture: View {
             try! storeProvider().save(note)
             let draft = try! CaptureDraft(noteId: note.id, root: root)
             let onePageFilling = scene == "filling" && UserDefaults.standard.integer(forKey: "LordsDayReviewPages") == 1
-            for _ in 0..<(scene == "smyrna" || scene == "empty" || scene == "sample" || onePageFilling ? 1 : 3) {
+            for _ in 0..<(scene == "smyrna" || scene == "empty" || scene == "sample" || scene == "streaming" || onePageFilling ? 1 : 3) {
                 try! draft.addPage(CaptureModel.jpegForUpload(scene == "sample" ? FirstSundaySample.pageImage() : CaptureFixture.samplePage())!)
             }
             let generator = scene == "sample"
                 ? FixtureCardsGenerator.firstSunday
                 : scene == "smyrna"
                 ? FixtureCardsGenerator.smyrna
+                : scene == "streaming"
+                ? FixtureCardsGenerator(
+                    delay: .milliseconds(1500),
+                    pages: [FixtureCardsGenerator.sample[0] + FixtureCardsGenerator.sample[1].map {
+                        DraftCardPayload(kind: $0.kind, page: 0, order: $0.order + 2, text: $0.text, attribution: $0.attribution)
+                    }],
+                    pageText: [FixtureCardsGenerator.sampleText[0]],
+                    cardDelay: .seconds(3),
+                    cardsBeforePage: true
+                )
                 : scene == "empty"
                 ? FixtureCardsGenerator(delay: .milliseconds(150), pages: [[]], pageText: ["(blank page)"])
                 : onePageFilling

@@ -165,6 +165,9 @@ struct FixtureCardsGenerator: CardsGenerator {
     var thoughts: [String] = []
     /// A pause before each card, so they arrive one at a time (the first-Sunday sample, TKL-1167).
     var cardDelay: Duration = .zero
+    /// Send each page's cards before its page event, as the server does since it streams cards
+    /// while the model writes them (TKL-1228).
+    var cardsBeforePage = false
 
     /// The Revelation 2:8-11 note behind the approved journal prototype (TKL-951),
     /// with a placeholder preacher the way TKL-1062's prototype shows it.
@@ -238,6 +241,7 @@ struct FixtureCardsGenerator: CardsGenerator {
         let delay = delay
         let thoughts = thoughts
         let cardDelay = cardDelay
+        let cardsBeforePage = cardsBeforePage
         return AsyncThrowingStream { continuation in
             let task = Task {
                 continuation.yield(.started(pages: pages.count))
@@ -255,16 +259,20 @@ struct FixtureCardsGenerator: CardsGenerator {
                         try? await Task.sleep(for: .seconds(3600))
                         return
                     }
+                    let sendCards = {
+                        for card in cards {
+                            if cardDelay > .zero { try? await Task.sleep(for: cardDelay) }
+                            continuation.yield(.card(card))
+                        }
+                    }
+                    if cardsBeforePage { await sendCards() }
                     continuation.yield(.page(
                         index,
                         cardCount: cards.count,
                         extractedText: pageText.indices.contains(index) ? pageText[index] : nil
                     ))
                     if index == 0, let sermon { continuation.yield(.sermon(0, sermon)) }
-                    for card in cards {
-                        if cardDelay > .zero { try? await Task.sleep(for: cardDelay) }
-                        continuation.yield(.card(card))
-                    }
+                    if !cardsBeforePage { await sendCards() }
                 }
                 continuation.yield(.done(failedPages: []))
                 continuation.finish()

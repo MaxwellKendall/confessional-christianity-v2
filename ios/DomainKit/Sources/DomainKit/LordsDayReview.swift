@@ -268,6 +268,9 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     private var expectedCardCounts: [Int: Int] = [:]
     private var receivedCardCounts: [Int: Int] = [:]
     private var seenPagesWithoutCount: Set<Int> = []
+    /// Cards this run added to a page before its `page` event (TKL-1228: the server streams cards
+    /// as the model writes them). If that page then fails, nothing was cached for that draft.
+    private var cardsBeforePageEvent: [Int: Set<String>] = [:]
     private var pageGenerationIds: [Int: String] = [:]
     private var rejectedGenerationPages: Set<Int> = []
     /// Each read page's transcription, in the order the pages came back. Shown while
@@ -445,7 +448,15 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
             guard let page = notePage(requestPage), !rejectedGenerationPages.contains(page), !details.isEmpty else { return }
             pageSermons[page] = details
         case .pageFailed(let page):
-            if let page = notePage(page), !readPages.contains(page) { failedPages.insert(page) }
+            guard let page = notePage(page), !readPages.contains(page) else { return }
+            failedPages.insert(page)
+            // Its draft never finished, so the server can't replay it: drop the cards it streamed
+            // (unless the person already edited one) so a retry drafts the page afresh.
+            if expectedCardCounts[page] == nil, !seenPagesWithoutCount.contains(page), let streamed = cardsBeforePageEvent[page] {
+                cards.removeAll { streamed.contains($0.id) && !$0.editedByUser }
+                receivedCardCounts[page] = nil
+                cardsBeforePageEvent[page] = nil
+            }
         case .pageReplayUnavailable(let page):
             if let page = notePage(page), !readPages.contains(page) {
                 rejectedGenerationPages.insert(page)
@@ -495,6 +506,7 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
                 return
             }
             let id = allocateCardId(page: page, preferredOrder: draft.order)
+            if expectedCardCounts[page] == nil, !seenPagesWithoutCount.contains(page) { cardsBeforePageEvent[page, default: []].insert(id) }
             cards.append(ReviewCard(
                 id: id, page: page, order: draft.order, kind: kind,
                 words: words,
@@ -568,6 +580,7 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
         expectedCardCounts = [:]
         receivedCardCounts = [:]
         seenPagesWithoutCount = []
+        cardsBeforePageEvent = [:]
         rejectedGenerationPages = []
     }
 

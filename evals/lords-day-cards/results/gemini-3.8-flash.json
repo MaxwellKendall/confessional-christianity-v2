@@ -2,15 +2,15 @@
   "summary": {
     "model": "gemini-3.8-flash",
     "thinkingLevel": "low",
-    "date": "2026-12-03T18:47:48.198Z",
+    "date": "2026-12-03T19:31:00.462Z",
     "passed": 14,
     "total": 15,
-    "costUsdTotal": 0.08675250000000002,
-    "costUsdPerPhoto": 0.005783500000000001,
-    "medianSeconds": 17.034,
+    "costUsdTotal": 0.08892,
+    "costUsdPerPhoto": 0.005928,
+    "medianSeconds": 14.356,
     "medianFirstThoughtSeconds": null,
-    "medianFirstCardSeconds": 17.033,
-    "rejectedTotal": 2
+    "medianFirstCardSeconds": 12.665,
+    "rejectedTotal": 0
   },
   "results": [
     {
@@ -23,22 +23,23 @@
       },
       "kinds": [
         "verse",
+        "verse",
         "key_point",
         "verse",
         "verse",
-        "key_point",
         "quote",
         "verse",
         "key_point",
         "verse",
-        "quote",
+        "key_point",
         "verse",
         "quote",
-        "key_point"
+        "quote"
       ],
       "verses": [
         "2Thess.3",
-        "1Thess.3",
+        "2Thess.1",
+        "1Thess.5",
         "Num.6",
         "Luke.24",
         "Gen.27",
@@ -54,21 +55,21 @@
         "church": null,
         "serviceDate": null
       },
-      "transcript": "2 Thessalonians 3:17 Benediction\n\nPaul is seeking God's blessing for his church. He does this through prayer (chapter 1)\nIn the epistle, the audience is the church, so he cannot write a prayer addressing God directly.\nHe is communicating w/ the people, not God. But he is indeed praying in a sense: 1 Thessalonians 3 and 2 Thessalonians 3:17 - he breaks into prayer.\n\nNumbers 6 sees the High Priest and his sons are told to say the Aaronic blessing and to do so in perpetuity. This blessing was said to \"put God's name\" upon his people.\n\nLuke 24 after the resurrection Jesus ascends into heaven. Before doing so, he lifts his hands to bless his people.\n\nGenesis 27 Calvin teaches whatever the heralds of salvation proclaim will surely come to pass insofar as the message as it has its foundation in God. The benediction, then, is from God rather than men.\n\nPsalm 3 God is the \"lifter of my head\"\n\nWe live expectantly. Hoping for his return. Trusting in his \"good hand\" upon us.",
+      "transcript": "2 Thessalonians 3:17 Benediction\n\nPaul is seeking God's blessing for his\nchurch. He does this through prayer (chapter 1)\nIn the epistle, the audience is the church,\nso he cannot write a prayer, addressing God directly.\nHe is communicating w/ the people, not God. But\nhe is indeed praying in a sense: 1 Thessalonians\n5 and 2 Thessalonians 3:17 - he breaks into\nprayer.\n\nNumbers 6 sees the High Priest and his\nsons are told to say the Aaronic blessing and\nto do so in perpetuity. This blessing was\nsaid to \"put God's name\" upon his people.\n\nLuke 24 after the resurrection Jesus\nascends into heaven. Before doing so, he lifts\nhis hands to bless his people.\n\nGenesis 27 Calvin teaches whatever the heralds\nof salvation proclaim will surely come to pass insofar\nas the message as it has its foundation in\nGod. The benediction, then, is from God rather\nthan men.\n\nPsalm 3 God is the \"lifter of my head\"\n\nWe live expectantly. Hoping for his return. Trusting\nin his \"good hand\" upon us.",
       "sermonMisread": [],
       "sermonMadeUp": [],
       "quotesKept": 3,
       "rejected": 0,
-      "costUsd": 0.006252000000000001,
-      "seconds": 12.375,
+      "costUsd": 0.006402,
+      "seconds": 9.546,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 12.373,
+      "firstCardSeconds": 7.945,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:0",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:0",
           "kind": "verse",
           "order": 0,
           "reference": "2 Thessalonians 3:17",
@@ -77,49 +78,50 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:1",
-          "kind": "key_point",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:1",
+          "kind": "verse",
           "order": 1,
-          "text": "Paul seeks God's blessing for the church through prayer embedded directly within his letter to them."
+          "reference": "2 Thessalonians 1",
+          "osis": "2Thess.1"
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:2",
-          "kind": "verse",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:2",
+          "kind": "key_point",
           "order": 2,
-          "reference": "1 Thessalonians 3",
-          "osis": "1Thess.3"
+          "text": "Paul seeks God's blessing on the church, breaking into prayer within the epistle even while addressing the congregation directly."
         },
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:3",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:3",
           "kind": "verse",
           "order": 3,
-          "reference": "Numbers 6",
-          "osis": "Num.6"
+          "reference": "1 Thessalonians 5",
+          "osis": "1Thess.5"
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:4",
-          "kind": "key_point",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:4",
+          "kind": "verse",
           "order": 4,
-          "text": "In Numbers 6, the Aaronic blessing spoken by the High Priest was said to put God's name upon His people."
+          "reference": "Numbers 6",
+          "osis": "Num.6"
         },
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:5",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:5",
           "kind": "quote",
           "order": 5,
-          "text": "put God's Name\" upon his people."
+          "text": "This blessing was\nsaid to \"put God's name\" upon his people."
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:6",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:6",
           "kind": "verse",
           "order": 6,
           "reference": "Luke 24",
@@ -128,15 +130,15 @@
         {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:7",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:7",
           "kind": "key_point",
           "order": 7,
-          "text": "Before ascending into heaven after the resurrection, Jesus lifted His hands to bless His people."
+          "text": "Before ascending into heaven, the risen Jesus lifts his hands to bless his people."
         },
         {
           "id": "p0-8",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:8",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:8",
           "kind": "verse",
           "order": 8,
           "reference": "Genesis 27",
@@ -145,15 +147,15 @@
         {
           "id": "p0-9",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:9",
-          "kind": "quote",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:9",
+          "kind": "key_point",
           "order": 9,
-          "text": "The benediction, then, is from God rather than men."
+          "text": "Because the message of salvation is founded in God, the benediction comes from God rather than men."
         },
         {
           "id": "p0-10",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:10",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:10",
           "kind": "verse",
           "order": 10,
           "reference": "Psalms 3",
@@ -162,7 +164,7 @@
         {
           "id": "p0-11",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:11",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:11",
           "kind": "quote",
           "order": 11,
           "text": "God is the \"lifter of my head"
@@ -170,10 +172,10 @@
         {
           "id": "p0-12",
           "page": 0,
-          "sourceKey": "e242cb6f-ca20-4798-a1b5-55603956607c:12",
-          "kind": "key_point",
+          "sourceKey": "6a20f1dc-fd24-437b-8da3-8bbf1b0d481f:12",
+          "kind": "quote",
           "order": 12,
-          "text": "Believers are called to live expectantly, hoping for Christ's return and trusting in His good hand."
+          "text": "We live expectantly. Hoping for his return. Trusting\nin his \"good hand\" upon us."
         }
       ]
     },
@@ -214,21 +216,21 @@
         "church": null,
         "serviceDate": null
       },
-      "transcript": "MATTHEW 5:9; 43-48\n\"Blessed are the peacemakers for they shall\nbe called sons of God\"\n\nINTRO The posture and disposition of strength\nis to seek and desire peace. We are\nwar-makers. Strife, division and conflict\nare the air we breathe.\n\nWe have eternal, internal peace w/ God. We are\ncalled to bring peace to those around us.\nThose who think highly of themselves (rich in\nspirit) do not make peace. We make great\nstrife. Sinners are at war w/ God. The gospel\nis a message of peace. The gospel is the foundation\nof peace: it makes peace, but is not peace keeping.\nThe strife of this life does not come from\nthe gospel. People hate the gospel. Not because it\nis wrong but b/c they are at enmity w/ Christ.\nWe identify issues that are not places for\nconflict: preference, not w/r/t truth.\nLoving the difficult people. Ps 86:5 God is\nready to forgive.",
+      "transcript": "MATTHEW 5:9; 43-48\n\n\"Blessed are the peacemakers for they shall\nbe called sons of God\"\n\nINTRO The posture and disposition of strength\nis to seek and desire peace. We are\nwar-makers. Strife, division, and conflict\nare the air we breathe.\n\nWe have eternal, internal peace w/ God. We are\ncalled to bring peace to those around us.\nThose who think highly of themselves (rich in\nspirit) do not make peace. We make great\nstrife. Sinners are at war w/ God. The gospel\nis a message of peace. The gospel is the foundation\nof peace: it makes peace, but is not peace keeping.\nThe strife of this life does not come from\nthe gospel. People hate the gospel. Not because it\nis wrong but b/c they are at enmity w/ Christ.\nWe identify issues that are not places for\nconflict: preference, not w/r/t truth.\nLoving the difficult people. Ps 86:6 God is\nready to forgive.",
       "sermonMisread": [],
       "sermonMadeUp": [],
       "quotesKept": 2,
       "rejected": 0,
-      "costUsd": 0.006312,
-      "seconds": 17.663,
+      "costUsd": 0.006387,
+      "seconds": 20.497,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 17.663,
+      "firstCardSeconds": 18.705,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:0",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:0",
           "kind": "verse",
           "order": 0,
           "reference": "Matthew 5:9",
@@ -237,7 +239,7 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:1",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:1",
           "kind": "verse",
           "order": 1,
           "reference": "Matthew 5:43-48",
@@ -246,7 +248,7 @@
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:2",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:2",
           "kind": "quote",
           "order": 2,
           "text": "Blessed are the peacemakers for they shall\nbe called sons of God"
@@ -254,63 +256,63 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:3",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:3",
           "kind": "key_point",
           "order": 3,
-          "text": "The posture and disposition of strength seeks and desires peace, though our natural tendency is toward strife, division, and conflict."
+          "text": "The posture and disposition of true strength is to seek and desire peace rather than strife and conflict."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:4",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:4",
           "kind": "quote",
           "order": 4,
-          "text": "Strife, division and conflict\nare the air we breathe."
+          "text": "Strife, division, and conflict\nare the air we breathe."
         },
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:5",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:5",
           "kind": "key_point",
           "order": 5,
-          "text": "Having eternal and internal peace with God, believers are called to bring peace to those around them."
+          "text": "Because believers have eternal, internal peace with God, they are called to bring peace to those around them."
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:6",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:6",
           "kind": "key_point",
           "order": 6,
-          "text": "Those who think highly of themselves produce strife rather than peace."
+          "text": "Those who think highly of themselves and are proud in spirit create strife instead of peace."
         },
         {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:7",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:7",
           "kind": "key_point",
           "order": 7,
-          "text": "The gospel is a foundation and maker of peace, not mere peace-keeping."
+          "text": "The gospel is the true foundation of peace: it actively makes peace rather than just keeping the peace."
         },
         {
           "id": "p0-8",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:8",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:8",
           "kind": "key_point",
           "order": 8,
-          "text": "Strife does not originate from the gospel; people hate the gospel because they are at enmity with Christ."
+          "text": "People hate the gospel not because it is wrong, but because they are at enmity with Christ."
         },
         {
           "id": "p0-9",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:9",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:9",
           "kind": "key_point",
           "order": 9,
-          "text": "Believers should avoid conflict over matters of personal preference rather than truth."
+          "text": "Matters of personal preference rather than truth are not places for conflict."
         },
         {
           "id": "p0-10",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:10",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:10",
           "kind": "key_point",
           "order": 10,
           "text": "Believers are called to love difficult people, knowing that God is ready to forgive."
@@ -318,11 +320,11 @@
         {
           "id": "p0-11",
           "page": 0,
-          "sourceKey": "c924b338-43b5-48d8-b976-e92dfb097546:11",
+          "sourceKey": "2280eb08-5e7c-415b-af48-df60792670a0:11",
           "kind": "verse",
           "order": 11,
-          "reference": "Psalms 86:5",
-          "osis": "Ps.86.5"
+          "reference": "Psalms 86:6",
+          "osis": "Ps.86.6"
         }
       ]
     },
@@ -352,26 +354,26 @@
       "spansInTranscript": "4/4",
       "sermon": {
         "title": "Rules for Walking in Fellowship",
-        "preacher": "John Owen",
-        "passage": "Psalms 1",
+        "preacher": null,
+        "passage": null,
         "church": null,
         "serviceDate": null
       },
-      "transcript": "Rules for Walking in Fellowship (John Owen)\n\nPsalm 1 is our aim: to be the blessed\nman who \"meditates\" upon God's law. We\nsee it as \"not burdensome\" and as a\n\"delight.\"\n\n1. Sincere, affectionate and genuine love for one another\nLove is the fulfilling or the law. \"Love is the\nfountain of all our duties concerning God and\nman.\" (John Owen) This is one way in\nwhich men are drawn to Christ. Love consists\nin relishing the sight of seeing folks as\nblessed.\n\n2. Unity in general and in particular\nForgiveness, humility, to those who are difficult.\n\n3. Encouragement and edification\nExhorting one another\n\n4. Admonishment and watchfulness\nThis should apply first of all to ourselves. We\nshould also make it abundantly clear that\nour concern is the glory of Christ and\nto good of our neighbor.\n\n\"Hiding, removing, covering offenses\" is from the\nfootsteps of Christ...\"",
+      "transcript": "Rules for Walking in Fellowship (John Owen)\n\nPsalm 1 is our aim: to be the blessed\nman who \"meditates\" upon God's law. We\nsee it as \"not burdensome\" and as a\n\"delight.\"\n\n1. Sincere, affectionate and genuine love for one another\nLove is the fulfilling or the law. \"Love is the\nfountain of all our duties concerning God and\nman.\" (John Owen) This is one way in\nwhich men are drawn to Christ. Love consists\nin relishing the sight of seeing folks as\nblessed.\n2. Unity in general and in particular\nForgiveness, humility, to those who are difficult.\n3. Encouragement and edification\nExhorting one another\n4. Admonishment and watchfulness\nThis should apply first of all to ourselves. We\nshould also make it abundantly clear that\nour concern is the glory of Christ and\nto good of our neighbor.\n\n\"Hiding, removing, covering offenses\" is from the\nfootsteps of Christ...",
       "sermonMisread": [],
       "sermonMadeUp": [],
       "quotesKept": 2,
       "rejected": 0,
-      "costUsd": 0.0064095,
-      "seconds": 14.443,
+      "costUsd": 0.006267,
+      "seconds": 8.468,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 14.442,
+      "firstCardSeconds": 6.672,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:0",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:0",
           "kind": "verse",
           "order": 0,
           "reference": "Psalms 1",
@@ -380,15 +382,15 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:1",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Our aim is to be like the blessed man of Psalm 1 who delights in God's law and meditates on it without seeing it as burdensome."
+          "text": "Our aim is to be like the blessed person who meditates on God's law and finds it a delight rather than a burden."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:2",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:2",
           "kind": "quote",
           "order": 2,
           "text": "Love is the fountain of all our duties concerning God and man."
@@ -396,39 +398,39 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:3",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:3",
           "kind": "key_point",
           "order": 3,
-          "text": "Sincere, genuine love draws people to Christ and finds joy in seeing others blessed."
+          "text": "Sincere, affectionate love for one another fulfills the law and draws people to Christ by taking joy in seeing others blessed."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:4",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:4",
           "kind": "key_point",
           "order": 4,
-          "text": "Walking in unity involves practicing forgiveness and humility, especially toward difficult people."
+          "text": "Walking in fellowship requires pursuing unity through forgiveness and humility, especially toward those who are difficult."
         },
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:5",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:5",
           "kind": "key_point",
           "order": 5,
-          "text": "Fellowship calls for encouraging and edifying one another through exhortation."
+          "text": "Fellowship involves encouragement and edification through exhorting one another."
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:6",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:6",
           "kind": "key_point",
           "order": 6,
-          "text": "Watchfulness and admonishment begin with ourselves, always seeking Christ's glory and our neighbor's good."
+          "text": "Admonishment and watchfulness should begin with ourselves, driven solely by concern for Christ's glory and the good of our neighbor."
         },
         {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "b36593fb-e364-4e2b-b4bc-51c5537d1001:7",
+          "sourceKey": "1ffbe775-e5d8-4cfd-b1ae-993cf685496c:7",
           "kind": "quote",
           "order": 7,
           "text": "Hiding, removing, covering offenses\" is from the footsteps of Christ..."
@@ -447,13 +449,13 @@
         "verse",
         "key_point",
         "quote",
-        "key_point",
         "verse",
         "verse",
         "verse",
         "key_point",
         "key_point",
-        "verse"
+        "verse",
+        "quote"
       ],
       "verses": [
         "Mal.1",
@@ -472,21 +474,21 @@
         "church": null,
         "serviceDate": "2026-10-16"
       },
-      "transcript": "Oct 16 2026\n\nMALACHI: Chapter One : 2-5\n\nINTRO Israel is waiting for freedom and a king. They had been restored to the land, but are still under the thumb of a foreign king. They were waiting for the Dynasty of David.\nWaiting gives way to despondency doubt and then despondency.\nThe Grounds of Gods Covenant Love\n\"I have loved you\" says the Lord.. But Israel responds in contrariness. They expected God to fulfill their felt needs. But God's love comes through his unconditional election: Deuteronomy 7:6 for example, or also consider the person of Jacob. Genesis 34 Ephesians 1. This should create wonder in worship, zeal in our service and perspective in our trials\nThe Proof of God's Covenant Love\nThis is found in Jacob and Esau. Esau is cut off. Even though Jacob was brought near.\nGod says: look at Edom, look at Esau. He shows his love by fierce opposition to his enemies.\nThose embraced by the covenant of God's choosing are greatly loved. John 3:17 those who are unbelieving are outside the covenant and \"condemned already.\"\nThe Assurance of God's Covenant Love",
+      "transcript": "Oct 16 2026\n\nMalachi: Chapter One: 2-5\n\nINTRO Israel is waiting for freedom and a king. They had been restored to the land, but are still under the thumb of a foreign king. They were waiting for the Dynasty of David.\nWaiting gives way to doubt and then despondency.\nThe Grounds of God's Covenant Love\n\"I have loved you\" says the Lord.. But Israel responds in contrariness. They expected God to fulfill their felt needs. But God's love comes through his unconditional election: Deuteronomy 7:6 for example, or also consider the person of Jacob. Genesis 34 Ephesians 1 This should create wonder in worship, zeal in our service and perspective in our trials\nThe Proof of God's Covenant Love\nThis is found in Jacob and Esau. Esau is cut off. Even though Jacob was brought near. God says: look at Edom, look at Esau. He shows his love by fierce opposition to his enemies.\nThose embraced by the covenant of God's choosing are greatly loved. John 3:17 those who are unbelieving are outside the covenant and \"condemned already.\"\nThe Assurance of God's Covenant Love",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 1,
-      "rejected": 1,
-      "costUsd": 0.0075344999999999995,
-      "seconds": 17.753,
+      "quotesKept": 2,
+      "rejected": 0,
+      "costUsd": 0.007242,
+      "seconds": 14.704,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 17.753,
+      "firstCardSeconds": 12.665,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:0",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:0",
           "kind": "verse",
           "order": 0,
           "reference": "Malachi 1:2-5",
@@ -495,15 +497,15 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:1",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Waiting for God's promises can lead to doubt and despondency when expectations are not met immediately."
+          "text": "Waiting gives way to doubt and then despondency when expectations are unmet."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:2",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:2",
           "kind": "quote",
           "order": 2,
           "text": "I have loved you\" says the Lord.. But Israel responds in contrariness."
@@ -511,62 +513,62 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:3",
-          "kind": "key_point",
-          "order": 3,
-          "text": "God's covenant love is grounded in His unconditional election rather than in fulfilling felt needs."
-        },
-        {
-          "id": "p0-4",
-          "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:4",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:3",
           "kind": "verse",
-          "order": 4,
+          "order": 3,
           "reference": "Deuteronomy 7:6",
           "osis": "Deut.7.6"
         },
         {
-          "id": "p0-5",
+          "id": "p0-4",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:5",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:4",
           "kind": "verse",
-          "order": 5,
+          "order": 4,
           "reference": "Genesis 34",
           "osis": "Gen.34"
         },
         {
-          "id": "p0-6",
+          "id": "p0-5",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:6",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:5",
           "kind": "verse",
-          "order": 6,
+          "order": 5,
           "reference": "Ephesians 1",
           "osis": "Eph.1"
         },
         {
+          "id": "p0-6",
+          "page": 0,
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:6",
+          "kind": "key_point",
+          "order": 6,
+          "text": "God's unconditional election should produce wonder in worship, zeal in service, and perspective in trials."
+        },
+        {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:7",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:7",
           "kind": "key_point",
           "order": 7,
-          "text": "Understanding God's unconditional election produces wonder in worship, zeal in service, and perspective in trials."
+          "text": "The proof of God's covenant love is seen in His choosing Jacob while bringing fierce opposition to His enemies."
         },
         {
           "id": "p0-8",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:8",
-          "kind": "key_point",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:8",
+          "kind": "verse",
           "order": 8,
-          "text": "The proof of God's covenant love is seen in His choosing Jacob while bringing fierce opposition against His enemies."
+          "reference": "John 3:17",
+          "osis": "John.3.17"
         },
         {
           "id": "p0-9",
           "page": 0,
-          "sourceKey": "3f09e2ac-3b9f-40d5-8d49-d14ef99fb653:9",
-          "kind": "verse",
+          "sourceKey": "e29bd105-7fdb-4c6f-83f1-a0c3920dbed9:9",
+          "kind": "quote",
           "order": 9,
-          "reference": "John 3:17",
-          "osis": "John.3.17"
+          "text": "those who are unbelieving are outside the covenant and \"condemned already."
         }
       ]
     },
@@ -584,16 +586,12 @@
         "verse",
         "verse",
         "verse",
-        "verse",
-        "verse",
         "key_point",
         "quote",
-        "verse",
-        "key_point"
+        "key_point",
+        "verse"
       ],
       "verses": [
-        "Ps.98",
-        "Ps.98",
         "Ps.98",
         "Ps.98",
         "Ps.98",
@@ -604,27 +602,27 @@
       "spansInCards": "4/4",
       "spansInTranscript": "4/4",
       "sermon": {
-        "title": "Congregational Singing to the Glory of God (pt. II)",
+        "title": "Congregational Singing to the Glory of God (pt II)",
         "preacher": null,
         "passage": "Psalms 98",
         "church": null,
         "serviceDate": null
       },
-      "transcript": "Psalm 98 Congregational Singing to the Glory\nof God (pt. II)\n\nINTRO Christians are a rejoicing people. In all\ncircumstances and in every season we are\nto give thanks, rejoice, and marvel at\nGod's grace. There is the command to\npraise (v1) based on his works (v1-2, 3, 9),\nand the scope of praise extending to\n\"all the ends of the earth.\" (v3) The\ncommand to sing goes out to \"all the\nearth.\" (v4)\n\nI. The Scope of Praise\nIt should bother us that the scope of God's\npraise among men does not extend universally.\nThe birds are singing but man will not.\n\nINTRO: The \"labrynth\" of SIN. We are lost,\nconfused. A football player doesn't\nbelong @ Walmart, but he also\ndoesn't belong on a baseball field.\n\n- What does it mean to be \"found\"?\n  ↳ WORSHIP (Rom 3.23): GLORIFYING\n    GOD\n  ↳ FULFILLING our creation ordinances:\n    or \"living under them\" w/ joy\n    WORK, FAMILY, REST WORSHIP/SABBATH",
+      "transcript": "Psalm 98 Congregational Singing to the Glory\nof God (pt II)\n\nINTRO Christians are a rejoicing people. In all\ncircumstances and in every season we are\nto give thanks, rejoice, and marvel at\nGod's grace. There is the command to\npraise (v1) based on his works (v1-2, 3, 9),\nand the scope of praise extending to\n\"all the ends of the earth.\" (v3) The\ncommand to sing goes out to \"all the\nearth.\" (v4)\n\nI. The Scope of Praise\nIt should bother us that the scope of God's\npraise among men does not extend universally.\nThe birds are singing but man will not.\n\nINTRO: The \"labrynth\" of sin. We are lost,\nconfused. A football player doesn't\nbelong @ Walmart, but he also\ndoesn't belong on a baseball field.\n\n- What does it mean to be \"found\"?\n-> WORSHIP (Rom 3.23): GLORIFYING\nGOD\n-> FULFILLING our creation ordinances:\nor \"living under them\" w/ joy\nWORK, FAMILY, WORSHIP/SABBATH",
       "sermonMisread": [],
       "sermonMadeUp": [],
       "quotesKept": 1,
       "rejected": 0,
-      "costUsd": 0.0061995,
-      "seconds": 10.776,
+      "costUsd": 0.0060045,
+      "seconds": 16.289,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 10.776,
+      "firstCardSeconds": 14.984,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:0",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:0",
           "kind": "verse",
           "order": 0,
           "reference": "Psalms 98",
@@ -633,88 +631,70 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:1",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Christians are called to be a rejoicing people who thank, praise, and marvel at God's grace in all circumstances."
+          "text": "Christians are called to be a rejoicing people who give thanks, rejoice, and marvel at God's grace in every season and circumstance."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:2",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:2",
           "kind": "verse",
           "order": 2,
-          "reference": "Psalms 98:1",
-          "osis": "Ps.98.1"
+          "reference": "Psalms 98:1-3",
+          "osis": "Ps.98.1-Ps.98.3"
         },
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:3",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:3",
           "kind": "verse",
           "order": 3,
-          "reference": "Psalms 98:1-2",
-          "osis": "Ps.98.1-Ps.98.2"
-        },
-        {
-          "id": "p0-4",
-          "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:4",
-          "kind": "verse",
-          "order": 4,
-          "reference": "Psalms 98:3",
-          "osis": "Ps.98.3"
-        },
-        {
-          "id": "p0-5",
-          "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:5",
-          "kind": "verse",
-          "order": 5,
           "reference": "Psalms 98:9",
           "osis": "Ps.98.9"
         },
         {
-          "id": "p0-6",
+          "id": "p0-4",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:6",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:4",
           "kind": "verse",
-          "order": 6,
+          "order": 4,
           "reference": "Psalms 98:4",
           "osis": "Ps.98.4"
         },
         {
+          "id": "p0-5",
+          "page": 0,
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:5",
+          "kind": "key_point",
+          "order": 5,
+          "text": "It should bother believers that the praise of God does not extend universally among people, even while nature sings."
+        },
+        {
+          "id": "p0-6",
+          "page": 0,
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:6",
+          "kind": "quote",
+          "order": 6,
+          "text": "The birds are singing but man will not."
+        },
+        {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:7",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:7",
           "kind": "key_point",
           "order": 7,
-          "text": "It should bother believers that the praise of God does not extend universally among all people."
+          "text": "Being found means glorifying God through worship and joyfully living under our creation ordinances of work, family, and worship."
         },
         {
           "id": "p0-8",
           "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:8",
-          "kind": "quote",
-          "order": 8,
-          "text": "The birds are singing but man will not."
-        },
-        {
-          "id": "p0-9",
-          "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:9",
+          "sourceKey": "0189c14c-5c87-47a9-a400-d8347a285d6f:8",
           "kind": "verse",
-          "order": 9,
+          "order": 8,
           "reference": "Romans 3:23",
           "osis": "Rom.3.23"
-        },
-        {
-          "id": "p0-10",
-          "page": 0,
-          "sourceKey": "b334636e-9967-4e03-b3ad-3aaa29587505:10",
-          "kind": "key_point",
-          "order": 10,
-          "text": "Being found means glorifying God in worship and joyfully fulfilling creation ordinances like work, family, and Sabbath."
         }
       ]
     },
@@ -728,9 +708,10 @@
       },
       "kinds": [
         "verse",
-        "quote",
-        "quote",
         "key_point",
+        "quote",
+        "quote",
+        "quote",
         "key_point",
         "verse",
         "quote"
@@ -743,27 +724,27 @@
       "spansInCards": "3/4",
       "spansInTranscript": "4/4",
       "sermon": {
-        "title": "Congregational singing to the Glory of God",
+        "title": "Congregational Singing to the Glory of God",
         "preacher": null,
         "passage": "Psalms 98",
         "church": null,
         "serviceDate": null
       },
-      "transcript": "PSALM 98: Congregational singing to the\nGlory of God\n\nSinging is an expression of our unity in Christ.\n\"... sing... for he has done marvelous things!\" A silent\nChristian appears to be unbelieving regarding these\nthings. They would otherwise be compelled - in the\nmarvel of it - to sing. \"His right hand and\nholy arm have worked salvation for him. The Lord\nhas made known his salvation; he has revealed\nhis righteousness in the sight of the nations.\" This\nis a rich declaration of God's \"marvelous\" works.\nIt is the \"marvel\" of God's work which elicits\nour songs. \"He has remembered,\" not us, \"his steadfast\nlove and faithfulness to the house of Israel. All the\nends of the earth have seen the salvation of\nour God.\"\nI. We are commanded to sing because he knows what\nwe need. Acts 16:25 shows God's design for our songs to\nbe triumphant. It is a great witness and encouragment\nto see and hear others sing.",
+      "transcript": "PSALM 98: Congregational Singing to the Glory of God\n\nSinging is an expression of an unity in Christ.\n\"... sing... for he has done marvelous things!\" A silent Christian appears to be unbelieving regarding these things. They would otherwise be compelled - in the marvel of it - to sing. \"His right hand and holy arm have worked salvation for him. The Lord has made known his salvation; he has revealed his righteousness in the sight of the nations.\" This is a rich declaration of God's \"marvelous\" works. It is the \"marvel\" of God's work which elicits our songs. \"He has remembered,\" not us, \"his steadfast love and faithfulness to the house of Israel. All the ends of the earth have seen the salvation of our God.\"\nI. We are commanded to sing because he knows what we need. Acts 16:25 shows God's design for our songs to be triumphant. It is a great witness and encouragment to see and hear others sing.",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 3,
+      "quotesKept": 4,
       "rejected": 0,
-      "costUsd": 0.005442000000000001,
-      "seconds": 33.548,
+      "costUsd": 0.0065144999999999995,
+      "seconds": 22.687,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 33.548,
+      "firstCardSeconds": 21.03,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:0",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:0",
           "kind": "verse",
           "order": 0,
           "reference": "Psalms 98",
@@ -772,50 +753,58 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:1",
-          "kind": "quote",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:1",
+          "kind": "key_point",
           "order": 1,
-          "text": "Singing is an expression of our unity in Christ."
+          "text": "Singing expresses our unity in Christ and flows naturally from marveling at what God has done."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:2",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:2",
           "kind": "quote",
           "order": 2,
-          "text": "A silent Christian appears to be unbelieving regarding these things. They would otherwise be compelled - in the marvel of it - to sing."
+          "text": "Singing is an expression of an unity in Christ."
         },
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:3",
-          "kind": "key_point",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:3",
+          "kind": "quote",
           "order": 3,
-          "text": "It is the marvel of God's saving work that elicits our songs."
+          "text": "A silent Christian appears to be unbelieving regarding these things. They would otherwise be compelled - in the marvel of it - to sing."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:4",
-          "kind": "key_point",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:4",
+          "kind": "quote",
           "order": 4,
-          "text": "We are commanded to sing because God knows what we need."
+          "text": "It is the \"marvel\" of God's work which elicits our songs."
         },
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:5",
-          "kind": "verse",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:5",
+          "kind": "key_point",
           "order": 5,
-          "reference": "Acts 16:25",
-          "osis": "Acts.16.25"
+          "text": "God commands us to sing because He knows what we need, designing our songs to be triumphant and an encouraging witness."
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "39b81789-839f-4591-811e-62bdccc6d1e6:6",
-          "kind": "quote",
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:6",
+          "kind": "verse",
           "order": 6,
+          "reference": "Acts 16:25",
+          "osis": "Acts.16.25"
+        },
+        {
+          "id": "p0-7",
+          "page": 0,
+          "sourceKey": "53bf6b5f-ff04-4b43-a652-9f91aceab5d3:7",
+          "kind": "quote",
+          "order": 7,
           "text": "It is a great witness and encouragment to see and hear others sing."
         }
       ]
@@ -833,9 +822,11 @@
         "key_point",
         "quote",
         "verse",
+        "key_point",
         "verse",
         "verse",
         "key_point",
+        "quote",
         "key_point"
       ],
       "verses": [
@@ -852,23 +843,23 @@
         "preacher": null,
         "passage": "Revelation 1:1-3",
         "church": null,
-        "serviceDate": "2020-09-20"
+        "serviceDate": "2026-09-20"
       },
-      "transcript": "Triumph of the Lamb\n09/20/2020\nRevelation 1:1-3\n\nThe book of revelation was given to the church to assure her Christ is Sovereign over world history and, in the end, he is exalted as a triumphant King over the new creation. God knows it often feels like Satan is winning. The revelation is from God the Father, to Jesus Christ and\n\n(1) Preterist View: the book is already fulfilled\n(2) Futurist View: the fulfillment entails a literal thousand year reign of Christ, rapture, and so on\n(3) Historicist View: a chronological view of Church History\n(4) Idealist View: encouragement for spiritual warfare\n\nRev 13 and the beast\n- (1) sees him as Roman emperor\n(2) sees him as antichrist\n(3) sees him as the Pope\n(4) sees him as govt in any age\n\nWith (1), we do see the revelation was given for the first century churches; (2) it speaks to the end of times; (3) it is relevant to all history\n\nThe book cites the OT over 500x - more than all the New Testament books combined.\n\nThree foundational themes of Revelation\n(1) The Victory and Reign of Christ\nIt is the great testimony of Christ; Rev 1:5-9, Rev 19\n(2) The Church is in a Spiritual Battle\nThings are not always as they appear. There is a great spiritual war, which we can only see the effects. Satan is both a lion w/ a roar and a serpent with a slither. The imagery of Revelation shows the world as it truly is: for example the nations and armies are doomed to destruction but the suffering Church is destined for glory.\n(3) They are blessed who hear + keep Revelation\nThere is a great blessing to listen to this book. To \"keep\" it no matter the cost: our lives, wealth, etc... there is a great blessing.",
+      "transcript": "Triumph of the Lamb    09/20/2026\nRevelation 1:1-3\n\nThe book of revelation was given to the\nchurch to assure her Christ is sovereign\nover world history and, in the end, he is\nexalted as a triumphant King over the new\ncreation. God knows it often feels like Satan\nis winning. The revelation is from God the Father,\nto Jesus Christ and\n\n(1) Preterist View: the book is already fulfilled\n(2) Futurist View: the fulfillment entails a literal thousand\nyear reign of Christ, rapture, and so on\n(3) Historicist View: a chronological view of church history\n(4) Idealist View: encouragement for spiritual warfare\n\nRev 13 and the beast\n- (1) sees him as Roman emperor\n(2) sees him as antichrist\n(3) sees him as the Pope\n(4) sees him as govt in any age\n\nWith (1), we do see the revelation was given for the\nfirst century churches; (2) it speaks to the end\nof times; (3) it is relevant to all history\n\nThe book cites the OT over 500x - more than all\nthe New Testament books combined.\n\nThree foundational themes of Revelation\n\n(1) The Victory and Reign of Christ\nIt is the great testimony of Christ; Rev 1:5-9;\nRev 19\n(2) The Church is in a Spiritual Battle\nThings are not always as they appear.\nThere is a great spiritual war, which we can\nonly see the effects. Satan is both\na lion w/ a roar and a serpent with a\nslither. The imagery of Revelation shows\nthe world as it truly is: for example,\nthe nations and armies are doomed to\ndestruction but the suffering church is\ndestined for glory.\n(3) They are blessed who hear + keep Revelation\nThere is a great blessing to listen to this\nbook. To \"keep\" it no matter the cost: our\nlives, wealth, etc... there is a great blessing.",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 1,
+      "quotesKept": 2,
       "rejected": 0,
-      "costUsd": 0.007197,
-      "seconds": 15.719,
+      "costUsd": 0.007879500000000001,
+      "seconds": 10.347,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 15.718,
+      "firstCardSeconds": 8.483,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:0",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:0",
           "kind": "verse",
           "order": 0,
           "reference": "Revelation 1:1-3",
@@ -877,15 +868,15 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:1",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Revelation assures the church that Christ is sovereign over world history and will be exalted as triumphant King over the new creation."
+          "text": "Revelation was given to reassure the church that Christ is sovereign over world history and will reign triumphant as King."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:2",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:2",
           "kind": "quote",
           "order": 2,
           "text": "God knows it often feels like Satan is winning."
@@ -893,7 +884,7 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:3",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:3",
           "kind": "verse",
           "order": 3,
           "reference": "Revelation 13",
@@ -902,36 +893,52 @@
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:4",
-          "kind": "verse",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:4",
+          "kind": "key_point",
           "order": 4,
-          "reference": "Revelation 1:5-9",
-          "osis": "Rev.1.5-Rev.1.9"
+          "text": "The major interpretive approaches to Revelation each offer insight: written for first-century churches, speaking to the end of times, and relevant to all history."
         },
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:5",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:5",
           "kind": "verse",
           "order": 5,
-          "reference": "Revelation 19",
-          "osis": "Rev.19"
+          "reference": "Revelation 1:5-9",
+          "osis": "Rev.1.5-Rev.1.9"
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:6",
-          "kind": "key_point",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:6",
+          "kind": "verse",
           "order": 6,
-          "text": "The imagery of Revelation reveals the reality of spiritual warfare, showing earthly powers doomed while the suffering Church is destined for glory."
+          "reference": "Revelation 19",
+          "osis": "Rev.19"
         },
         {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "ac335ddf-3d11-4587-a4c6-80b24eb822bd:7",
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:7",
           "kind": "key_point",
           "order": 7,
-          "text": "There is a great blessing for those who hear and keep the words of Revelation, regardless of earthly cost."
+          "text": "Revelation reveals the true spiritual battle behind earthly appearances, where suffering believers are destined for glory while worldly powers face doom."
+        },
+        {
+          "id": "p0-8",
+          "page": 0,
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:8",
+          "kind": "quote",
+          "order": 8,
+          "text": "Things are not always as they appear."
+        },
+        {
+          "id": "p0-9",
+          "page": 0,
+          "sourceKey": "540ff326-854b-43a2-9420-f161320c1251:9",
+          "kind": "key_point",
+          "order": 9,
+          "text": "There is great blessing for those who hear and keep the words of Revelation, no matter what it costs them."
         }
       ]
     },
@@ -947,15 +954,14 @@
         "verse",
         "key_point",
         "verse",
+        "quote",
+        "verse",
+        "verse",
+        "verse",
+        "quote",
+        "verse",
         "key_point",
-        "quote",
-        "verse",
-        "verse",
-        "verse",
-        "quote",
-        "verse",
-        "verse",
-        "key_point"
+        "verse"
       ],
       "verses": [
         "Gal.5",
@@ -976,21 +982,21 @@
         "church": null,
         "serviceDate": "2020-09-06"
       },
-      "transcript": "Galatians 5:16-26 09/06/20\n\nHow do you see your practice of Christianity as connected to God's promises?\n\nWe \"use\" the righteous standing God has given to us to fulfill the law of love - which is the righteous requirement of the law. The death of the flesh is seen in the crucifixion of Christ.\n\nv22-23 The Fruit of Christ. It is the \"produce\" of God's Spirit. These qualities find their perfection in Christ. We see, or ought to see, these fruits in him before we look for them in ourselves. Love John 15:13 Greater love has no one than this, to lay down his life. Joy that endures beyond circumstance. Peace w/ others and freedom from strife, harmony w/ others. John 14:27\nPatience or long suffering. John 19:1 Kindness a warmth toward others and being \"tolerant.\" Goodness or uprightness. Faithfulness dependability. Gentleness or \"power under control.\" Having power, and wielding it w/ skill and for the best interest. Self Control power over + against our passions.\nv24 We must fight for consistency between our confession\nv26",
+      "transcript": "Galatians 5:16-26 09/06/20\nHow do you see your practice of Christianity\nas connected to God's promises?\n\nWe \"use\" the righteous standing God has given\nto us to fulfill the law of love - which is\nthe righteous requirement of the law. The death\nof the flesh is seen in the crucifixion\nof Christ.\n\nv22-23 The Fruit of Christ. It is the \"produce\"\nof God's Spirit. These qualities find their perfection in\nChrist. We see, or ought to see, these fruits in him\nbefore we look for them in ourselves. Love John 15:13\nGreater love has no one than this, to lay down his life. Joy\nthat endures beyond circumstance. Peace w/ others and\nfreedom from strife, harmony w/ others. John 14:27\nPatience or long suffering. John 19:1 Kindness a warmth\ntoward others and being \"tolerant.\" Goodness or uprightness.\nFaithfulness dependability. Gentleness or \"power under control.\"\nHaving power, and wielding it w/ skill and for the best interest.\nSelf control power over + against our passions.\nv24 We must fight for consistency between our confession\nv26",
       "sermonMisread": [],
       "sermonMadeUp": [],
       "quotesKept": 2,
       "rejected": 0,
-      "costUsd": 0.0063795,
-      "seconds": 44.028,
+      "costUsd": 0.0069345,
+      "seconds": 12.05,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 44.027,
+      "firstCardSeconds": 10.471,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:0",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:0",
           "kind": "verse",
           "order": 0,
           "reference": "Galatians 5:16-26",
@@ -999,15 +1005,15 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:1",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Believers use the righteous standing God gives them to fulfill the law of love."
+          "text": "We use the righteous standing given to us by God to fulfill the law of love."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:2",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:2",
           "kind": "verse",
           "order": 2,
           "reference": "Galatians 5:22-23",
@@ -1016,79 +1022,71 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:3",
-          "kind": "key_point",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:3",
+          "kind": "quote",
           "order": 3,
-          "text": "The fruit of the Spirit finds its perfection in Christ, and believers should look for these fruits in Him before seeking them in themselves."
+          "text": "We see, or ought to see, these fruits in him before we look for them in ourselves."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:4",
-          "kind": "quote",
-          "order": 4,
-          "text": "We see, or ought to see, these fruits in him before we look for them in ourselves."
-        },
-        {
-          "id": "p0-5",
-          "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:5",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:4",
           "kind": "verse",
-          "order": 5,
+          "order": 4,
           "reference": "John 15:13",
           "osis": "John.15.13"
         },
         {
-          "id": "p0-6",
+          "id": "p0-5",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:6",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:5",
           "kind": "verse",
-          "order": 6,
+          "order": 5,
           "reference": "John 14:27",
           "osis": "John.14.27"
         },
         {
-          "id": "p0-7",
+          "id": "p0-6",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:7",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:6",
           "kind": "verse",
-          "order": 7,
+          "order": 6,
           "reference": "John 19:1",
           "osis": "John.19.1"
         },
         {
-          "id": "p0-8",
+          "id": "p0-7",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:8",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:7",
           "kind": "quote",
-          "order": 8,
+          "order": 7,
           "text": "Gentleness or \"power under control.\" Having power, and wielding it w/ skill and for the best interest."
         },
         {
-          "id": "p0-9",
+          "id": "p0-8",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:9",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:8",
           "kind": "verse",
-          "order": 9,
+          "order": 8,
           "reference": "Galatians 5:24",
           "osis": "Gal.5.24"
         },
         {
+          "id": "p0-9",
+          "page": 0,
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:9",
+          "kind": "key_point",
+          "order": 9,
+          "text": "We must fight for consistency between our confession and our practice."
+        },
+        {
           "id": "p0-10",
           "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:10",
+          "sourceKey": "d8f0df52-a44c-4949-99ae-aa59ace45387:10",
           "kind": "verse",
           "order": 10,
           "reference": "Galatians 5:26",
           "osis": "Gal.5.26"
-        },
-        {
-          "id": "p0-11",
-          "page": 0,
-          "sourceKey": "98f30961-3cde-4b8f-9860-cefd048e3c06:11",
-          "kind": "key_point",
-          "order": 11,
-          "text": "Christians must fight for consistency between their confession and their lives."
         }
       ]
     },
@@ -1103,6 +1101,7 @@
       "kinds": [
         "verse",
         "key_point",
+        "quote",
         "quote",
         "key_point",
         "key_point"
@@ -1120,21 +1119,21 @@
         "church": null,
         "serviceDate": "2020-08-16"
       },
-      "transcript": "Gospel Partnership\n08.16.20\n\nPhilippians 4:14-20\nYet it was kind of you to share my trouble. And you\nPhilippians know that in the beginning of the gospel,\nwhen I left Macedonia, no church entered into partnership\nwith me in giving and receiving, except you only.\nEven in Thessalonica you sent me help for my\nneeds once and again. Not that I seek the gift,\nbut I seek the fruit that increases to your credit.\nI have received full payment, and more. I am well\nsupplied, having received Epaphroditus the gifts you sent\na fragrant offering a sacrifice acceptable and\npleasing to God. And my God will supply every\nneed of yours according to his riches in glory in\nChrist Jesus. To our God and Father be glory\nforever and ever.\n\nI. A partnership which bears one another's burdens\nNot just \"writing checks\" but encouraging one another.\n\"Sharing our troubles.\" This is a great blessing of being a\nChristian.\n\nII. Sacrificial Giving\nThe church at Philippi was the only one which\nsupported Paul. God accepts and is pleased w/ our giving.\nGod promises to provide our every need\n\nIII. Motives for God's glory\nWe give for the right purposes. To see God's glory.",
+      "transcript": "Gospel Partnership\n\n08.16.20\n\nPhilippians 4:14-20\nYet it was kind of you to share my trouble. And you\nPhilippians know that in the beginning of the gospel,\nwhen I left Macedonia, no church entered into partnership\nwith me in giving and receiving, except you only.\nEven in Thessalonica you sent me help for my\nneeds once and again. Not that I seek the gift,\nbut I seek the fruit that increases to your credit.\nI have received full payment, and more. I am well\nsupplied, having received Epaphroditus the gifts you sent\na fragrant offering a sacrifice acceptable and\npleasing to God. And my God will supply every\nneed of yours according to his riches in glory in\nChrist Jesus. To our God and Father be glory\nforever and ever.\n\nI. A Partnership which bears one another's burdens\nNot just \"writing checks\" but encouraging one another.\n\"Sharing our troubles.\" This is a great blessing of being a\nChristian.\n\nII. Sacrificial Giving\nThe church at Philippi was the only one which\nsupported Paul. God accepts and is pleased w/ our giving.\nGod promises to provide our every need\n\nIII. Motives for God's glory\nWe give for the right purposes. To see God's glory.",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 1,
+      "quotesKept": 2,
       "rejected": 0,
-      "costUsd": 0.006612,
-      "seconds": 9.192,
+      "costUsd": 0.006791999999999999,
+      "seconds": 15.069,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 9.192,
+      "firstCardSeconds": 13.703,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "9dcb2f15-d898-4d21-b00c-f3dea8d44e9d:0",
+          "sourceKey": "4cee43e7-eb71-4254-8a4c-73e5829eb050:0",
           "kind": "verse",
           "order": 0,
           "reference": "Philippians 4:14-20",
@@ -1143,34 +1142,42 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "9dcb2f15-d898-4d21-b00c-f3dea8d44e9d:1",
+          "sourceKey": "4cee43e7-eb71-4254-8a4c-73e5829eb050:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Gospel partnership means bearing one another's burdens through encouragement and sharing troubles, not just writing checks."
+          "text": "True gospel partnership goes beyond financial support to bearing one another's burdens and sharing troubles."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "9dcb2f15-d898-4d21-b00c-f3dea8d44e9d:2",
+          "sourceKey": "4cee43e7-eb71-4254-8a4c-73e5829eb050:2",
           "kind": "quote",
           "order": 2,
-          "text": "Sharing our troubles.\" This is a great blessing of being a\nChristian."
+          "text": "Not just \"writing checks\" but encouraging one another."
         },
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "9dcb2f15-d898-4d21-b00c-f3dea8d44e9d:3",
-          "kind": "key_point",
+          "sourceKey": "4cee43e7-eb71-4254-8a4c-73e5829eb050:3",
+          "kind": "quote",
           "order": 3,
-          "text": "God accepts and is pleased with sacrificial giving, and He promises to provide for our every need."
+          "text": "Sharing our troubles.\" This is a great blessing of being a Christian."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "9dcb2f15-d898-4d21-b00c-f3dea8d44e9d:4",
+          "sourceKey": "4cee43e7-eb71-4254-8a4c-73e5829eb050:4",
           "kind": "key_point",
           "order": 4,
-          "text": "Believers should give for the right purposes and motives, ultimately to see God's glory."
+          "text": "God accepts and is pleased with sacrificial giving, and He promises to provide for our every need."
+        },
+        {
+          "id": "p0-5",
+          "page": 0,
+          "sourceKey": "4cee43e7-eb71-4254-8a4c-73e5829eb050:5",
+          "kind": "key_point",
+          "order": 5,
+          "text": "Our giving should be driven by the motive to see God's glory."
         }
       ]
     },
@@ -1189,7 +1196,8 @@
         "key_point",
         "quote",
         "key_point",
-        "key_point"
+        "key_point",
+        "quote"
       ],
       "verses": [
         "Luke.18",
@@ -1205,21 +1213,21 @@
         "church": null,
         "serviceDate": "2020-08-16"
       },
-      "transcript": "A Tale of Two Prayers 08.16.20\n\nLuke 18:9-14 \"God be merciful to me, a sinner\"\n\nAt creation, Genesis 3, we see God created man\nfor fellowship with himself. But Adam and Eve\nbelieved God withheld from them and trusted in Satan.\nHe did not leave them w/o hope for reconciliation.\n\nJesus told this parable \"to those who trusted they themselves\nwere righteous.\" The two men are total opposites. Based on\nappearances, it seemed like the Pharisee was right w/ God.\n\nThe Pharisees Prayer: compares himself to others.\nThis is similar to todays rhetoric where everyone is\ncomparing themselves and degradation of others in anger.\nReviling, being self righteous happens constantly online.\nHe also refers to himself in self-reliance w/o giving\nany expression of a need for God at all.\n\nThe Tax collector's Prayer: A humble and contrite\napproach to God is fundamental. This approach to\nGod is of the essence of Christian faith. His prayer -\nin greek - says \"the sinner\" and the word for mercy\nis from atonement.",
+      "transcript": "A Tale of Two Prayers 08.16.20\n\nLuke 18:9-14 \"God be merciful to me, a sinner\"\n\nAt creation, Genesis 3, we see God created man\nfor fellowship with himself. But Adam and Eve\nbelieved God withheld from them and trusted in Satan.\nHe did not leave them w/o hope for reconciliation.\n\nJesus told this parable \"to those who trusted they themselves\nwere righteous.\" The two men are total opposites. Based on\nappearances, it seemed like the Pharisee was right w/ God.\n\nThe Pharisee's Prayer: compares himself to others.\nThis is similar to todays rhetoric where everyone is\ncomparing themselves and degradation of others in anger.\nReviling, being self righteous happens constantly online.\nHe also refers to himself in self-reliance w/o giving\nany expression of a need for God at all.\n\nThe Tax collector's Prayer: A humble and contrite\napproach to God is fundamental. This approach to\nGod is of the essence of Christian faith. His prayer -\nin Greek - says \"the sinner\" and the word for mercy\nis from atonement.",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 2,
-      "rejected": 1,
-      "costUsd": 0.0058095,
-      "seconds": 18.403,
+      "quotesKept": 3,
+      "rejected": 0,
+      "costUsd": 0.005967,
+      "seconds": 13.231,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 18.402,
+      "firstCardSeconds": 11.969,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:0",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:0",
           "kind": "verse",
           "order": 0,
           "reference": "Luke 18:9-14",
@@ -1228,7 +1236,7 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:1",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:1",
           "kind": "quote",
           "order": 1,
           "text": "God be merciful to me, a sinner"
@@ -1236,7 +1244,7 @@
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:2",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:2",
           "kind": "verse",
           "order": 2,
           "reference": "Genesis 3",
@@ -1245,15 +1253,15 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:3",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:3",
           "kind": "key_point",
           "order": 3,
-          "text": "God created mankind for fellowship with Himself and did not leave humanity without hope for reconciliation after the fall."
+          "text": "God created mankind for fellowship with Himself and did not leave them without hope of reconciliation after the Fall."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:4",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:4",
           "kind": "quote",
           "order": 4,
           "text": "to those who trusted they themselves were righteous."
@@ -1261,18 +1269,26 @@
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:5",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:5",
           "kind": "key_point",
           "order": 5,
-          "text": "Based on outward appearances, it seemed as though the Pharisee was right with God, but he was self-reliant and saw no need for Him."
+          "text": "The Pharisee's prayer is marked by self-righteous comparison, degradation of others, and complete self-reliance without acknowledging need for God."
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "02fbfbbb-ab1e-41da-b34d-ca3a1c2174c3:6",
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:6",
           "kind": "key_point",
           "order": 6,
-          "text": "A humble and contrite approach to God is essential to the Christian faith."
+          "text": "A humble and contrite approach to God is fundamental and essential to the Christian faith."
+        },
+        {
+          "id": "p0-7",
+          "page": 0,
+          "sourceKey": "11ada209-b822-4c9b-abcd-e72918d23532:7",
+          "kind": "quote",
+          "order": 7,
+          "text": "His prayer - in Greek - says \"the sinner\" and the word for mercy is from atonement."
         }
       ]
     },
@@ -1286,7 +1302,6 @@
       },
       "kinds": [
         "verse",
-        "key_point",
         "quote",
         "verse",
         "verse",
@@ -1309,21 +1324,21 @@
         "church": null,
         "serviceDate": null
       },
-      "transcript": "Acts 4:23-31 A Prayer of Bold Witness\n\nWhat is the proper place of evangelism in our\nprayers and in our lives? A lack of prayer for the\nlost is a red flag.\n\nActs 4:18, 20 \"They called them and charged them\nnot to speak or teach in the name of Jesus... But\nPeter and John answered them \"Whether it is right in the\nsight of God to listen to you rather than to God, you\nmust judge, for we cannot but speak of what we [?]\nseen and heard.\n\nIn response to this adversity, they prayed. We\ninvoke creation to encourage our faith. They describe\nand acknowledge the hostility of Satan and the world\neven putting it in perspective as part of his plan.\nIsaiah 37 seems to be a template for this prayer -\nthe prayer of Hezekiah against the siege.",
+      "transcript": "Acts 4:23-31 A Prayer of Bold Witness\n\nWhat is the proper place of evangelism in our\nprayers and in our lives? A lack of prayer for the\nlost is a red flag.\n\nActs 4:18, 20 \"They called them and charged them\nnot to speak or teach in the name of Jesus... But\nPeter and John answered them \"Whether it is right in the\nsight of God to listen to you rather than to God, you\nmust judge, for we cannot but speak of what we have\nseen and heard.\n\nIn response to this adversity, they prayed. We\ninvoke creation to encourage our faith. They describe\nand acknowledge the hostility of Satan and the world\neven putting it in perspective as part of his plan.\nIsaiah 37 seems to be a template for this prayer -\nthe prayer of Hezekiah against the siege.",
       "sermonMisread": [],
       "sermonMadeUp": [],
       "quotesKept": 1,
       "rejected": 0,
-      "costUsd": 0.006042,
-      "seconds": 22.059,
+      "costUsd": 0.005712,
+      "seconds": 29.555,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 22.059,
+      "firstCardSeconds": 28.45,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:0",
+          "sourceKey": "29cdd43e-2a16-43f9-ab1d-8d330b2503dd:0",
           "kind": "verse",
           "order": 0,
           "reference": "Acts 4:23-31",
@@ -1332,51 +1347,43 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:1",
-          "kind": "key_point",
+          "sourceKey": "29cdd43e-2a16-43f9-ab1d-8d330b2503dd:1",
+          "kind": "quote",
           "order": 1,
-          "text": "A lack of prayer for the lost is a warning sign regarding the proper place of evangelism in our prayers and lives."
+          "text": "A lack of prayer for the\nlost is a red flag."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:2",
-          "kind": "quote",
-          "order": 2,
-          "text": "A lack of prayer for the lost is a red flag."
-        },
-        {
-          "id": "p0-3",
-          "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:3",
+          "sourceKey": "29cdd43e-2a16-43f9-ab1d-8d330b2503dd:2",
           "kind": "verse",
-          "order": 3,
+          "order": 2,
           "reference": "Acts 4:18",
           "osis": "Acts.4.18"
         },
         {
-          "id": "p0-4",
+          "id": "p0-3",
           "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:4",
+          "sourceKey": "29cdd43e-2a16-43f9-ab1d-8d330b2503dd:3",
           "kind": "verse",
-          "order": 4,
+          "order": 3,
           "reference": "Acts 4:20",
           "osis": "Acts.4.20"
         },
         {
-          "id": "p0-5",
+          "id": "p0-4",
           "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:5",
+          "sourceKey": "29cdd43e-2a16-43f9-ab1d-8d330b2503dd:4",
           "kind": "key_point",
-          "order": 5,
-          "text": "In response to adversity, the believers prayed, invoking God's creation to encourage faith and viewing worldly hostility as part of His plan."
+          "order": 4,
+          "text": "In response to adversity, believers pray by invoking God's creation to encourage faith and acknowledging hostility as part of God's sovereign plan."
         },
         {
-          "id": "p0-6",
+          "id": "p0-5",
           "page": 0,
-          "sourceKey": "66d85d0c-c213-44ad-83ed-20cddff6b658:6",
+          "sourceKey": "29cdd43e-2a16-43f9-ab1d-8d330b2503dd:5",
           "kind": "verse",
-          "order": 6,
+          "order": 5,
           "reference": "Isaiah 37",
           "osis": "Isa.37"
         }
@@ -1398,10 +1405,10 @@
         "key_point",
         "verse",
         "quote",
-        "key_point",
-        "verse",
         "quote",
-        "key_point"
+        "verse",
+        "key_point",
+        "quote"
       ],
       "verses": [
         "Mark.4",
@@ -1420,25 +1427,25 @@
         "church": null,
         "serviceDate": "2020-07-26"
       },
-      "transcript": "MARK 4:35-41: An Fearful Circumstance 07/26/20\nRev Ross Hodges\nIt is a common exhortation: do not fear. Isaiah 41,\nMATTHEW 5, etc... we are told to not be anxious and not\nto fear. In circumstances that are hard, we can be taught\nto trust rather than fear.\nI. A Right View of Discipleship (v37) \"And a great\nwindstorm arose and waves were filling the boat.\" Jesus tells\nthem \"Let us go across to the other side.\" Even as a holy\nprophet, Once the storm arose the disciples must've become\nbewildered: \"Why did he lead us here? Did he not know\nthis storm would come?\" The truth is, we learn much by\naffliction. We long for heaven. \"It was good for me I was\nafflicted. This is essential to discipleship\nII. A Right View of Christ (v38) \"Teacher, do you not care\nthat we are perishing?\" This is an absurd question. He is\nin the boat, indeed, on the earth precisely because he\ncares. Being exhausted, beaten, tortured. Jesus is God w/ us.\nHe loves us. He needs only to raise his voice.",
+      "transcript": "MARK 4:35-41: An Fearful Circumstance 07/26/20\nRev Ross Hodges\nIt is a common exhortation: do not fear. Isaiah 41,\nMatthew 5, etc... We are told to not be anxious and not\nto fear. In circumstances that are hard, we can be taught\nto trust rather than fear.\nI. A Right View of Discipleship (v37) \"And a great\nwindstorm arose and waves were filling the boat.\" Jesus tells\nthem \"Let us go across to the other side.\" Even as a holy\nprophet, Once the storm arose the disciples must've become\nbewildered: \"Why did he lead us here? Did he not know\nthis storm would come?\" The truth is, we learn much by\naffliction. We long for heaven. \"It was good for me I was\nafflicted.\" This is essential to discipleship\nII. A Right View of Christ (v38) \"Teacher, do you not care\nthat we are perishing?\" This is an absurd question. He is\nin the boat, indeed, on the earth precisely because he\ncares. Being exhausted, beaten, tortured. Jesus is God w/ us.\nHe loves us. He needs only to raise his voice.",
       "sermonMatched": "3/5",
       "sermonMisread": [
         "passage",
         "serviceDate"
       ],
       "sermonMadeUp": [],
-      "quotesKept": 2,
+      "quotesKept": 3,
       "rejected": 0,
-      "costUsd": 0.007579499999999999,
-      "seconds": 12.177,
+      "costUsd": 0.007527000000000001,
+      "seconds": 9.295,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 12.176,
+      "firstCardSeconds": 7.334,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:0",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:0",
           "kind": "verse",
           "order": 0,
           "reference": "Mark 4:35-41",
@@ -1447,7 +1454,7 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:1",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:1",
           "kind": "verse",
           "order": 1,
           "reference": "Isaiah 41",
@@ -1456,7 +1463,7 @@
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:2",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:2",
           "kind": "verse",
           "order": 2,
           "reference": "Matthew 5",
@@ -1465,15 +1472,15 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:3",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:3",
           "kind": "key_point",
           "order": 3,
-          "text": "In hard circumstances, believers can be taught to trust God rather than yield to fear."
+          "text": "In hard circumstances, we can be taught to trust rather than fear."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:4",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:4",
           "kind": "verse",
           "order": 4,
           "reference": "Mark 4:37",
@@ -1482,23 +1489,23 @@
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:5",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:5",
           "kind": "quote",
           "order": 5,
-          "text": "The truth is, we learn much by affliction."
+          "text": "The truth is, we learn much by affliction. We long for heaven."
         },
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:6",
-          "kind": "key_point",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:6",
+          "kind": "quote",
           "order": 6,
-          "text": "A right view of discipleship recognizes that God uses affliction to teach us and make us long for heaven."
+          "text": "It was good for me I was afflicted.\" This is essential to discipleship"
         },
         {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:7",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:7",
           "kind": "verse",
           "order": 7,
           "reference": "Mark 4:38",
@@ -1507,18 +1514,18 @@
         {
           "id": "p0-8",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:8",
-          "kind": "quote",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:8",
+          "kind": "key_point",
           "order": 8,
-          "text": "He is in the boat, indeed, on the earth precisely because he cares."
+          "text": "Jesus is in the boat and on the earth precisely because He cares and loves us."
         },
         {
           "id": "p0-9",
           "page": 0,
-          "sourceKey": "86f9ad34-2f1b-47cc-9503-ac32bf3f4b90:9",
-          "kind": "key_point",
+          "sourceKey": "824e3e68-f767-494b-8bbd-9051400df7ad:9",
+          "kind": "quote",
           "order": 9,
-          "text": "Jesus is God with us who loves us and has full authority over storms by merely raising His voice."
+          "text": "Jesus is God w/ us. He loves us. He needs only to raise his voice."
         }
       ]
     },
@@ -1542,7 +1549,6 @@
         "key_point",
         "verse",
         "verse",
-        "quote",
         "key_point",
         "quote"
       ],
@@ -1567,18 +1573,18 @@
       "sermonMatched": "5/5",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 2,
+      "quotesKept": 1,
       "rejected": 0,
-      "costUsd": 0.004788,
-      "seconds": 17.034,
+      "costUsd": 0.004653,
+      "seconds": 19.564,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 17.033,
+      "firstCardSeconds": 17.113,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:0",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:0",
           "kind": "verse",
           "order": 0,
           "reference": "Revelation 2:8-11",
@@ -1587,15 +1593,15 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:1",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Believers are comforted by the supreme place of Christ as both First and Last, who died and came to life."
+          "text": "Believers are comforted by the supreme place of Christ as both the First and the Last, who died and came to life."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:2",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:2",
           "kind": "key_point",
           "order": 2,
           "text": "The hatred of the world is part of our heritage with Christ."
@@ -1603,7 +1609,7 @@
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:3",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:3",
           "kind": "verse",
           "order": 3,
           "reference": "John 15:18-25",
@@ -1612,15 +1618,15 @@
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:4",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:4",
           "kind": "key_point",
           "order": 4,
-          "text": "True union with Christ is a matter of the heart through the Spirit."
+          "text": "True union with Christ is a matter of the heart, worked by the Spirit."
         },
         {
           "id": "p0-5",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:5",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:5",
           "kind": "verse",
           "order": 5,
           "reference": "Romans 2:28-29",
@@ -1629,23 +1635,23 @@
         {
           "id": "p0-6",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:6",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:6",
           "kind": "key_point",
           "order": 6,
-          "text": "Christ is present with his church and walks among the lampstands, reminding us not to fear."
+          "text": "Christ is present with us in his church, walking among the lampstands as a reason not to fear."
         },
         {
           "id": "p0-7",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:7",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:7",
           "kind": "key_point",
           "order": 7,
-          "text": "While the Devil drives persecution, God is behind the testing and calls us to endure."
+          "text": "Although the Devil is behind fiery persecutions and his rage must be endured, God is behind the testing."
         },
         {
           "id": "p0-8",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:8",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:8",
           "kind": "verse",
           "order": 8,
           "reference": "Daniel 3:18",
@@ -1654,7 +1660,7 @@
         {
           "id": "p0-9",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:9",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:9",
           "kind": "verse",
           "order": 9,
           "reference": "1 Peter 1:7",
@@ -1663,25 +1669,17 @@
         {
           "id": "p0-10",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:10",
-          "kind": "quote",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:10",
+          "kind": "key_point",
           "order": 10,
-          "text": "Be faithful unto death, and I will give you the crown of life."
+          "text": "The crown of life given to those faithful unto death represents our participation in Christ's victory over sin, death, hell, and the Devil."
         },
         {
           "id": "p0-11",
           "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:11",
-          "kind": "key_point",
-          "order": 11,
-          "text": "The crown of life is our participation in Christ's victory over sin, death, hell, and the Devil."
-        },
-        {
-          "id": "p0-12",
-          "page": 0,
-          "sourceKey": "6751c198-8393-42ae-b751-d97d4d354811:12",
+          "sourceKey": "fbb3c3c1-cabe-493e-ac07-4c44ef434b04:11",
           "kind": "quote",
-          "order": 12,
+          "order": 11,
           "text": "I see Christ wrestling there."
         }
       ]
@@ -1698,7 +1696,7 @@
       "kinds": [
         "verse",
         "key_point",
-        "key_point",
+        "quote",
         "key_point",
         "key_point"
       ],
@@ -1719,18 +1717,18 @@
       "sermonMatched": "5/5",
       "sermonMisread": [],
       "sermonMadeUp": [],
-      "quotesKept": 0,
+      "quotesKept": 1,
       "rejected": 0,
-      "costUsd": 0.0025665,
-      "seconds": 21.86,
+      "costUsd": 0.0025215000000000003,
+      "seconds": 14.356,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 21.86,
+      "firstCardSeconds": 13.482,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "97f931e2-740b-4efa-bffc-ea15a298bcf5:0",
+          "sourceKey": "179e05d9-f353-4adf-b485-94ebf2f26776:0",
           "kind": "verse",
           "order": 0,
           "reference": "Romans 12:1-2",
@@ -1739,31 +1737,31 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "97f931e2-740b-4efa-bffc-ea15a298bcf5:1",
+          "sourceKey": "179e05d9-f353-4adf-b485-94ebf2f26776:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Presenting our bodies as a living sacrifice means all of life is worship, not just Sunday."
+          "text": "All of life is worship, not just Sunday, as we present our bodies as a living sacrifice."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "97f931e2-740b-4efa-bffc-ea15a298bcf5:2",
-          "kind": "key_point",
+          "sourceKey": "179e05d9-f353-4adf-b485-94ebf2f26776:2",
+          "kind": "quote",
           "order": 2,
-          "text": "We are called not to be conformed to this world, but to be transformed through the renewal of our minds."
+          "text": "Do not be conformed to this world; be transformed by the renewal of your mind."
         },
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "97f931e2-740b-4efa-bffc-ea15a298bcf5:3",
+          "sourceKey": "179e05d9-f353-4adf-b485-94ebf2f26776:3",
           "kind": "key_point",
           "order": 3,
-          "text": "God's mercies come first, and our obedience is the response to them."
+          "text": "God's mercies come first, and our obedience is an answer to them."
         },
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "97f931e2-740b-4efa-bffc-ea15a298bcf5:4",
+          "sourceKey": "179e05d9-f353-4adf-b485-94ebf2f26776:4",
           "kind": "key_point",
           "order": 4,
           "text": "We test and discern the will of God through his Word."
@@ -1803,16 +1801,16 @@
       "sermonMadeUp": [],
       "quotesKept": 1,
       "rejected": 0,
-      "costUsd": 0.0016289999999999998,
-      "seconds": 2.355,
+      "costUsd": 0.0021165,
+      "seconds": 12.416,
       "firstThoughtSeconds": null,
-      "firstCardSeconds": 2.355,
+      "firstCardSeconds": 11.925,
       "streamedBeforeDone": true,
       "cards": [
         {
           "id": "p0-0",
           "page": 0,
-          "sourceKey": "61d82f56-372b-4068-8ec8-500a68477c15:0",
+          "sourceKey": "0a478832-76de-4e4e-9dab-64477e63f6f3:0",
           "kind": "key_point",
           "order": 0,
           "text": "God is never in a hurry and never late."
@@ -1820,23 +1818,23 @@
         {
           "id": "p0-1",
           "page": 0,
-          "sourceKey": "61d82f56-372b-4068-8ec8-500a68477c15:1",
+          "sourceKey": "0a478832-76de-4e4e-9dab-64477e63f6f3:1",
           "kind": "key_point",
           "order": 1,
-          "text": "Waiting is not wasted time because God is actively shaping us while we wait."
+          "text": "Waiting is not wasted time because God shapes us through it."
         },
         {
           "id": "p0-2",
           "page": 0,
-          "sourceKey": "61d82f56-372b-4068-8ec8-500a68477c15:2",
+          "sourceKey": "0a478832-76de-4e4e-9dab-64477e63f6f3:2",
           "kind": "key_point",
           "order": 2,
-          "text": "Abraham waited 25 years for the son God promised him."
+          "text": "Abraham waited twenty-five years for the promised son."
         },
         {
           "id": "p0-3",
           "page": 0,
-          "sourceKey": "61d82f56-372b-4068-8ec8-500a68477c15:3",
+          "sourceKey": "0a478832-76de-4e4e-9dab-64477e63f6f3:3",
           "kind": "quote",
           "order": 3,
           "text": "The Lord is good to those who wait for him."
@@ -1844,10 +1842,10 @@
         {
           "id": "p0-4",
           "page": 0,
-          "sourceKey": "61d82f56-372b-4068-8ec8-500a68477c15:4",
+          "sourceKey": "0a478832-76de-4e4e-9dab-64477e63f6f3:4",
           "kind": "key_point",
           "order": 4,
-          "text": "Prayer is the way we wait well."
+          "text": "Prayer is how we wait well."
         }
       ]
     }

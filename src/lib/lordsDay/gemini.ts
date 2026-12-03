@@ -1,3 +1,4 @@
+import { createAnswerScanner } from './cardStream';
 import { GENERATION_SCHEMA } from './cards';
 
 // The vision call follows remix's photo-import pattern (TKL-861, decision D4):
@@ -78,6 +79,13 @@ export interface DraftPageOptions {
    * throws is ignored, so a closed client stream can't break a draft another request shares.
    */
   onThought?: (text: string) => void;
+  /**
+   * Called each time another element of the answer's `cards` closes (TKL-1228), with every
+   * element so far and the text quotes are checked against: the typed notes, or the answer's
+   * `extractedText` once it has closed (the schema writes it first; cards that come before it
+   * wait for it). Setting it streams the call. A callback that throws is ignored.
+   */
+  onCards?: (rawCards: unknown[], sourceText: string) => void;
 }
 
 const THOUGHT_MAX_CHARS = 90;
@@ -139,7 +147,7 @@ const sleep = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : 
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 
 export const draftPage = async (input: PageInput, meta: SermonMeta, options: DraftPageOptions): Promise<DraftPageResult> => {
-  const { apiKey, model, fetchImpl = fetch, retries = 2, retryDelayMs = 500, timeoutMs = 50_000, thinkingLevel, onThought } = options;
+  const { apiKey, model, fetchImpl = fetch, retries = 2, retryDelayMs = 500, timeoutMs = 50_000, thinkingLevel, onThought, onCards } = options;
   const parts: Record<string, unknown>[] = [];
   if (input.kind === 'image') parts.push({ inlineData: { mimeType: input.mimeType, data: input.data } });
   parts.push({ text: promptFor(input, meta) });
@@ -147,7 +155,7 @@ export const draftPage = async (input: PageInput, meta: SermonMeta, options: Dra
   const thinkingConfig = { ...(onThought ? { includeThoughts: true } : {}), ...(thinkingLevel ? { thinkingLevel } : {}) };
   if (Object.keys(thinkingConfig).length) generationConfig.thinkingConfig = thinkingConfig;
   const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig });
-  const method = onThought ? 'streamGenerateContent?alt=sse' : 'generateContent';
+  const method = onThought || onCards ? 'streamGenerateContent?alt=sse' : 'generateContent';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${method}`;
 
   let response: Response | undefined;
@@ -175,9 +183,24 @@ export const draftPage = async (input: PageInput, meta: SermonMeta, options: Dra
     throw new CardsError(502, 'provider_error', `The card generator returned ${response?.status ?? 'nothing'}. Try again.`);
   }
 
+  const scanner = createAnswerScanner();
+  let reportedCards = 0;
+  const onChunk = (chunk: GeminiChunk) => {
+    reportThoughts(chunk, onThought);
+    if (!onCards) return;
+    for (const part of chunk.candidates?.[0]?.content?.parts ?? []) if (!part.thought && part.text) scanner.feed(part.text);
+    const sourceText = input.kind === 'text' ? input.text : scanner.extractedText;
+    if (sourceText === undefined || scanner.cards.length === reportedCards) return;
+    reportedCards = scanner.cards.length;
+    try {
+      onCards([...scanner.cards], sourceText);
+    } catch {
+      // the listener's stream is gone; the draft carries on
+    }
+  };
   const chunks = (response.headers.get('content-type') ?? '').includes('text/event-stream')
-    ? await readEventStream(response, onThought)
-    : await readJson(response, onThought);
+    ? await readEventStream(response, onChunk)
+    : await readJson(response, onChunk);
   // The streamed reply spreads the answer over chunks; the last finish reason and usage count.
   let text = '';
   let finishReason: string | undefined;
@@ -227,19 +250,19 @@ const reportThoughts = (chunk: GeminiChunk, onThought: ((text: string) => void) 
   }
 };
 
-const readJson = async (response: Response, onThought: ((text: string) => void) | undefined): Promise<GeminiChunk[]> => {
+const readJson = async (response: Response, onChunk: (chunk: GeminiChunk) => void): Promise<GeminiChunk[]> => {
   let data: GeminiChunk;
   try {
     data = await response.json();
   } catch {
     throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');
   }
-  reportThoughts(data, onThought);
+  onChunk(data);
   return [data];
 };
 
-/** Server-sent events: each `data:` line is one JSON chunk, reported as soon as it arrives. */
-const readEventStream = async (response: Response, onThought: ((text: string) => void) | undefined): Promise<GeminiChunk[]> => {
+/** Server-sent events: each `data:` line is one JSON chunk, handled as soon as it arrives. */
+const readEventStream = async (response: Response, onChunk: (chunk: GeminiChunk) => void): Promise<GeminiChunk[]> => {
   const chunks: GeminiChunk[] = [];
   const decoder = new TextDecoder();
   let buffer = '';
@@ -255,7 +278,7 @@ const readEventStream = async (response: Response, onThought: ((text: string) =>
       throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');
     }
     chunks.push(chunk);
-    reportThoughts(chunk, onThought);
+    onChunk(chunk);
   };
   const reader = response.body?.getReader();
   if (!reader) throw new CardsError(502, 'bad_model_output', 'The card generator returned an unreadable reply.');

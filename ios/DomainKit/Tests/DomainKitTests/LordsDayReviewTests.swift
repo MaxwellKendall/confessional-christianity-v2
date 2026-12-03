@@ -402,6 +402,49 @@ final class LordsDayReviewTests: XCTestCase {
         XCTAssertEqual(review.cards.map(\.text), ["Edited", "Second"])
     }
 
+    // TKL-1228: cards stream before their page event. If the page then fails, the server cached
+    // nothing for that draft, so its cards must not pin the page to a replay that can't happen.
+    func testAPageThatFailsAfterStreamingCardsDropsThemAndRetriesFresh() throws {
+        var review = LordsDayReview(noteId: noteId, pageCount: 2)
+        _ = review.begin()
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "Kept page.", sourceKey: "gen-a:0")))
+        review.apply(.page(0, cardCount: 1, generationId: "gen-a"))
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 1, order: 0, text: "Streamed.", sourceKey: "gen-b:0")))
+        review.apply(.card(DraftCardPayload(kind: "quote", page: 1, order: 1, text: "Also streamed here.", sourceKey: "gen-b:1")))
+        review.apply(.pageFailed(1))
+        review.apply(.done(failedPages: [1]))
+        XCTAssertEqual(review.cards.map(\.text), ["Kept page."], "a failed page's streamed cards are dropped")
+        XCTAssertEqual(review.failedPages, [1])
+        XCTAssertFalse(review.hasPartialCards(on: 1))
+        XCTAssertNil(review.generationId(forPage: 1))
+        XCTAssertEqual(review.begin(), [1])
+        XCTAssertEqual(review.replayOnlyRequestIndices(for: [1]), [], "the retry drafts the page afresh")
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "Fresh.", sourceKey: "gen-c:0")))
+        review.apply(.page(0, cardCount: 1, generationId: "gen-c"))
+        review.apply(.done(failedPages: []))
+        XCTAssertEqual(review.readPages, [0, 1])
+        XCTAssertEqual(review.cards.map(\.text), ["Kept page.", "Fresh."])
+    }
+
+    func testAFailedPageKeepsAStreamedCardThePersonEdited() throws {
+        var review = LordsDayReview(noteId: noteId, pageCount: 1)
+        _ = review.begin()
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "One.", sourceKey: "gen-b:0")))
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 1, text: "Two.", sourceKey: "gen-b:1")))
+        try review.editText(review.cards[0].id, to: "Mine now.")
+        review.apply(.pageFailed(0))
+        XCTAssertEqual(review.cards.map(\.text), ["Mine now."])
+    }
+
+    func testAPageThatFailsAfterItsPageEventKeepsItsCards() {
+        var review = LordsDayReview(noteId: noteId, pageCount: 1)
+        _ = review.begin()
+        review.apply(.page(0, cardCount: 2, generationId: "gen-a"))
+        review.apply(.card(DraftCardPayload(kind: "key_point", page: 0, order: 0, text: "One.", sourceKey: "gen-a:0")))
+        review.apply(.pageFailed(0))
+        XCTAssertEqual(review.cards.map(\.text), ["One."], "the server cached that page: a retry replays it")
+    }
+
     func testReplayWithServerSourceKeysEndsWithExactOriginalCardsAfterEditAndDrop() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("server-replay-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
