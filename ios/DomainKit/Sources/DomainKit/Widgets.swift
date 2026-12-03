@@ -104,6 +104,16 @@ public struct LordsDayWidgetEntry: Equatable, Sendable {
     public var reviewPassage: String? = nil
     /// A verse card's text, saved by the app or bundled (TKL-1184); nil for other cards, or a verse with no text anywhere.
     public var verseText: String? = nil
+    /// "2 of 5": the sermon pill on the medium and large faces (TKL-1211); nil with one sermon to show.
+    public var sermonPill: String? = nil
+    /// A sermon from before the newest Sunday: the large face says EARLIER SUNDAY over its title (TKL-1211).
+    public var isEarlierSunday: Bool = false
+
+    /// The large face's footer: the passage, plus "card 3 of 6" when the pill has taken the header's count.
+    public var largeFooterLine: String {
+        guard sermonPill != nil, cardCount > 0 else { return sermon?.passage ?? "" }
+        return [sermon?.passage, "card \(positionLine)"].compactMap { $0 }.joined(separator: " · ")
+    }
 
     /// Which face of the design this entry is.
     public enum State: Equatable, Sendable { case card, waiting, empty }
@@ -157,10 +167,13 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
                 pendingReviewTitle: String? = nil, pendingReviewPassage: String? = nil,
                 verseText: (String) -> String? = bundledEsvText(for:),
                 cardOffset: LordsDayWidgetCardOffset? = nil,
+                sermonChoice: LordsDayWidgetSermonChoice? = nil,
                 now: Date, calendar: Calendar = .current) {
-        // A real sermon always wins over the first-Sunday sample (TKL-1167).
-        let kept = sermons.filter { !$0.cards.isEmpty }
-        guard let sermon = kept.first(where: { !$0.isSample }) ?? kept.first else {
+        // The newest sermon, or the one the pill picked from the ring (TKL-1211).
+        let pool = Self.sermonPool(sermons)
+        let ring = Array(pool.prefix(Self.ringSize))
+        let ringIndex = Self.ringIndex(of: sermonChoice, in: ring)
+        guard ringIndex < ring.count else {
             entries = [.empty(date: now, reviewNoteId: pendingReview, reviewCount: pendingReviewCount,
                               reviewTitle: pendingReviewTitle, reviewPassage: pendingReviewPassage)]
             reloadAfter = nil
@@ -169,6 +182,7 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
             cardCount = 0
             return
         }
+        let sermon = ring[ringIndex]
         let serviceDay = calendar.startOfDay(for: sermon.serviceDate)
         let days = calendar.dateComponents([.day], from: serviceDay, to: calendar.startOfDay(for: now)).day ?? 0
         let weeks = max(0, days) / 7
@@ -182,8 +196,13 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
         // schedule keeps running; a stored offset from another sermon or week counts as none.
         let offset = cardOffset?.offset(sermonId: sermon.id, weekStart: weekStart) ?? 0
         let weekday = LordsDayWidgetSermon.weekdays[calendar.component(.weekday, from: sermon.serviceDate) - 1]
+        // A second service the same day says "Evening" when the note's time puts it there.
+        let sharesDay = pool.contains { $0.id != sermon.id && calendar.startOfDay(for: $0.serviceDate) == serviceDay }
+        let evening = sharesDay && calendar.component(.hour, from: sermon.serviceDate) >= Self.eveningHour
         let lines = LordsDayWidgetSermon(title: sermon.title, passage: sermon.passage, preacher: sermon.preacher,
-                                         dateLine: "\(weekday) · \(sermon.shortDate)")
+                                         dateLine: "\(weekday) · \(sermon.shortDate)" + (evening ? " · Evening" : ""))
+        let pill = ring.count > 1 ? "\(ringIndex + 1) of \(ring.count)" : nil
+        let earlier = serviceDay < calendar.startOfDay(for: ring[0].serviceDate)
         entries = (current..<count).map { slotIndex in
             let index = (slotIndex + offset) % count
             let card = sermon.cards[index]
@@ -196,7 +215,9 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
                 link: .lordsDayCard(noteId: sermon.id, card: index),
                 isSample: sermon.isSample,
                 sermon: lines,
-                verseText: card.kind == .verse ? card.verseOsis.flatMap(verseText).flatMap { normalizedNoteField($0) } : nil
+                verseText: card.kind == .verse ? card.verseOsis.flatMap(verseText).flatMap { normalizedNoteField($0) } : nil,
+                sermonPill: pill,
+                isEarlierSunday: earlier
             )
         }
         reloadAfter = weekEnd
@@ -209,13 +230,58 @@ public struct LordsDayWidgetTimeline: Equatable, Sendable {
     @MainActor public init(store: LordsDayStore, pendingReview: UUID?, pendingReviewCount: Int? = nil,
                            verseText: (String) -> String? = bundledEsvText(for:),
                            cardOffset: LordsDayWidgetCardOffset? = nil,
+                           sermonChoice: LordsDayWidgetSermonChoice? = nil,
                            now: Date = Date(), calendar: Calendar = .current) throws {
         let reel = try LordsDayReel(store: store, today: now, calendar: calendar)
         let note = try pendingReview.flatMap { try store.note(id: $0) }
         self.init(sermons: reel.sermons, pendingReview: pendingReview, pendingReviewCount: pendingReviewCount,
                   pendingReviewTitle: note.flatMap { normalizedNoteField($0.sermonTitle) },
                   pendingReviewPassage: note.flatMap { normalizedNoteField($0.passageRef) },
-                  verseText: verseText, cardOffset: cardOffset, now: now, calendar: calendar)
+                  verseText: verseText, cardOffset: cardOffset, sermonChoice: sermonChoice, now: now, calendar: calendar)
+    }
+
+    // MARK: The sermon pill (TKL-1211)
+
+    /// How many of the newest kept sermons the pill cycles through.
+    public static let ringSize = 5
+    /// A same-day service from this hour on is the evening one.
+    static let eveningHour = 16
+
+    /// Kept sermons, newest first; once a real one exists the first-Sunday sample drops out (TKL-1167).
+    static func sermonPool(_ sermons: [ReelSermon]) -> [ReelSermon] {
+        let kept = sermons.filter { !$0.cards.isEmpty }
+        let real = kept.filter { !$0.isSample }
+        return real.isEmpty ? kept : real
+    }
+
+    /// Where the stored choice sits in the ring: 0 (the newest) when there is none, it was made
+    /// before a newer sermon was kept, or its sermon is gone or no longer among the newest.
+    static func ringIndex(of choice: LordsDayWidgetSermonChoice?, in ring: [ReelSermon]) -> Int {
+        guard let choice, let newest = ring.first, choice.newestId == newest.id else { return 0 }
+        return ring.firstIndex { $0.id == choice.sermonId } ?? 0
+    }
+
+    /// One tap on the pill: the next sermon in the ring (wrapping to the newest) and a card offset
+    /// that puts its first card in the current slot. Nil with fewer than two sermons to show.
+    public static func nextSermon(sermons: [ReelSermon], choice: LordsDayWidgetSermonChoice?, now: Date,
+                                  calendar: Calendar = .current)
+        -> (choice: LordsDayWidgetSermonChoice, offset: LordsDayWidgetCardOffset)? {
+        let ring = Array(sermonPool(sermons).prefix(ringSize))
+        guard ring.count > 1 else { return nil }
+        let next = ring[(ringIndex(of: choice, in: ring) + 1) % ring.count]
+        let chosen = LordsDayWidgetSermonChoice(sermonId: next.id, newestId: ring[0].id)
+        let plain = LordsDayWidgetTimeline(sermons: sermons, pendingReview: nil, sermonChoice: chosen, now: now, calendar: calendar)
+        guard let weekStart = plain.weekStart, let current = plain.entries.first?.cardIndex, plain.cardCount > 0 else { return nil }
+        let offset = (plain.cardCount - current) % plain.cardCount
+        return (chosen, LordsDayWidgetCardOffset(sermonId: next.id, weekStart: weekStart, offset: offset))
+    }
+
+    /// From the store, as the widget's intent reads it.
+    @MainActor public static func nextSermon(store: LordsDayStore, choice: LordsDayWidgetSermonChoice?, now: Date = Date(),
+                                             calendar: Calendar = .current) throws
+        -> (choice: LordsDayWidgetSermonChoice, offset: LordsDayWidgetCardOffset)? {
+        nextSermon(sermons: try LordsDayReel(store: store, today: now, calendar: calendar).sermons, choice: choice,
+                   now: now, calendar: calendar)
     }
 
     /// The App Group key under which the app records the note waiting on review.
@@ -254,6 +320,27 @@ public struct LordsDayWidgetCardOffset: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults) -> LordsDayWidgetCardOffset? {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(LordsDayWidgetCardOffset.self, from: $0) }
+    }
+
+    public func save(to defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+    }
+}
+
+/// The sermon the Lord's Day widget's pill picked (TKL-1211), stored in the App Group with the newest
+/// sermon at the time, so keeping a new sermon resets every face to the newest.
+public struct LordsDayWidgetSermonChoice: Codable, Equatable, Sendable {
+    public let sermonId: UUID
+    /// The newest kept sermon when the choice was made.
+    public let newestId: UUID
+
+    public init(sermonId: UUID, newestId: UUID) { self.sermonId = sermonId; self.newestId = newestId }
+
+    /// The App Group key it is saved under.
+    public static let key = "WidgetLordsDaySermonChoice"
+
+    public static func load(from defaults: UserDefaults) -> LordsDayWidgetSermonChoice? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(LordsDayWidgetSermonChoice.self, from: $0) }
     }
 
     public func save(to defaults: UserDefaults) {

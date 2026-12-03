@@ -1,8 +1,8 @@
 // "This Lord's Day" (TKL-1158 skeleton; TKL-1159 matches the approved TKL-1157 design): the
 // newest kept sermon's cards, one at a time through the week, read from the shared App Group
 // store with DomainKit's LordsDayWidgetTimeline. A tap opens the reel on the card shown (or the
-// review, or the camera). The one button is the position rail, which moves on a card (TKL-1186,
-// NextLordsDayCardIntent). The faces are in WidgetFaceViews.swift.
+// review, or the camera). Two buttons: the position rail, which moves on a card (TKL-1186,
+// NextLordsDayCardIntent), and on medium and large the sermon pill (TKL-1211, NextLordsDaySermonIntent). The faces are in WidgetFaceViews.swift.
 import WidgetKit
 import SwiftUI
 import SwiftData
@@ -42,8 +42,11 @@ struct LordsDayProvider: TimelineProvider {
         let verseText = StoredVerseTexts.shared?.lookup() ?? bundledEsvText(for:)
         // Cards the rail has been tapped on (TKL-1186); ignored once the sermon or week changes.
         let offset = defaults.flatMap(LordsDayWidgetCardOffset.load(from:))
+        // The sermon the pill picked (TKL-1211); the newest once a newer one is kept.
+        let choice = defaults.flatMap(LordsDayWidgetSermonChoice.load(from:))
         let timeline = (try? LordsDayWidgetTimeline(store: store, pendingReview: pending, pendingReviewCount: count,
-                                                    verseText: verseText, cardOffset: offset, now: now))
+                                                    verseText: verseText, cardOffset: offset, sermonChoice: choice,
+                                                    now: now))
             ?? LordsDayWidgetTimeline(sermons: [], pendingReview: pending, pendingReviewCount: count, now: now)
         return (timeline.entries.map { LordsDayEntry(date: $0.date, model: $0) }, timeline.reloadAfter)
     }

@@ -134,6 +134,45 @@ private struct NextCardRail: View {
     }
 }
 
+/// The sermon pill (TKL-1211, design TKL-1217): "2 of 5 ›" at the trailing end of the medium and
+/// large faces' title row. A tap shows the next of the newest kept sermons (NextLordsDaySermonIntent).
+/// The hit area grows past the outline, as the prototype's does, without moving anything.
+private struct WidgetSermonPill: View {
+    let label: String
+    let ink: WidgetInk
+
+    private static let hit = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 16)
+
+    var body: some View {
+        let pill = HStack(spacing: 5) {
+            Image(systemName: "square.on.square").font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(ink.accent).widgetAccentable()
+            Text(label).font(.ccUI(11, weight: .semibold)).foregroundStyle(ink.ink).lineLimit(1)
+            Text("\u{203A}").font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.accent).widgetAccentable()
+        }
+        .padding(.leading, 8).padding(.trailing, 9)
+        .frame(height: 24)
+        .overlay(Capsule().strokeBorder(ink.frame, lineWidth: 1))
+        .fixedSize()
+        .padding(Self.hit)
+        .contentShape(Rectangle())
+        #if WIDGET_EXTENSION
+        Button(intent: NextLordsDaySermonIntent()) { pill }
+            .buttonStyle(.plain)
+            .padding(-Self.hit)
+            .accessibilityLabel("Next sermon, \(label)")
+        #else
+        pill.padding(-Self.hit)
+        #endif
+    }
+}
+
+private extension EdgeInsets {
+    static prefix func - (e: EdgeInsets) -> EdgeInsets {
+        EdgeInsets(top: -e.top, leading: -e.leading, bottom: -e.bottom, trailing: -e.trailing)
+    }
+}
+
 private struct Rule: View {
     let ink: WidgetInk
     var body: some View { Rectangle().fill(ink.frame).frame(height: 1) }
@@ -169,6 +208,8 @@ private struct SermonBinding<Trailing: View>: View {
     let title: String
     let meta: String
     var titleSize: CGFloat = 12.5
+    /// "EARLIER SUNDAY" over the title, on the large face (TKL-1211).
+    var eyebrow: String? = nil
     let ink: WidgetInk
     @ViewBuilder var trailing: Trailing
 
@@ -176,6 +217,10 @@ private struct SermonBinding<Trailing: View>: View {
         HStack(spacing: 9) {
             RoundedRectangle(cornerRadius: 2).fill(ink.accent).frame(width: 3).widgetAccentable()
             VStack(alignment: .leading, spacing: 1) {
+                if let eyebrow {
+                    Text(eyebrow).font(.ccDisplay(8.5)).tracking(8.5 * 0.18).foregroundStyle(ink.accent).lineLimit(1)
+                        .widgetAccentable()
+                }
                 Text(title).font(.ccDisplay(titleSize, semibold: true)).foregroundStyle(ink.ink).lineLimit(1)
                 Text(meta).font(.ccUI(10.5)).foregroundStyle(ink.muted).lineLimit(1)
             }
@@ -355,6 +400,7 @@ private struct CardFace: View {
         VStack(alignment: .leading, spacing: 8) {
             SermonBinding(title: entry.sermon?.title ?? "", meta: entry.sermon?.mediumMeta ?? "", ink: ink) {
                 if entry.isSample { WidgetSampleTag(ink: ink) }
+                if let pill = entry.sermonPill { WidgetSermonPill(label: pill, ink: ink) }
             }
             Rule(ink: ink)
             VStack(alignment: .leading, spacing: 5) {
@@ -373,10 +419,16 @@ private struct CardFace: View {
 
     private var large: some View {
         VStack(spacing: 0) {
-            SermonBinding(title: entry.sermon?.title ?? "", meta: entry.sermon?.largeMeta ?? "", titleSize: 14, ink: ink) {
+            SermonBinding(title: entry.sermon?.title ?? "", meta: entry.sermon?.largeMeta ?? "", titleSize: 14,
+                          eyebrow: entry.isEarlierSunday ? "EARLIER SUNDAY" : nil, ink: ink) {
                 HStack(spacing: 6) {
                     if entry.isSample { WidgetSampleTag(ink: ink) }
-                    Text(entry.positionLine).font(.ccUI(10.5)).foregroundStyle(ink.muted).lineLimit(1)
+                    // With the pill showing, the card count moves to the footer (TKL-1211).
+                    if let pill = entry.sermonPill {
+                        WidgetSermonPill(label: pill, ink: ink)
+                    } else {
+                        Text(entry.positionLine).font(.ccUI(10.5)).foregroundStyle(ink.muted).lineLimit(1)
+                    }
                 }
             }
             .padding(EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16))
@@ -392,7 +444,7 @@ private struct CardFace: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             Rule(ink: ink)
             HStack {
-                Text(entry.sermon?.passage ?? "").font(.ccUI(11)).foregroundStyle(ink.muted).lineLimit(1)
+                Text(entry.largeFooterLine).font(.ccUI(11)).foregroundStyle(ink.muted).lineLimit(1)
                 Spacer(minLength: 8)
                 NextCardRail(index: entry.cardIndex, count: entry.cardCount, ink: ink, trailingInset: 16)
             }

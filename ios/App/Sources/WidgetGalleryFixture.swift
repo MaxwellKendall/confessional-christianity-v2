@@ -6,6 +6,8 @@
 //   -WidgetGalleryCard N   (which of the six cards, default 0)
 //   -WidgetGalleryOutsideVerse YES   (the card is Psalm 71:19, outside the bundled ESV set, drawn
 //                                      through the timeline entry's saved verse text, TKL-1184)
+//   -WidgetGallerySermon N   (the sermon pill, TKL-1211: the Nth of the prototype's five recent sermons,
+//                             0 = newest; 1 is the same Sunday's evening service, 2-4 earlier Sundays)
 //   -WidgetGalleryTinted YES   (tinted Home Screen: white faces, accentable parts in a stand-in tint)
 // Light and dark follow the simulator: `xcrun simctl ui <dev> appearance light|dark`.
 import SwiftUI
@@ -45,6 +47,15 @@ struct WidgetGalleryFixture: View {
               isQuote: false, reference: "Matthew 16:24", attribution: nil, palette: .psalter),
     ]
 
+    /// The TKL-1217 prototype's five recent sermons, newest first, for `-WidgetGallerySermon`.
+    static let recentSermons: [LordsDayWidgetSermon] = [
+        sermon,
+        .init(title: "Christ Our Passover", passage: "1 Corinthians 5:6–8", preacher: "Rev. J. Reid", dateLine: "Sun · Nov 30 · Evening"),
+        .init(title: "A Lamp unto My Feet", passage: "Psalm 119:105–112", preacher: "Rev. D. Murray", dateLine: "Sun · Nov 23"),
+        .init(title: "Rooted and Grounded in Love", passage: "Ephesians 3:14–19", preacher: "Rev. J. Reid", dateLine: "Sun · Nov 16"),
+        .init(title: "He Restoreth My Soul", passage: "Psalm 23", preacher: "Rev. D. Murray", dateLine: "Sun · Nov 9"),
+    ]
+
     static let outsideVerseSermon = LordsDayWidgetSermon(title: "Summary of the First Table of the Law", passage: "Exodus 20:1–11",
                                                          preacher: "Rev. J. Reid", dateLine: "Sun · Nov 29")
     static let psalm71v19 = "Your righteousness, O God, reaches the high heavens. You who have done great things, O God, who is like you?"
@@ -63,7 +74,14 @@ struct WidgetGalleryFixture: View {
         default:
             let face = Self.cards[cardIndex]
             let card = LordsDayFeedCard(sample: .keyPoint, body: face.text, palette: face.palette)
-            return LordsDayFace(entry: .fixture(card: card, index: cardIndex, count: Self.cards.count, sermon: Self.sermon), card: face)
+            guard defaults.object(forKey: "WidgetGallerySermon") != nil else {
+                return LordsDayFace(entry: .fixture(card: card, index: cardIndex, count: Self.cards.count, sermon: Self.sermon), card: face)
+            }
+            let n = min(max(defaults.integer(forKey: "WidgetGallerySermon"), 0), Self.recentSermons.count - 1)
+            var entry = LordsDayWidgetEntry.fixture(card: card, index: cardIndex, count: Self.cards.count, sermon: Self.recentSermons[n])
+            entry.sermonPill = "\(n + 1) of \(Self.recentSermons.count)"
+            entry.isEarlierSunday = n >= 2
+            return LordsDayFace(entry: entry, card: face)
         }
     }
 

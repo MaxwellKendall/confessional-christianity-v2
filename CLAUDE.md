@@ -52,7 +52,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
   fill the file from `infra/scripts/inbox-code.sh`.
   The app follows the system light/dark setting (there is no launch arg): `xcrun simctl ui <dev> appearance light|dark`.
 - Widgets (TKL-1158): `ios/App/Widget/Sources/` holds "This Lord's Day" (`LordsDayWidget`, small/medium/large + Lock Screen
-  rectangular/inline) and `CatechismWidget` (child picked by `SelectChildIntent`, else the active child). Their timeline and
+  rectangular/inline) and `CatechismWidget` (child picked by `SelectChildIntent`, else the active child). On medium and large, a sermon pill (`NextLordsDaySermonIntent`, TKL-1211) cycles the 5 newest kept sermons; the choice is the App Group's `LordsDayWidgetSermonChoice`, reset when a newer sermon is kept. Their timeline and
   links are pure DomainKit (`Widgets.swift`: `LordsDayWidgetTimeline`, `WidgetLink`). A tap opens
   `confessionalchristianity://widget/lords-day/card?note=<id>&card=<n>`, `.../lords-day/review?note=<id>`, `.../lords-day/capture`,
   `.../catechism/child?id=<id>` or `.../catechism/add-child`; check one with `xcrun simctl openurl "CC iPhone 17 Pro" <url>`
@@ -60,7 +60,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
   screen). Every widget face at widget size, paired with the approved TKL-1157 prototype (TKL-1159): `-WidgetGallery home0|home1|home2|lock`
   (small + medium, large Lord's Day, large catechism, Lock Screen) with `-WidgetGalleryLordsDay card|waiting|empty`,
   `-WidgetGalleryOutsideVerse YES` (the card is Psalm 71:19, outside the bundled ESV set, drawn from the entry's saved verse text, TKL-1184), `-WidgetGalleryCatechism full|empty`,
-  `-WidgetGalleryCard N` and `-WidgetGalleryTinted YES`; the faces live in `ios/App/Sources/Widgets/`, compiled into both the app and the extension.
+  `-WidgetGalleryCard N`, `-WidgetGallerySermon N` (the sermon pill "N+1 of 5" on medium and large, TKL-1211: 1 is the same Sunday's evening service, 2-4 earlier Sundays) and `-WidgetGalleryTinted YES`; the faces live in `ios/App/Sources/Widgets/`, compiled into both the app and the extension.
   Verse text (TKL-1184): the widget never fetches. The app saves a kept verse card's ESV text to the App Group's
   `VerseTexts.json` (DomainKit `StoredVerseTexts`) at keep time and when a card's live fetch fills one in; the widget
   timeline and the cover share read it, then the bundle, then show the citation. `-FreshLordsDayStore YES -SeedOutsideVerse YES`

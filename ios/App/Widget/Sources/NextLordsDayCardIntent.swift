@@ -26,7 +26,10 @@ struct NextLordsDayCardIntent: AppIntent {
         guard let defaults = UserDefaults(suiteName: sharedAppGroupID) else { return }
         let stored = LordsDayWidgetCardOffset.load(from: defaults)
         let store = LordsDayStore(context: ModelContext(makeSharedModelContainer()))
-        guard let timeline = try? LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: stored, now: now),
+        // The sermon the pill picked (TKL-1211), so the rail moves on the sermon on show.
+        let choice = LordsDayWidgetSermonChoice.load(from: defaults)
+        guard let timeline = try? LordsDayWidgetTimeline(store: store, pendingReview: nil, cardOffset: stored,
+                                                         sermonChoice: choice, now: now),
               let sermonId = timeline.sermonId, let weekStart = timeline.weekStart else { return }
         LordsDayWidgetCardOffset.advanced(stored, sermonId: sermonId, weekStart: weekStart, count: timeline.cardCount)
             .save(to: defaults)
