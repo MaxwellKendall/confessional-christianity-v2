@@ -29,6 +29,9 @@ struct LordsDayTabView: View {
     /// Set by the capture's "Import several sermons", so its cover's dismissal opens the import.
     @State private var importAfterCapture = false
     @State private var capturesTyping = false
+    /// Drafting cards needs an account: a signed-out capture asks to sign in first,
+    /// then opens the camera (or typing) it was asked for.
+    @State private var captureAfterSignIn: Bool?
     @State private var status = CaptureStatus()
     @State private var reel = LordsDayReel(testSermonPageCounts: [])
     @State private var review: ReviewModel?
@@ -92,6 +95,16 @@ struct LordsDayTabView: View {
                              editsCards: true, generator: makeGenerator(),
                              onPage: remember, onChanged: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
         }
+        .sheet(isPresented: Binding(get: { captureAfterSignIn != nil }, set: { if !$0 { captureAfterSignIn = nil } }),
+               onDismiss: { auth.cancelCode() }) {
+            SignInSheet()
+        }
+        .onChange(of: auth.phase.isSignedIn) { _, signedIn in
+            guard signedIn, let typing = captureAfterSignIn else { return }
+            captureAfterSignIn = nil
+            // Let the sign-in sheet finish closing before the capture covers the tab.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { startCapture(typing: typing) }
+        }
         .sheet(item: $editingSermonNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
                 try sync.lordsDayStore(in: context).updateDetails(edit, for: note)
@@ -105,6 +118,8 @@ struct LordsDayTabView: View {
             if UserDefaults.standard.bool(forKey: "SeedSampleSermon") { seedSampleSermon() }
             // Screenshot hook: `-OpenJournal YES` pushes the journal on launch.
             if UserDefaults.standard.bool(forKey: "OpenJournal"), path.isEmpty { path.append(JournalRoute.journal) }
+            // `-LordsDayStartCapture YES` taps Photograph notes: signed out, it asks to sign in first.
+            if UserDefaults.standard.bool(forKey: "LordsDayStartCapture") { startCapture() }
             // `-LordsDayOpenReel N` opens the tab's own reel at sermon N's cover once the store has it (TKL-1115).
             if UserDefaults.standard.object(forKey: "LordsDayOpenReel") != nil {
                 let n = UserDefaults.standard.integer(forKey: "LordsDayOpenReel")
@@ -236,6 +251,10 @@ struct LordsDayTabView: View {
     }
 
     private func startCapture(typing: Bool = false) {
+        if auth.isConfigured && !auth.phase.isSignedIn {
+            captureAfterSignIn = typing
+            return
+        }
         capturesTyping = typing
         capture = CaptureModel(context: context, storeProvider: makeStoreProvider())
     }
