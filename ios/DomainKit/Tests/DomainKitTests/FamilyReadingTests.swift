@@ -252,3 +252,27 @@ private final class FakeAccountRowServer: SyncTransport, @unchecked Sendable {
         #expect(LocalProgressStore(context: context).familyReading() == nil)
     }
 }
+
+@Suite struct FamilyReadingTodayPlanTests {
+    private let row = familyReadingRow(lastChapter: "Gen.2", lastDay: "2026-12-01", today: "2026-12-02")
+    private let samuel = TodayChild(
+        id: UUID(), name: "Samuel", programSlug: "catechizing-shorter-catechism", programShortTitle: "Shorter",
+        questionNumber: 9, totalQuestions: 107, question: "What is the work of creation?", learned: 8,
+        practisedToday: false, finished: false
+    )
+
+    @Test func theBibleRowIsTheLastRowOfAlsoToday() {
+        let sermon = TodaySermonDay(sermonTitle: "More than conquerors", countLabel: "1 of 5", kind: "Key point", text: "x", attribution: "y")
+        let plan = planToday(TodayInput(children: [samuel], activeChildId: nil, sermonDay: sermon, familyReading: row))
+        #expect(plan == .plan(primary: .catechism(samuel), also: [.sermonDay(sermon), .familyReading(row)]))
+    }
+
+    @Test func itIsAlsoTodayEvenWithNothingElse() {
+        let plan = planToday(TodayInput(children: [samuel], activeChildId: nil, familyReading: row))
+        #expect(plan == .plan(primary: .catechism(samuel), also: [.familyReading(row)]))
+    }
+
+    @Test func aNewGuestStillGetsTheEmptyState() {
+        #expect(planToday(TodayInput(children: [], activeChildId: nil, familyReading: row)) == .empty)
+    }
+}

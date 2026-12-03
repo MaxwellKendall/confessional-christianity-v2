@@ -55,6 +55,26 @@ private struct LordsDayChurch: Shape {
     }
 }
 
+/// The family reading row's Bible: a closed book with a cross (TKL-1219's prototype).
+private struct BibleBook: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: r.pt(6, 3)); p.addLine(to: r.pt(17, 3))
+        p.addQuadCurve(to: r.pt(18, 4), control: r.pt(18, 3))
+        p.addLine(to: r.pt(18, 21)); p.addLine(to: r.pt(7, 21))
+        p.addQuadCurve(to: r.pt(5, 19), control: r.pt(5, 21))
+        p.addLine(to: r.pt(5, 5))
+        p.addQuadCurve(to: r.pt(6, 3), control: r.pt(5, 3))
+        p.closeSubpath()
+        p.move(to: r.pt(5, 18))
+        p.addQuadCurve(to: r.pt(7, 16), control: r.pt(5, 16))
+        p.addLine(to: r.pt(18, 16))
+        p.move(to: r.pt(11.5, 6.5)); p.addLine(to: r.pt(11.5, 12.5))
+        p.move(to: r.pt(9, 8.8)); p.addLine(to: r.pt(14, 8.8))
+        return p
+    }
+}
+
 private struct Person: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
@@ -99,5 +119,14 @@ struct PersonIcon: View {
 
     var body: some View {
         Glyph(shape: Person(), color: color, lineWidth: 1.8)
+    }
+}
+
+struct BibleIcon: View {
+    let color: Color
+    var lineWidth: CGFloat = 1.8
+
+    var body: some View {
+        Glyph(shape: BibleBook(), color: color, lineWidth: lineWidth)
     }
 }

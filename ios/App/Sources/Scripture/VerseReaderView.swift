@@ -19,6 +19,8 @@ struct VerseReaderView: View {
     let source: ReaderSource
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(SyncService.self) private var sync
     @Environment(\.colorScheme) private var colorScheme
     @State private var settings = ReaderSettings.load()
     @State private var passage = Passage.loading
@@ -26,6 +28,10 @@ struct VerseReaderView: View {
     @State private var showsSettings = false
     @State private var citation: CitationSelection?
     @State private var contextChapter: String?
+    /// The page on screen, by its index in the card sequence.
+    @State private var visiblePage: Int?
+    /// Family reading: the end page was reached and the chapter saved (TKL-1220).
+    @State private var savedFamilyReading = false
     #if DEBUG
     private var fixtureStart: Int?
     #endif
@@ -34,12 +40,7 @@ struct VerseReaderView: View {
         self.source = source
     }
 
-    private var osis: String {
-        switch source {
-        case let .sermonText(osis, _, _, _, _), let .proofText(_, _, _, _, osis):
-            osis
-        }
-    }
+    private var osis: String { readerPassageOsis(for: source) }
 
     private var passageReference: String { parseOsisBibleReference(osis) }
     private var headerTitle: String { readerHeaderTitle(for: source) }
@@ -81,8 +82,19 @@ struct VerseReaderView: View {
                         ForEach(pages(verses), id: \.offset) { index, card in
                             readerPage(card, index: index, verseCount: verses.count, top: top, bottom: bottom)
                         }
+                        .onAppear {
+                            // Opened straight onto the end page (a launch-arg fixture).
+                            if pages(verses).first?.element == .end { reachedEnd() }
+                        }
                     }
                 }
+                .scrollTargetLayout()
+            }
+            .scrollPosition(id: $visiblePage)
+            .onChange(of: visiblePage) { _, page in
+                guard case let .verses(verses) = passage, let page,
+                      pages(verses).first(where: { $0.offset == page })?.element == .end else { return }
+                reachedEnd()
             }
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.paging)
@@ -193,7 +205,7 @@ struct VerseReaderView: View {
     private func readerPage(_ card: ReaderCard, index: Int, verseCount: Int, top: CGFloat, bottom: CGFloat) -> some View {
         switch card {
         case .intro:
-            let palette = palette(isSermon ? .chapel : .sage)
+            let palette = palette(isSermon ? .chapel : isFamilyReading ? .paper : .sage)
             screen(palette, top, bottom) {
                 intro(verseCount: verseCount, palette: palette)
             } footer: {
@@ -230,6 +242,19 @@ struct VerseReaderView: View {
                 end(palette: palette, onChapelCard: paletteIndex == 3)
             } footer: { copyright(palette: palette) }
         }
+    }
+
+    /// Family reading counts as read once the end page is on screen: saved at
+    /// once, no spinner. Closing earlier saves nothing (TKL-1220).
+    private func reachedEnd() {
+        guard case let .familyReading(chapter) = source, !savedFamilyReading else { return }
+        savedFamilyReading = true
+        try? sync.progressStore(in: modelContext).finishFamilyReading(chapter: chapter)
+    }
+
+    private var isFamilyReading: Bool {
+        if case .familyReading = source { return true }
+        return false
     }
 
     private var isSermon: Bool {
@@ -295,6 +320,15 @@ struct VerseReaderView: View {
                     .font(.ccUI(14))
                     .foregroundStyle(palette.secondary)
                     .frame(maxWidth: 280)
+            case let .familyReading(chapter):
+                kicker("Family reading", palette: palette)
+                Text(familyReadingChapterName(chapter))
+                    .chapelReading(size: 30, lineHeight: 1.25)
+                    .padding(.top, 4)
+                Text("\(verseCount) \(verseCount == 1 ? "verse" : "verses"). Read it aloud together, then swipe up.")
+                    .font(.ccUI(14))
+                    .foregroundStyle(palette.secondary)
+                    .frame(maxWidth: 270)
             }
         }
     }
@@ -408,6 +442,16 @@ struct VerseReaderView: View {
                     .foregroundStyle(palette.secondary)
                     .frame(maxWidth: 280)
                 primaryButton("Back to Q. \(number)", onChapelCard: onChapelCard) { dismiss() }
+                    .padding(.top, 14)
+            case let .familyReading(chapter):
+                kicker("Family reading", palette: palette)
+                Text("That’s \(familyReadingChapterName(chapter)).")
+                    .chapelReading(size: 30, lineHeight: 1.25)
+                    .padding(.top, 4)
+                Text("Tomorrow: \(familyReadingChapterName(familyReadingNextChapter(after: chapter))).")
+                    .font(.ccUI(14))
+                    .foregroundStyle(palette.secondary)
+                primaryButton("Done for today", onChapelCard: onChapelCard) { dismiss() }
                     .padding(.top, 14)
             }
         }

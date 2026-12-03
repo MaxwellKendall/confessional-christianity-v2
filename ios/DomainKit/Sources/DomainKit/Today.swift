@@ -84,15 +84,19 @@ public struct TodayInput: Equatable, Sendable {
     public var sermonDay: TodaySermonDay?
     /// It's Sunday and this Sunday's notes aren't captured yet.
     public var sundayCaptureDue: Bool
+    /// The family Bible reading row (TKL-1220): always the last of "Also today".
+    public var familyReading: FamilyReadingRow?
 
     public init(
         children: [TodayChild], activeChildId: UUID?,
-        sermonDay: TodaySermonDay? = nil, sundayCaptureDue: Bool = false
+        sermonDay: TodaySermonDay? = nil, sundayCaptureDue: Bool = false,
+        familyReading: FamilyReadingRow? = nil
     ) {
         self.children = children
         self.activeChildId = activeChildId
         self.sermonDay = sermonDay
         self.sundayCaptureDue = sundayCaptureDue
+        self.familyReading = familyReading
     }
 }
 
@@ -100,6 +104,7 @@ public enum TodayItem: Equatable, Sendable {
     case catechism(TodayChild)
     case sermonDay(TodaySermonDay)
     case captureSunday
+    case familyReading(FamilyReadingRow)
 }
 
 public enum TodayPlan: Equatable, Sendable {
@@ -150,7 +155,18 @@ public func catechismPracticeLine(lastPractisedAt: Date?, now: Date = Date(), ca
     }
 }
 
+/// A new guest's empty state stays the two pillars (the view adds the Bible
+/// row under them); otherwise the Bible row closes "Also today" (TKL-1220).
 public func planToday(_ input: TodayInput) -> TodayPlan {
+    switch planTodayWithoutReading(input) {
+    case .empty:
+        return .empty
+    case let .plan(primary, also):
+        return .plan(primary: primary, also: also + (input.familyReading.map { [.familyReading($0)] } ?? []))
+    }
+}
+
+private func planTodayWithoutReading(_ input: TodayInput) -> TodayPlan {
     let children = activeChildFirst(input.children, activeChildId: input.activeChildId)
 
     if input.sundayCaptureDue {

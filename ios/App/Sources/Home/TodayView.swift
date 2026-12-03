@@ -11,6 +11,10 @@
 //
 // A long press on a child (the hero or their row) offers Edit, the same sheet
 // as Settings → Children → Edit; a tap still starts the session (TKL-1214).
+//
+// The last row of "Also today" (or a single row under the pillars on the
+// empty Today) is the family's Bible reading: their next chapter, opening the
+// verse reader on it (TKL-1220, approved design TKL-1219).
 import SwiftUI
 import SwiftData
 import DomainKit
@@ -29,6 +33,7 @@ struct TodayView: View {
     @Query private var observedSettings: [ProgressSettings]
     @Query private var observedNotes: [LordsDayNote]
     @Query private var observedCards: [NoteCard]
+    @Query private var observedReading: [FamilyReadingState]
     @Environment(\.scenePhase) private var scenePhase
     /// Bumped when the day may have changed, so the sermon card follows the calendar.
     @State private var clockTick = 0
@@ -40,6 +45,30 @@ struct TodayView: View {
 
     private var store: LocalProgressStore { sync.progressStore(in: modelContext) }
 
+    private var familyReading: FamilyReadingRow {
+        #if DEBUG
+        if let fixture = Self.familyReadingFixture { return fixture }
+        #endif
+        let place = store.familyReading()
+        return familyReadingRow(
+            lastChapter: place?.lastChapter, lastDay: place?.lastDay, today: familyReadingDay(Date())
+        )
+    }
+
+    #if DEBUG
+    /// `-FamilyReadingFixture first|mid|done`: the Bible row in that state
+    /// (prototype: nothing read; Genesis 2 read yesterday; Genesis 3 read today).
+    private static var familyReadingFixture: FamilyReadingRow? {
+        let today = familyReadingDay(Date())
+        switch UserDefaults.standard.string(forKey: "FamilyReadingFixture") {
+        case "first": return familyReadingRow(lastChapter: nil, lastDay: nil, today: today)
+        case "mid": return familyReadingRow(lastChapter: "Gen.2", lastDay: "2000-01-01", today: today)
+        case "done": return familyReadingRow(lastChapter: "Gen.3", lastDay: today, today: today)
+        default: return nil
+        }
+    }
+    #endif
+
     private var plan: TodayPlan {
         let memory = LordsDayStackMemory(
             stored: UserDefaults.standard.dictionary(forKey: LordsDayTabView.memoryKey) as? [String: Int] ?? [:]
@@ -47,7 +76,8 @@ struct TodayView: View {
         let sermon = LordsDayStore(context: modelContext).todaySermon(stackMemory: memory)
         return planToday(TodayInput(
             children: store.todayChildren(), activeChildId: store.activeChildId,
-            sermonDay: sermon.day, sundayCaptureDue: sermon.sundayCaptureDue
+            sermonDay: sermon.day, sundayCaptureDue: sermon.sundayCaptureDue,
+            familyReading: familyReading
         ))
     }
 
@@ -57,6 +87,7 @@ struct TodayView: View {
         let _ = observedSettings.first?.activeChildId
         let _ = observedNotes.map(\.updatedAt)
         let _ = observedCards.map(\.updatedAt)
+        let _ = observedReading.map(\.updatedAt)
         let _ = clockTick
         NavigationStack(path: $path) {
             ScrollView {
@@ -112,6 +143,13 @@ struct TodayView: View {
             case "addChild": showsAddChild = true
             default: break
             }
+        }
+        // `-FamilyReadingOpen YES` taps the Bible row: the reader on the
+        // family's next chapter (with `-ProofTextReaderCard verse|end`, at that card).
+        .task {
+            guard UserDefaults.standard.bool(forKey: "FamilyReadingOpen") else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            path.append(ScriptureRoute.reader(.familyReading(chapterOsis: familyReading.chapterToOpen)))
         }
         // `-TodayEditChild <name>` opens that child's Edit, as choosing Edit in
         // the long-press menu on their row does (TKL-1214). It waits a moment
@@ -192,6 +230,7 @@ struct TodayView: View {
                 text: "Photograph your notes after church. The app turns them into a card for each day of the week.",
                 action: "Photograph Sunday’s notes →"
             ) { startCapture() }
+            TodayList(items: [.familyReading(familyReading)], row: row)
         }
     }
 
@@ -232,6 +271,8 @@ struct TodayView: View {
                 detail: LordsDayStore(context: modelContext).lastSundayLine(),
                 button: "Photograph notes"
             ) { startCapture() }
+        case .familyReading:
+            EmptyView() // only ever a row
         }
     }
 
@@ -269,6 +310,19 @@ struct TodayView: View {
                 }
             }
             .buttonStyle(.plain)
+        case .familyReading(let reading):
+            Button {
+                path.append(ScriptureRoute.reader(.familyReading(chapterOsis: reading.chapterToOpen)))
+            } label: {
+                ChapelListRow(title: reading.title, detail: reading.detail, done: reading.done) {
+                    BibleIcon(color: .ccInk2).frame(width: 17, height: 17)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(reading.done
+                ? "\(reading.title) read today. Open \(familyReadingChapterName(reading.chapterToOpen))"
+                : "\(reading.title). \(reading.detail)")
+            .accessibilityIdentifier("today.familyReading")
         }
     }
 

@@ -39,6 +39,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
   was last on, not a card per weekday, TKL-941; Today's Settings and Add a child pairs: `-SeedChildren "Samuel:9,Thomas:4" -OpenSheet settings|addChild`
   against `render.sh settings-full-<theme>` / `addchild-full-<theme>`), `-EsvOffline YES` (reader,
   verse cards and the cards generator act offline), `-LordsDayCardsEndpoint <url>` (DEBUG-only override for `LiveCardsGenerator`, e.g. a local dev server; Release always hits the hosted endpoint), and
+  `-FamilyReadingFixture first|mid|done` (Today's Bible row: nothing read, Genesis 2 read before today, Genesis 3 read today; TKL-1220; the stored place is DomainKit `FamilyReadingState`, synced as the account's one `family_reading` row) and `-FamilyReadingOpen YES` (taps that row: the reader on the next chapter; add `-ProofTextReaderCard verse|end`, and reaching the end page saves the chapter),
   `-SkipNotificationOffer YES` (always pass it: an unanswered notification prompt survives reinstalls until the simulator reboots),
   `-OpenReminders YES` (with `-OpenSheet settings`, opens Reminders), plus
   `-ReminderFixture full|first|off|denied|nonotes|loading|error` (sample settings and scheduling states, without changing saved reminder choices or pending requests),
@@ -73,11 +74,11 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 ## Test (from the repo root)
 | Suite | Command | Runtime |
 |---|---|---|
-| web unit | `npm test` (vitest, 408 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
+| web unit | `npm test` (vitest, 596 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
-| DomainKit | `cd ios/DomainKit && swift test` (583 tests: 411 Swift Testing + 172 XCTest) | ~15 s |
+| DomainKit | `cd ios/DomainKit && swift test` (627 tests: 450 Swift Testing + 177 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd build` | 15+ min cold (AWS SDK), ~1 min warm |
-| infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 99 tests) | ~6 s |
+| infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 109 tests) | ~6 s |
 | iOS UI (loop events) | `cd ios/App && xcodegen generate && xcodebuild test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd -only-testing:ConfessionalChristianityUITests` (not a Verify check; sends real events) | ~3 min |
 
 ### Lord's Day loop analytics (TKL-947)
