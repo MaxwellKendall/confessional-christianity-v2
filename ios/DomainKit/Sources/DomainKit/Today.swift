@@ -124,6 +124,19 @@ public func orderCatechismCards(_ children: [TodayChild], activeChildId: UUID?) 
     return ordered.filter(\.isDue) + ordered.filter { !$0.isDue }
 }
 
+/// The Catechism tab's card to show after its children change (TKL-1214).
+/// A card still there stays; when the shown child is gone (removed from their
+/// card's Edit), the next child's card, or the one before when they were the
+/// last, or nil (the empty state) when no child is left. A visible id that was
+/// never a child's (the Add card) is kept; with nothing shown, the first card.
+public func catechismCardToShow(visible: UUID?, before: [UUID], after: [UUID]) -> UUID? {
+    guard let visible else { return after.first }
+    if after.contains(visible) { return visible }
+    guard let gone = before.firstIndex(of: visible) else { return visible }
+    if let next = before[(gone + 1)...].first(where: after.contains) { return next }
+    return before[..<gone].last(where: after.contains)
+}
+
 /// The line under a child's name on their card.
 public func catechismPracticeLine(lastPractisedAt: Date?, now: Date = Date(), calendar: Calendar = .current) -> String {
     guard let last = lastPractisedAt else { return "Not started yet" }

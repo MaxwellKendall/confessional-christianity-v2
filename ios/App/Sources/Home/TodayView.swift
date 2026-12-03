@@ -8,6 +8,9 @@
 // or on a Sunday with no notes yet, "photograph your notes", which opens the
 // camera (TKL-860) on the Lord's Day tab. The prototype's
 // "Share this week's line" strip is not built yet.
+//
+// A long press on a child (the hero or their row) offers Edit, the same sheet
+// as Settings → Children → Edit; a tap still starts the session (TKL-1214).
 import SwiftUI
 import SwiftData
 import DomainKit
@@ -33,6 +36,7 @@ struct TodayView: View {
     @State private var showsSettings = false
     @State private var showsAddChild = false
     @State private var showsSessionError = false
+    @State private var editingChild: EditingChild?
 
     private var store: LocalProgressStore { sync.progressStore(in: modelContext) }
 
@@ -91,6 +95,7 @@ struct TodayView: View {
         .tint(.ccInk)
         .sheet(isPresented: $showsSettings) { SettingsView() }
         .sheet(isPresented: $showsAddChild) { AddChildView() }
+        .sheet(item: $editingChild) { EditChildView(childId: $0.id) }
         // Back from the Lord's Day tab, its stack may sit on another card.
         .onAppear { clockTick += 1 }
         .onChange(of: scenePhase) { _, phase in
@@ -106,6 +111,16 @@ struct TodayView: View {
             case "settings": showsSettings = true
             case "addChild": showsAddChild = true
             default: break
+            }
+        }
+        // `-TodayEditChild <name>` opens that child's Edit, as choosing Edit in
+        // the long-press menu on their row does (TKL-1214). It waits a moment
+        // for `-SeedChildren`, which the root view adds as it appears.
+        .task {
+            guard let name = UserDefaults.standard.string(forKey: "TodayEditChild") else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            if let child = store.todayChildren().first(where: { $0.name == name }) {
+                editingChild = EditingChild(id: child.id)
             }
         }
         #endif
@@ -199,6 +214,8 @@ struct TodayView: View {
                         ? "Keep going at Q. \(child.questionNumber)"
                         : "Begin Q. \(child.questionNumber) with \(child.name)"
             ) { begin(child) }
+            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: ChapelRadius.card, style: .circular))
+            .contextMenu { editMenu(child) }
         case .sermonDay(let day):
             ChapelHeroCard(
                 eyebrow: "From Sunday’s sermon · \(day.countLabel)",
@@ -237,6 +254,7 @@ struct TodayView: View {
                 }
             }
             .buttonStyle(.plain)
+            .contextMenu { editMenu(child) }
         case .sermonDay(let day):
             Button { openTab(.lordsDay) } label: {
                 ChapelListRow(title: day.sermonTitle, detail: "\(day.countLabel) · \(day.kind) · \(day.text)", done: false) {
@@ -252,6 +270,12 @@ struct TodayView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    /// The long-press menu on a child: Edit, and nothing else (TKL-1214).
+    private func editMenu(_ child: TodayChild) -> some View {
+        Button("Edit \(child.name)") { editingChild = EditingChild(id: child.id) }
+            .accessibilityIdentifier("today.editChild")
     }
 
     private var sermonIcon: some View {

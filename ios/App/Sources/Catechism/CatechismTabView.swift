@@ -3,6 +3,7 @@
 // gilt progress ring and one action into that child's session; a dashed
 // "Add a child" card at the end; then quiet links to jump to a question and
 // to the Library. With no children it asks for a first child, nothing else.
+// The child's name on their card opens the same Edit as Settings (TKL-1214).
 // DomainKit's orderCatechismCards orders the cards (the child still due
 // leads). Check its look with ios/scripts/prototype-shots (catechism-*).
 import SwiftUI
@@ -24,6 +25,7 @@ struct CatechismTabView: View {
     @State private var showsAddChild = false
     @State private var showsSessionError = false
     @State private var visibleCard: UUID?
+    @State private var editingChild: EditingChild?
 
     private static let addCardId = UUID()
 
@@ -66,6 +68,7 @@ struct CatechismTabView: View {
         }
         .tint(.ccInk)
         .sheet(isPresented: $showsAddChild) { AddChildView() }
+        .sheet(item: $editingChild) { EditChildView(childId: $0.id) }
         .alert("Couldn’t start practice", isPresented: $showsSessionError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -87,7 +90,13 @@ struct CatechismTabView: View {
             }
         }
         // Back from a session, the child now due is at the front: show it.
-        .onChange(of: cards.first?.id) { _, first in visibleCard = first }
+        // Otherwise a card that is gone (its child removed from their Edit)
+        // gives way to the next child's, or the empty state (TKL-1214).
+        .onChange(of: cards.map(\.id)) { before, after in
+            visibleCard = before.first != after.first
+                ? after.first
+                : catechismCardToShow(visible: visibleCard, before: before, after: after)
+        }
         #if DEBUG
         // Screenshot hooks (TKL-1117), with `-StartTab catechism`: `-OpenLibrary YES`
         // pushes the Library, `-OpenLibraryDocument <slug>` that document's contents,
@@ -98,6 +107,15 @@ struct CatechismTabView: View {
             if let slug = defaults.string(forKey: "OpenLibraryDocument") { path.append(LibraryRoute.document(slug: slug)) }
             if let raw = defaults.string(forKey: "CatechismCard"), let n = Int(raw), cards.indices.contains(n) {
                 visibleCard = cards[n].id
+            }
+            // `-CatechismEditChild <name>` swipes to that child's card and opens
+            // its Edit, as tapping the name on the card does (TKL-1214).
+            // It waits a moment for `-SeedChildren`, added as the root appears.
+            if let name = defaults.string(forKey: "CatechismEditChild") {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let child = cards.first(where: { $0.name == name }) else { return }
+                visibleCard = child.id
+                editingChild = EditingChild(id: child.id)
             }
         }
         #endif
@@ -165,7 +183,9 @@ struct CatechismTabView: View {
         ScrollView(.horizontal) {
             HStack(spacing: ChapelSpace.m) {
                 ForEach(cards) { child in
-                    ChildCard(child: child) { begin(child) }
+                    ChildCard(child: child) { begin(child) } onEdit: {
+                        editingChild = EditingChild(id: child.id)
+                    }
                         .id(child.id)
                 }
                 AddChildCard { showsAddChild = true }
@@ -237,6 +257,8 @@ struct CatechismTabView: View {
 private struct ChildCard: View {
     let child: TodayChild
     let action: () -> Void
+    /// Opens this child's Edit (TKL-1214); the session button keeps `action`.
+    let onEdit: () -> Void
 
     private var progress: Double { Double(child.learned) / Double(max(child.totalQuestions, 1)) }
 
@@ -244,9 +266,21 @@ private struct ChildCard: View {
         VStack(alignment: .leading, spacing: ChapelSpace.m) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(child.name)
-                        .font(.ccH2)
-                        .foregroundStyle(.ccInk)
+                    Button(action: onEdit) {
+                        HStack(alignment: .firstTextBaseline, spacing: ChapelSpace.s) {
+                            Text(child.name)
+                                .font(.ccH2)
+                                .foregroundStyle(.ccInk)
+                            Text("Edit")
+                                .font(.ccUI(13))
+                                .foregroundStyle(.ccInk3)
+                        }
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Edit \(child.name)")
+                    .accessibilityIdentifier("catechism.editChild")
                     Text(catechismPracticeLine(lastPractisedAt: child.lastPractisedAt))
                         .font(.ccUI(13))
                         .foregroundStyle(.ccInk2)
