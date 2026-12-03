@@ -2,7 +2,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 import { studioAuthConfigFromEnv, verifyStudioAccessToken } from '@/lib/lordsDay/auth';
-import { cardsModel } from '@/lib/lordsDay/gemini';
+import { cardsModel, cardsThinkingLevel } from '@/lib/lordsDay/gemini';
 import { handleCardsRequest } from '@/lib/lordsDay/handler';
 import { createRateLimiter } from '@/lib/lordsDay/rateLimit';
 import { createPageReplayCache, DEFAULT_REPLAY_TTL_MS } from '@/lib/lordsDay/replayCache';
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
   return handleCardsRequest(request, {
     geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
     model: cardsModel(),
+    thinkingLevel: cardsThinkingLevel(),
     verifyAccessToken: studioAuth
       ? async (token) => {
           const { sub } = await verifyStudioAccessToken(token, studioAuth);

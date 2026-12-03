@@ -24,6 +24,8 @@ struct ReviewView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AuthService.self) private var auth
     @State private var current: String?
+    /// When the last page finished (or drafting began): the drafting bar's own clock (TKL-1227).
+    @State private var paceStart = Date()
     @State private var detailsSheet: DetailsSheetRequest?
     @State private var editingCardId: String?
     @State private var editKind: CardKind = .keyPoint
@@ -62,6 +64,7 @@ struct ReviewView: View {
             }
             if review.isDrafting {
                 draftingBar
+                    .onChange(of: review.readPages.count + review.failedPages.count, initial: true) { paceStart = .now }
             }
             pager
             dots
@@ -292,21 +295,29 @@ struct ReviewView: View {
             Text("\(where_)\(so). You can close this; they keep coming.")
                 .font(.ccUI(13))
                 .foregroundStyle(.ccInk2)
-            if let thought = review.latestThought {
-                // the model's own headline for what it is doing (TKL-1148, as batch import, TKL-1098)
-                Text(thought)
-                    .font(.ccUI(13).italic())
-                    .foregroundStyle(.ccInk3)
-                    .lineLimit(2)
-                    .id(thought)
-                    .transition(.opacity)
-                    .accessibilityIdentifier("review.thought")
+            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                // the server is quiet while a page is read, so the line and bar keep their own clock (TKL-1227)
+                let elapsed = context.date.timeIntervalSince(paceStart)
+                let done = review.readPages.count + review.failedPages.count
+                let paced = ReadingPace.progress(done: done, inFlight: review.pageCount - done,
+                                                 total: review.pageCount, elapsed: elapsed)
+                // the model's own headline when it sends one (TKL-1148, TKL-1098), else the reading step
+                let line = review.latestThought ?? ReadingPace.step(elapsed: elapsed)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(line)
+                        .font(.ccUI(13).italic())
+                        .foregroundStyle(.ccInk3)
+                        .lineLimit(2)
+                        .id(line)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("review.thought")
+                    ProgressLine(value: paced)
+                        .accessibilityLabel("Reading your notes")
+                        .accessibilityValue("\(Int(paced * 100)) percent")
+                }
+                .animation(.easeInOut(duration: 0.25), value: line)
             }
-            ProgressLine(value: review.progress)
-                .accessibilityLabel("Reading your notes")
-                .accessibilityValue("\(Int(review.progress * 100)) percent")
         }
-        .animation(.easeInOut(duration: 0.25), value: review.latestThought)
         .padding(.horizontal, ChapelSpace.gutter)
         .padding(.top, 4)
         .padding(.bottom, 4)
@@ -1056,9 +1067,9 @@ struct LordsDayReviewFixture: View {
                 : scene == "empty"
                 ? FixtureCardsGenerator(delay: .milliseconds(150), pages: [[]], pageText: ["(blank page)"])
                 : onePageFilling
-                ? FixtureCardsGenerator(stopsAfter: 0, delay: .seconds(6), thoughts: BatchFixtureGenerator.thoughts)
+                ? FixtureCardsGenerator(stopsAfter: 0, delay: .seconds(6))
                 : scene == "filling"
-                ? FixtureCardsGenerator(stopsAfter: 2, delay: .milliseconds(300), thoughts: BatchFixtureGenerator.thoughts)
+                ? FixtureCardsGenerator(stopsAfter: 2, delay: .milliseconds(300))
                 : FixtureCardsGenerator(delay: .milliseconds(150))
             model = ReviewModel.session(for: note, context: context, storeProvider: storeProvider, generator: generator, root: root)
         }

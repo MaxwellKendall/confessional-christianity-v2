@@ -25,6 +25,10 @@ final class BatchImportModel {
     /// What the model says it is doing while it reads (TKL-1098): the newest thought summary of
     /// the chunk being read, so a 15-second read shows its progress instead of a bare bar.
     private(set) var thought: String?
+    /// The chunk being read and when it started, so the screen moves while the server is quiet
+    /// (low thinking sends no thoughts; TKL-1227, `ReadingPace`).
+    private(set) var readingChunkSize = 0
+    private(set) var readingChunkStartedAt = Date()
     private(set) var saveFailed = false
     /// The notes made from the groups, in order.
     private(set) var noteIds: [UUID] = []
@@ -107,8 +111,10 @@ final class BatchImportModel {
         step = .reading
         task = Task { [weak self] in
             guard let self else { return }
-            defer { self.thought = nil }
+            defer { self.thought = nil; self.readingChunkSize = 0 }
             for chunk in self.draft.pendingChunks {
+                self.readingChunkSize = chunk.count
+                self.readingChunkStartedAt = .now
                 do {
                     var reader = BatchChunkReader(chunk: chunk)
                     for try await event in self.generator.draft(try self.draft.request(for: chunk)) {

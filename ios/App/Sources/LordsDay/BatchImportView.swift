@@ -195,25 +195,31 @@ struct BatchImportView: View {
                         .foregroundStyle(.ccDanger)
                 }
                 if model.step == .reading {
+                    TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    let elapsed = context.date.timeIntervalSince(model.readingChunkStartedAt)
+                    // the server is quiet while a page is read, so the bar and line keep their own clock (TKL-1227)
+                    let paced = ReadingPace.progress(done: model.readCount, inFlight: model.readingChunkSize,
+                                                     total: model.pages.count, elapsed: elapsed)
+                    let line = model.thought ?? ReadingPace.step(elapsed: elapsed)
                     VStack(alignment: .leading, spacing: 6) {
-                        ProgressView(value: Double(model.readCount), total: Double(max(model.pages.count, 1)))
+                        ProgressView(value: paced)
                             .tint(.ccGilt)
+                            .animation(.easeOut(duration: 0.5), value: paced)
                         Text("Reading your notes · \(model.readCount) of \(model.pages.count) pages")
                             .font(.ccUI(13))
                             .foregroundStyle(.ccInk2)
-                        if let thought = model.thought {
-                            // the model's own headline for what it is doing (TKL-1098)
-                            Text(thought)
-                                .font(.ccUI(13).italic())
-                                .foregroundStyle(.ccInk3)
-                                .lineLimit(2)
-                                .id(thought)
-                                .transition(.opacity)
-                                .accessibilityIdentifier("batch.thought")
-                        }
+                        // the model's own headline when it sends one (TKL-1098), else the reading step
+                        Text(line)
+                            .font(.ccUI(13).italic())
+                            .foregroundStyle(.ccInk3)
+                            .lineLimit(2)
+                            .id(line)
+                            .transition(.opacity)
+                            .accessibilityIdentifier("batch.thought")
                     }
-                    .animation(.easeInOut(duration: 0.25), value: model.thought)
+                    .animation(.easeInOut(duration: 0.25), value: line)
                     .accessibilityIdentifier("batch.reading")
+                    }
                 }
             }
             .padding(20)
@@ -793,8 +799,6 @@ final class BatchFixtureGenerator: CardsGenerator, @unchecked Sendable {
         self.pageDelay = pageDelay
     }
 
-    /// What the model "thinks" while reading each page, as thought events (TKL-1098).
-    static let thoughts = ["Reading the heading", "Finding the main points", "Checking the verse references"]
 
     /// What each of the seven pages names.
     static let sermons: [SermonDetails?] = [
@@ -826,10 +830,8 @@ final class BatchFixtureGenerator: CardsGenerator, @unchecked Sendable {
             let task = Task {
                 continuation.yield(.started(pages: count))
                 for i in 0..<count {
-                    for thought in Self.thoughts {
-                        continuation.yield(.thought(i, thought))
-                        try? await Task.sleep(for: self.pageDelay / Self.thoughts.count)
-                    }
+                    // no thought events: low thinking sends none (TKL-1227), so the screen shows its reading steps
+                    try? await Task.sleep(for: self.pageDelay)
                     let page = start + i
                     if page == self.failsPage {
                         continuation.yield(.pageFailed(i))

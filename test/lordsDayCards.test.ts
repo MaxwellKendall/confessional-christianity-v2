@@ -319,6 +319,17 @@ describe('draftPage with thoughts (TKL-1098)', () => {
     expect(result.costUsd).toBeCloseTo((1000 * 1.5 + 400 * 7.5) / 1_000_000, 9);
   });
 
+  test('asks for a thinking level when one is given, and leaves it to the model otherwise', async () => {
+    const fetchImpl = vi.fn(async () => sseReply(thoughtChunks));
+    await draftPage(
+      image,
+      {},
+      { apiKey: 'k', model: 'm', fetchImpl: fetchImpl as unknown as typeof fetch, thinkingLevel: 'low', onThought: () => {} },
+    );
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).generationConfig.thinkingConfig).toEqual({ includeThoughts: true, thinkingLevel: 'low' });
+  });
+
   test('every split point of the stream gives the same result', async () => {
     const full = thoughtChunks.map((c) => `data: ${JSON.stringify(c)}\r\n\r\n`).join('');
     for (let cut = 1; cut < full.length; cut += 37) {

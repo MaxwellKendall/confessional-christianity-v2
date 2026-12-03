@@ -19,6 +19,17 @@ export const GEMINI_CARDS_OUTPUT_PER_1M = 7.5;
 
 export const cardsModel = (): string => process.env.GEMINI_CARDS_MODEL?.trim() || GEMINI_CARDS_MODEL_DEFAULT;
 
+// Low thinking (TKL-1227, eval 2026-12-03, 15 cases): 14/15 pass as with the model's default
+// thinking, first card at a median 12.8 s against 23.0 s, $0.0058 per photo against $0.0178. It
+// sends no thought lines, so the app shows its own reading steps. gemini-3.8-flash refuses `minimal`.
+export const GEMINI_CARDS_THINKING_DEFAULT = 'low';
+
+/** Gemini `thinkingLevel` for drafting; `GEMINI_CARDS_THINKING=default` leaves it to the model. */
+export const cardsThinkingLevel = (): string | undefined => {
+  const level = process.env.GEMINI_CARDS_THINKING?.trim() || GEMINI_CARDS_THINKING_DEFAULT;
+  return level === 'default' ? undefined : level;
+};
+
 export interface GeminiUsage {
   promptTokenCount?: number;
   candidatesTokenCount?: number;
@@ -59,6 +70,8 @@ export interface DraftPageOptions {
   retries?: number;
   retryDelayMs?: number;
   timeoutMs?: number;
+  /** Gemini `thinkingLevel`; unset leaves the model's default. Thinking bills as output and delays the first thought. */
+  thinkingLevel?: string;
   /**
    * Called with each thought summary's headline as the model reads (TKL-1098). Setting it
    * streams the call (`streamGenerateContent`, SSE) with thought summaries on; a callback that
@@ -126,12 +139,13 @@ const sleep = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : 
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 
 export const draftPage = async (input: PageInput, meta: SermonMeta, options: DraftPageOptions): Promise<DraftPageResult> => {
-  const { apiKey, model, fetchImpl = fetch, retries = 2, retryDelayMs = 500, timeoutMs = 50_000, onThought } = options;
+  const { apiKey, model, fetchImpl = fetch, retries = 2, retryDelayMs = 500, timeoutMs = 50_000, thinkingLevel, onThought } = options;
   const parts: Record<string, unknown>[] = [];
   if (input.kind === 'image') parts.push({ inlineData: { mimeType: input.mimeType, data: input.data } });
   parts.push({ text: promptFor(input, meta) });
   const generationConfig: Record<string, unknown> = { responseMimeType: 'application/json', responseJsonSchema: GENERATION_SCHEMA };
-  if (onThought) generationConfig.thinkingConfig = { includeThoughts: true };
+  const thinkingConfig = { ...(onThought ? { includeThoughts: true } : {}), ...(thinkingLevel ? { thinkingLevel } : {}) };
+  if (Object.keys(thinkingConfig).length) generationConfig.thinkingConfig = thinkingConfig;
   const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig });
   const method = onThought ? 'streamGenerateContent?alt=sse' : 'generateContent';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${method}`;

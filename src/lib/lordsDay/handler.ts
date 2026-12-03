@@ -36,6 +36,8 @@ import { pageReplayKey, type CachedPage, type CachedPageCard, type PageReplayCac
 export interface CardsDeps {
   geminiApiKey?: string;
   model: string;
+  /** Gemini thinking level for every page; unset leaves the model's default. */
+  thinkingLevel?: string;
   /** null: Cognito isn't configured on this deployment */
   verifyAccessToken: ((token: string) => Promise<{ sub: string }>) | null;
   limiter: RateLimiter;
@@ -171,7 +173,7 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
   if (parsed instanceof Response) return parsed;
 
   const { pages, passage, title, preacher, replayOnlyPages, expectedGenerationIds } = parsed;
-  const { geminiApiKey, model, replayCache, fetchImpl, retryDelayMs } = deps;
+  const { geminiApiKey, model, thinkingLevel, replayCache, fetchImpl, retryDelayMs } = deps;
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -198,7 +200,7 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
               const result = await draftPage(
                 input,
                 { passage, title },
-                { apiKey: geminiApiKey, model, fetchImpl, retryDelayMs, onThought: (text) => send({ type: 'thought', page, text }) },
+                { apiKey: geminiApiKey, model, thinkingLevel, fetchImpl, retryDelayMs, onThought: (text) => send({ type: 'thought', page, text }) },
               );
               const { cards: validated, rejected: pageRejected } = validateGeneratedCards(result.rawCards, {
                 sourceText: result.extractedText,
