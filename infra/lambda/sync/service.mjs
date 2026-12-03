@@ -10,8 +10,13 @@ const fields = new Map([
   ["catechism_milestones", ["catechism_slug", "question", "state", "introduced_at", "review_count"]],
   ["lords_day_notes", ["service_date", "passage_ref", "sermon_title", "preacher", "church", "extracted_text", "created_at"]],
   ["note_cards", ["kind", "body", "verse_ref", "attribution", "palette", "position", "edited_by_user", "created_at"]],
+  ["family_reading", ["last_chapter", "last_day"]],
 ]);
 const noteTables = new Set(["lords_day_notes", "note_cards"]);
+// TKL-1220: rows that belong to the account itself (no child, no note). The owner is stored
+// beside the record and indexed as account#<sub>/owned_record#<table>#<id> for account deletion.
+const accountTables = new Set(["family_reading"]);
+const chapterPattern = /^[1-3]?[A-Z][a-z]{1,5}\.[1-9][0-9]{0,2}$/;
 const cardKinds = new Set(["key_point", "quote", "verse"]);
 const maxPayloadBytes = (table) => (table === "lords_day_notes" ? 65536 : 4096);
 const allowedChangeKeys = ["id", "table", "row_id", "child_id", "note_id", "updated_at", "deleted_at", "payload"];
@@ -58,6 +63,10 @@ function isValidDateOnly(value) {
 }
 
 function validateTablePayload(table, body) {
+  if (table === "family_reading") {
+    return typeof body.last_chapter === "string" && chapterPattern.test(body.last_chapter) &&
+      isValidDateOnly(body.last_day);
+  }
   if (table === "lords_day_notes") {
     if (typeof body.service_date !== "string" ||
         (parseTimestamp(body.service_date) === null && !isValidDateOnly(body.service_date))) {
@@ -99,7 +108,9 @@ function parseChange(change, maxTimestampMs) {
 
   let child_id = null;
   let note_id = null;
-  if (noteTables.has(table)) {
+  if (accountTables.has(table)) {
+    if (change.child_id != null || change.note_id != null) return { reason: "INVALID_INPUT" };
+  } else if (noteTables.has(table)) {
     if (change.child_id != null) return { reason: "INVALID_INPUT" };
     note_id = parseUuid(change.note_id);
     if (!note_id) return { reason: "INVALID_INPUT" };
@@ -197,7 +208,46 @@ async function applyNoteChange(db, subject, record, sleep) {
   return { status: "RETRY", reason: "CONTENTION" };
 }
 
+async function applyAccountChange(db, subject, record, sleep) {
+  const recordKey = pkForRecord(record.table, record.id);
+  const accountKey = pkForUser(subject);
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const [previous, disabled, counter] = await Promise.all([
+      db.get(recordKey, "value"),
+      db.get(accountKey, "disabled"),
+      db.get(accountKey, "sequence"),
+    ]);
+    if (disabled) throw denied();
+    if (previous && previous.owner !== subject) return { status: "REJECTED", reason: "UNAUTHORIZED" };
+    if (previous && previous.record.updated_at >= record.updated_at) {
+      return { status: "ACCEPTED", reason: null };
+    }
+
+    const revision = randomUUID();
+    const next = BigInt(counter?.sequence ?? "0") + 1n;
+    if (next > maxCursor) throw new Error("Sync sequence exhausted");
+    const changes = [
+      write(accountKey, "disabled", undefined),
+      write(recordKey, "value", previous, { version: revision, owner: subject, record }),
+      write(accountKey, "sequence", counter, { sequence: next.toString(), version: revision }),
+      write(accountKey, cursorKey(record.table, next), undefined, {
+        version: revision, recordKey, changeId: next.toString(),
+      }),
+    ];
+    if (!previous) {
+      changes.push(write(accountKey, `owned_record#${record.table}#${record.id}`, undefined, { version: revision }));
+    }
+    if (await db.commit(changes)) return { status: "ACCEPTED", reason: null };
+    await sleep(Math.random() * Math.min(10 * 2 ** attempt, 250));
+  }
+  return { status: "RETRY", reason: "CONTENTION" };
+}
+
 async function applyChange(db, subject, record, sleep) {
+  if (accountTables.has(record.table)) {
+    return applyAccountChange(db, subject, record, sleep);
+  }
   if (noteTables.has(record.table)) {
     return applyNoteChange(db, subject, record, sleep);
   }
@@ -341,6 +391,7 @@ async function pull(db, subject, { table, after = "0", limit = 50 }) {
   if (await db.get(accountKey, "disabled")) throw denied();
 
   const isNoteTable = noteTables.has(table);
+  const isAccountTable = accountTables.has(table);
   const highWater = (await db.get(accountKey, "sequence"))?.sequence ?? "0";
   const end = cursorKey(table, highWater);
   const page = [];
@@ -352,6 +403,9 @@ async function pull(db, subject, { table, after = "0", limit = 50 }) {
     const records = await Promise.all(entries.map(async entry => {
       const row = await db.get(entry.recordKey, "value");
       if (row?.version !== entry.version) return null;
+      if (isAccountTable) {
+        return row.owner === subject ? { ...row.record, change_id: entry.changeId, owned: true } : null;
+      }
       if (isNoteTable) {
         const access = await db.get(pkForNote(entry.noteId), "access");
         return canAccessNote(access, subject) ? { ...row.record, change_id: entry.changeId, owned: true } : null;

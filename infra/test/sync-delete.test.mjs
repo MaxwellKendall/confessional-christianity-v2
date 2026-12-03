@@ -317,6 +317,27 @@ describe("sync account deletion hook (infra/SYNC.md)", () => {
     }
   });
 
+  it("deletes the account's family reading place and leaves another account's alone (TKL-1220)", async () => {
+    const world = createWorld();
+    const mine = "abababab-abab-4bab-8bab-abababababab";
+    const theirs = "abababab-abab-4bab-8bab-abababababac";
+    const row = (id, rowId) => ({
+      id, table: "family_reading", row_id: rowId, updated_at: stamp,
+      payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-27" }),
+    });
+    await expect(world.push(departing, row(op(20), mine))).resolves.toMatchObject([{ status: "ACCEPTED" }]);
+    await expect(world.push(coGuardian, row(op(21), theirs))).resolves.toMatchObject([{ status: "ACCEPTED" }]);
+
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+
+    expect(await world.db.get(`record#family_reading#${mine}`, "value")).toBeUndefined();
+    expect(world.itemsFor(`account#${departing}`).map((i) => i.sk)).toEqual(["disabled"]);
+    expect(await world.db.get(`record#family_reading#${theirs}`, "value")).toBeDefined();
+    await expect(world.pull(coGuardian, "family_reading")).resolves.toMatchObject([{ id: theirs }]);
+    // Idempotent on retry.
+    await expect(world.deleteAccount({ sub: departing, product: "confessional" })).resolves.toEqual({ ok: true, sub: departing });
+  });
+
   it("deletes catalog rows and records even when the container's access item is missing (TKL-1091)", async () => {
     const world = createWorld();
     await seedFullScenario(world);

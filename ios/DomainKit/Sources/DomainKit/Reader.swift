@@ -24,6 +24,16 @@ public enum ReaderSource: Equatable, Hashable, Sendable {
     case sermonText(passageOsis: String, weekday: String, dayIndex: Int, daysInWeek: Int, notesKeyPoint: String?)
     /// A catechism question's proof text.
     case proofText(catechismSlug: String, questionNumber: Int, question: String, answer: String, osis: String)
+    /// A whole chapter of the family's daily Bible reading (TKL-1220).
+    case familyReading(chapterOsis: String)
+}
+
+/// The passage the reader fetches for a source.
+public func readerPassageOsis(for source: ReaderSource) -> String {
+    switch source {
+    case let .sermonText(osis, _, _, _, _), let .proofText(_, _, _, _, osis), let .familyReading(osis):
+        return osis
+    }
 }
 
 public enum ReaderCard: Equatable, Hashable, Sendable {
@@ -218,6 +228,8 @@ public func readerHeaderTitle(for source: ReaderSource) -> String {
         return parseOsisBibleReference(osis)
     case let .proofText(_, number, _, _, _):
         return "Q. \(number) · proof text"
+    case let .familyReading(osis):
+        return familyReadingChapterName(osis)
     }
 }
 

@@ -5,6 +5,7 @@
 //    then strip owner/guardians from child#<id>/access and delete owned#<id>.
 // 3. Retire and purge every owned Lord's Day note and its cards, then strip owner from note#<id>/access
 //    and delete owned_note#<id>.
+// 3b. Delete every account-scoped record (TKL-1220: family_reading) and its owned_record#<table>#<id> entry.
 // 4. Atomically remove departing sub from other owners' child#<id>/access.guardians and delete member#<id>.
 // 5. Purge account#<sub>/change#* references and delete account#<sub>/sequence.
 // TKL-1091: children, notes, memberships and stream batches are worked on CONCURRENCY at a time, and the hook
@@ -176,6 +177,16 @@ async function deleteOwnedNotes(db, accountKey, subject, sleep, checkpoint) {
   });
 }
 
+async function deleteOwnedRecords(db, accountKey, checkpoint) {
+  const owned = await db.queryPrefix(accountKey, "owned_record#");
+  await forEachLimited(owned, CONCURRENCY, async (entry) => {
+    checkpoint();
+    const [, table, id] = entry.sk.split("#");
+    await db.remove(pkForRecord(table, id), "value");
+    await db.remove(accountKey, entry.sk);
+  });
+}
+
 async function removeMemberships(db, accountKey, subject, sleep, checkpoint) {
   const memberships = await db.queryPrefix(accountKey, "member#");
   await forEachLimited(memberships, CONCURRENCY, async (entry) => {
@@ -255,6 +266,8 @@ export function createDeleteHandler(store, { sleep = delay } = {}) {
     await deleteOwnedChildren(db, accountKey, subject, sleep, checkpoint);
     // Step 3: retire and purge owned Lord's Day notes and their cards.
     await deleteOwnedNotes(db, accountKey, subject, sleep, checkpoint);
+    // Step 3b: delete account-scoped records (the family's Bible reading place).
+    await deleteOwnedRecords(db, accountKey, checkpoint);
     // Step 4: remove departing subject from other owners' children atomically with member# entries.
     await removeMemberships(db, accountKey, subject, sleep, checkpoint);
     // Step 5: purge departing subject's change stream and sequence (keep disabled marker).

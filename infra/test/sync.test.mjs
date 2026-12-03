@@ -637,3 +637,62 @@ it("tells each reader whether it owns the child, so only the owner is offered Re
   await expect(pull(owner, "catechism_assignments")).resolves.toMatchObject([{ id: progress, owned: true }]);
   await expect(pull(guardian, "catechism_assignments")).resolves.toMatchObject([{ id: progress, owned: false }]);
 });
+
+// TKL-1220: the family's Bible reading place, one account-scoped row (no child_id, no note_id).
+const readingRow = "abababab-abab-4bab-8bab-abababababab";
+const reading = (fields = {}) => ({
+  id: operation, table: "family_reading", row_id: readingRow, updated_at: stamp,
+  payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-21" }), ...fields,
+});
+
+it("round-trips the account's family reading place with last write wins (TKL-1220)", async () => {
+  const { db, push, pull } = fixture();
+  await expect(push(owner, reading())).resolves.toEqual([accepted()]);
+  await expect(pull(owner, "family_reading")).resolves.toEqual([{
+    table: "family_reading", id: readingRow, child_id: null, note_id: null, updated_at: stamp, deleted_at: null,
+    payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-21" }), change_id: "1", owned: true,
+  }]);
+  await expect(db.get(`account#${owner}`, `owned_record#family_reading#${readingRow}`)).resolves.toBeDefined();
+
+  // A newer write replaces it; a stale or replayed one is acknowledged and ignored.
+  const newer = JSON.stringify({ last_chapter: "Gen.3", last_day: "2026-11-22" });
+  await expect(push(owner, reading({ id: secondOperation, updated_at: later, payload: newer })))
+    .resolves.toEqual([accepted(secondOperation)]);
+  await expect(push(owner, reading({ id: thirdOperation }))).resolves.toEqual([accepted(thirdOperation)]);
+  const rows = await pull(owner, "family_reading");
+  expect(rows.at(-1)).toMatchObject({ payload: newer, updated_at: later, change_id: "2" });
+  await expect(pull(owner, "family_reading", "2")).resolves.toEqual([]);
+});
+
+it("keeps one account's family reading place from every other account (TKL-1220)", async () => {
+  const { push, pull } = fixture();
+  await expect(push(owner, reading())).resolves.toEqual([accepted()]);
+  await expect(push(stranger, reading({ id: secondOperation, updated_at: later })))
+    .resolves.toEqual([rejected("UNAUTHORIZED", secondOperation)]);
+  await expect(pull(stranger, "family_reading")).resolves.toEqual([]);
+  await expect(pull(owner, "family_reading")).resolves.toMatchObject([{ updated_at: stamp }]);
+});
+
+it("validates the family reading row's shape (TKL-1220)", async () => {
+  const { push } = fixture();
+  const bad = [
+    reading({ child_id: child }),
+    reading({ note_id: child }),
+    reading({ payload: JSON.stringify({ last_chapter: "Gen.2" }) }),
+    reading({ payload: JSON.stringify({ last_chapter: "Gen 2", last_day: "2026-11-21" }) }),
+    reading({ payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-13-01" }) }),
+    reading({ payload: JSON.stringify({ last_chapter: "Gen.2", last_day: "2026-11-21", extra: "x" }) }),
+  ];
+  for (const change of bad) {
+    await expect(push(owner, change)).resolves.toEqual([rejected("INVALID_INPUT")]);
+  }
+  await expect(push(owner, reading({ payload: JSON.stringify({ last_chapter: "1John.5", last_day: "2026-11-21" }) })))
+    .resolves.toEqual([accepted()]);
+});
+
+it("blocks the family reading row once the account is disabled (TKL-1220)", async () => {
+  const { db, push, pull } = fixture();
+  await db.commit([{ pk: `account#${owner}`, sk: "disabled", value: { version: "disabled" } }]);
+  await expect(push(owner, reading())).rejects.toThrow("Not authorized");
+  await expect(pull(owner, "family_reading")).rejects.toThrow("Not authorized");
+});

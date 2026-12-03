@@ -124,10 +124,15 @@ public protocol SyncTableAdapter: AnyObject {
     /// more advanced state wins) instead of LWW short-circuiting. Tombstones
     /// (`record.isDeleted`) still follow LWW.
     var mergesLiveRecords: Bool { get }
+    /// When true, a server that refuses to page this table (a sync API
+    /// deployed before the table existed) skips it instead of failing the
+    /// whole pull.
+    var optionalOnServer: Bool { get }
 }
 
 public extension SyncTableAdapter {
     var mergesLiveRecords: Bool { false }
+    var optionalOnServer: Bool { false }
 }
 
 public enum SyncError: Error, Equatable {
@@ -387,8 +392,13 @@ public final class SyncEngine: SyncRunning {
         while true {
             try checkActive()
             let cursor = try cursor(for: adapter.table)
-            let page = try await transport.pull(table: adapter.table, after: cursor, limit: pullPageSize)
-                .sorted { $0.changeId < $1.changeId }
+            let fetched: [SyncRecord]
+            do {
+                fetched = try await transport.pull(table: adapter.table, after: cursor, limit: pullPageSize)
+            } catch AppSyncTransportError.graphQL where adapter.optionalOnServer {
+                return
+            }
+            let page = fetched.sorted { $0.changeId < $1.changeId }
             try checkActive()
             guard let last = page.last else { return }
             try commit {

@@ -228,7 +228,9 @@ public final class AppSyncTransport: SyncTransport {
                     "row_id": rowId,
                     "updated_at": SyncTimestamp.format(change.updatedAt),
                 ]
-                if SyncTable.isNoteTable(change.table) {
+                if SyncTable.isAccountTable(change.table) {
+                    // Neither child_id nor note_id: the row belongs to the account.
+                } else if SyncTable.isNoteTable(change.table) {
                     let noteId = (change.noteId ?? (change.table == SyncTable.lordsDayNotes ? rowId : "")).lowercased()
                     item["note_id"] = noteId
                 } else {
@@ -425,6 +427,18 @@ public enum SyncTable {
     public static let catechismMilestones = "catechism_milestones"
     public static let lordsDayNotes = "lords_day_notes"
     public static let noteCards = "note_cards"
+    /// The account's family Bible reading place (TKL-1220): one row per account.
+    public static let familyReading = "family_reading"
+
+    /// Account-scoped tables carry neither `child_id` nor `note_id`.
+    public static func isAccountTable(_ table: String) -> Bool {
+        table == familyReading
+    }
+
+    /// The account's one `family_reading` row id, the same on every device.
+    public static func familyReadingRowId(subject: String) -> String {
+        SyncUUID.v5("\(familyReading):\(subject.lowercased())")
+    }
 
     public static func isNoteTable(_ table: String) -> Bool {
         table == lordsDayNotes || table == noteCards
@@ -698,7 +712,7 @@ public enum LordsDaySyncAdapters {
 public enum AccountSyncAdapters {
     /// Every synced table in dependency order.
     public static func all(subject: String? = nil) -> [any SyncTableAdapter] {
-        ChildProgressSyncAdapters.all(subject: subject) + LordsDaySyncAdapters.all()
+        ChildProgressSyncAdapters.all(subject: subject) + LordsDaySyncAdapters.all() + [FamilyReadingSyncAdapter()]
     }
 }
 
@@ -1233,6 +1247,8 @@ public struct GuestDataSummary: Equatable, Sendable {
     public let singleTrack: TrackHighlight?
     public let noteCount: Int
     public let cardCount: Int
+    /// The last chapter the family finished, if any (TKL-1220).
+    public let familyReadingChapter: String?
 
     public static let empty = GuestDataSummary(
         childCount: 0, trackCount: 0, milestoneCount: 0, singleTrack: nil, noteCount: 0, cardCount: 0
@@ -1244,7 +1260,8 @@ public struct GuestDataSummary: Equatable, Sendable {
         milestoneCount: Int,
         singleTrack: TrackHighlight? = nil,
         noteCount: Int,
-        cardCount: Int
+        cardCount: Int,
+        familyReadingChapter: String? = nil
     ) {
         self.childCount = childCount
         self.trackCount = trackCount
@@ -1252,10 +1269,11 @@ public struct GuestDataSummary: Equatable, Sendable {
         self.singleTrack = singleTrack
         self.noteCount = noteCount
         self.cardCount = cardCount
+        self.familyReadingChapter = familyReadingChapter
     }
 
     public var hasData: Bool {
-        childCount > 0 || trackCount > 0 || noteCount > 0 || cardCount > 0
+        childCount > 0 || trackCount > 0 || noteCount > 0 || cardCount > 0 || familyReadingChapter != nil
     }
 
     public var rows: [Row] {
@@ -1280,6 +1298,9 @@ public struct GuestDataSummary: Equatable, Sendable {
                 value = "\(noteCount) \(noteCount == 1 ? "sermon" : "sermons")"
             }
             out.append(Row(id: "lords_day", label: "Lord’s Day notes", value: value))
+        }
+        if let chapter = familyReadingChapter {
+            out.append(Row(id: "family_reading", label: "Family Bible reading", value: familyReadingChapterName(chapter)))
         }
         return out
     }
@@ -1319,7 +1340,8 @@ public enum GuestDataMerge {
             milestoneCount: milestoneCount,
             singleTrack: singleTrack,
             noteCount: liveNotes.count,
-            cardCount: liveCards.count
+            cardCount: liveCards.count,
+            familyReadingChapter: try FamilyReadingStore.state(in: context)?.lastChapter
         )
     }
 
@@ -1514,6 +1536,16 @@ public enum GuestDataMerge {
                 )
             }
 
+            // 3. The family's Bible reading place (TKL-1220). Last write wins on the
+            // server, so the newer of this phone's place and the account's stays.
+            if let reading = try FamilyReadingStore.state(in: context) {
+                try enqueueIfNeeded(
+                    table: SyncTable.familyReading, rowId: SyncTable.familyReadingRowId(subject: subject),
+                    payload: try FamilyReadingStore.payload(reading),
+                    updatedAt: SyncTimestamp.truncate(reading.updatedAt)
+                )
+            }
+
             try context.save()
             return enqueued
         } catch {
@@ -1549,6 +1581,9 @@ public enum AccountDataCleanup {
             }
             for card in try context.fetch(FetchDescriptor<NoteCard>()) {
                 context.delete(card)
+            }
+            for reading in try context.fetch(FetchDescriptor<FamilyReadingState>()) {
+                context.delete(reading)
             }
             for entry in try context.fetch(FetchDescriptor<SyncOutboxEntry>()) {
                 context.delete(entry)
