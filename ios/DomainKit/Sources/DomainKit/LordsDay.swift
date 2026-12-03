@@ -343,11 +343,17 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     /// Every card is validated first, so a rejected keep changes nothing.
     /// Keeping a real sermon removes the sample (TKL-1167): it was never synced, so it goes
     /// locally, with its photos, and no tombstone.
-    public func keepCards(_ kept: [KeptCard], for note: LordsDayNote, captureRoot: URL = CaptureDraft.defaultRoot) throws {
+    /// `transcript` is what the model read from photographed notes (TKL-1229): it fills the
+    /// note's text only when the person typed none, so their own words are never replaced.
+    public func keepCards(_ kept: [KeptCard], for note: LordsDayNote, transcript: String? = nil,
+                          captureRoot: URL = CaptureDraft.defaultRoot) throws {
         for card in kept { try validate(kind: card.kind, body: card.body, verseRef: card.verseRef) }
         let replacedSamples = note.isSample ? [] : try removeSamples(except: note.id)
         let ts = stampedNow(after: note.updatedAt)
         note.updatedAt = ts
+        if normalizedNoteField(note.extractedText) == nil, let transcript = normalizedNoteField(transcript) {
+            note.extractedText = transcript
+        }
         context.insert(note)
         // Always enqueue the parent note first so card writes on the server find an owned parent note.
         try enqueueNoteUpsert(note)

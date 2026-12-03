@@ -264,7 +264,8 @@ final class ReviewModel {
         guard review.unhandledUnreadPages.isEmpty else { throw LordsDayReviewError.unreadPagesRemaining }
         guard review.canFinish else { throw LordsDayReviewError.nothingToKeep }
         let kept = review.keptCards()
-        try storeProvider().keepCards(kept, for: note)
+        // what the model read from the photos is saved with the sermon (TKL-1229)
+        try storeProvider().keepCards(kept, for: note, transcript: review.notesTranscript)
         // The widget reads verse texts from the App Group, never the network (TKL-1184).
         if !note.isSample { Task { await KeptVerseTexts.save(for: kept) } }
         // The first-Sunday sample is a lesson, not a Sunday: it's never counted (TKL-1167).

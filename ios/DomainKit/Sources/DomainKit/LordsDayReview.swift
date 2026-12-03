@@ -271,8 +271,9 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     private var pageGenerationIds: [Int: String] = [:]
     private var rejectedGenerationPages: Set<Int> = []
     /// Each read page's transcription, in the order the pages came back. Shown while
-    /// drafting instead of a placeholder (TKL-1053); not persisted.
-    private struct PageTranscription: Equatable, Sendable {
+    /// drafting instead of a placeholder (TKL-1053), and saved on the note when it is kept
+    /// (TKL-1229), so it is kept with the saved review too.
+    private struct PageTranscription: Codable, Equatable, Sendable {
         let page: Int
         let text: String
     }
@@ -282,7 +283,7 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public private(set) var latestThought: String?
 
     private enum CodingKeys: String, CodingKey {
-        case noteId, pageCount, phase, cards, readPages, failedPages, replayUnavailablePages, skippedPages, retryWhenOnline, requestPages, pageGenerationIds, dateIsGuess
+        case noteId, pageCount, phase, cards, readPages, failedPages, replayUnavailablePages, skippedPages, retryWhenOnline, requestPages, pageGenerationIds, dateIsGuess, pageText
         case pageSermons = "sermon"
     }
 
@@ -307,6 +308,8 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
         pageGenerationIds = try c.decodeIfPresent([Int: String].self, forKey: .pageGenerationIds) ?? [:]
         // Reviews saved before TKL-1061 have no sermon.
         pageSermons = try c.decodeIfPresent([Int: SermonDetails].self, forKey: .pageSermons) ?? [:]
+        // Reviews saved before TKL-1229 kept no transcription.
+        pageText = try c.decodeIfPresent([PageTranscription].self, forKey: .pageText) ?? []
     }
 
     /// The sermon the notes name: each field from the earliest note page that has it; nil when none named anything.
@@ -349,6 +352,11 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public func transcription(forPage page: Int) -> String? { pageText.first { $0.page == page }?.text }
     /// The most recently read page's transcription.
     public var newestTranscription: String? { pageText.last?.text }
+    /// Every read page's transcription in page order, one blank line between pages: what the
+    /// model read from the photos, saved on the note when it is kept (TKL-1229).
+    public var notesTranscript: String? {
+        normalizedNoteField(pageText.sorted { $0.page < $1.page }.map(\.text).joined(separator: "\n\n"))
+    }
     /// How many pages have come back with their words.
     public var transcribedPageCount: Int { pageText.count }
     public var undecidedCount: Int { cards.filter(\.isUndecided).count }

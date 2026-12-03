@@ -40,6 +40,27 @@ struct LordsDayKeptCardTests {
         return (note, try store.cards(for: note))
     }
 
+    @Test("keeping photographed notes saves what the model read on the note; typed notes keep the person's own words (TKL-1229)")
+    func keepSavesTheTranscript() throws {
+        let store = LordsDayStore(context: try makeContext())
+        let card = KeptCard(kind: .keyPoint, body: "A point.", verseRef: nil, attribution: nil, editedByUser: false)
+
+        let photographed = LordsDayNote(serviceDate: stamp(0), createdAt: stamp(0), updatedAt: stamp(0))
+        try store.save(photographed)
+        try store.keepCards([card], for: photographed, transcript: "Page one.\n\nPage two.")
+        #expect(photographed.extractedText == "Page one.\n\nPage two.")
+
+        let typed = LordsDayNote(serviceDate: stamp(0), extractedText: "My own words.", createdAt: stamp(0), updatedAt: stamp(0))
+        try store.save(typed)
+        try store.keepCards([card], for: typed, transcript: "The model's reading.")
+        #expect(typed.extractedText == "My own words.")
+
+        let unread = LordsDayNote(serviceDate: stamp(0), createdAt: stamp(0), updatedAt: stamp(0))
+        try store.save(unread)
+        try store.keepCards([card], for: unread, transcript: "   ")
+        #expect(unread.extractedText == nil)
+    }
+
     private func outbox(_ ctx: ModelContext) throws -> [SyncOutboxEntry] {
         try ctx.fetch(FetchDescriptor<SyncOutboxEntry>())
     }
