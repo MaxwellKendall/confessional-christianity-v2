@@ -111,7 +111,17 @@ private struct ChapterVerses: View {
                 .listStyle(.plain)
                 .safeAreaInset(edge: .bottom) { footer }
             } else if !loaded {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Skeleton verse rows while the chapter loads, never a blocking spinner (TKL-1085 pass 4).
+                List(0..<8, id: \.self) { n in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(n + 1)").font(.ccUI(13)).frame(width: 26, alignment: .trailing)
+                        Text(String(repeating: "Loading the verse text ", count: 2 + n % 3)).font(.ccBody(17))
+                    }
+                    .padding(.vertical, 4)
+                }
+                .listStyle(.plain)
+                .redacted(reason: .placeholder)
+                .accessibilityLabel("Loading the chapter")
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: "wifi.slash").font(.title).accessibilityHidden(true)
