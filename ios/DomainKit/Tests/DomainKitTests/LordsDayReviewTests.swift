@@ -108,11 +108,11 @@ final class LordsDayReviewTests: XCTestCase {
         XCTAssertNil(review.notesTranscript, "nothing read yet")
         review.apply(.page(1, cardCount: 0, extractedText: "Page two."))
         review.apply(.page(0, cardCount: 0, extractedText: "Page one."))
-        XCTAssertEqual(review.notesTranscript, "Page one.\n\nPage two.", "in page order, not arrival order")
+        XCTAssertEqual(review.notesTranscript, "Page one.\n\u{000C}\nPage two.", "in page order, not arrival order")
 
         // TKL-1229: a review closed mid-way and reopened still has what was read.
         let reopened = try JSONDecoder().decode(LordsDayReview.self, from: JSONEncoder().encode(review))
-        XCTAssertEqual(reopened.notesTranscript, "Page one.\n\nPage two.")
+        XCTAssertEqual(reopened.notesTranscript, "Page one.\n\u{000C}\nPage two.")
         XCTAssertEqual(reopened.transcription(forPage: 1), "Page two.")
     }
 

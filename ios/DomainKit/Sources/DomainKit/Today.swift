@@ -241,7 +241,8 @@ extension LordsDayStore {
         guard let kept = try? currentWeekWithCards(on: date, calendar: calendar) else { return (nil, sundayCaptureDue) }
         let sermon = ReelSermon(note: kept.note, cards: kept.cards, today: date, calendar: calendar)
         guard !sermon.cards.isEmpty else { return (nil, sundayCaptureDue) }
-        let index = max(stackMemory.page(for: sermon) - 1, 0)
+        // A notes page after the cards (TKL-1231) shows the last card.
+        let index = min(max(stackMemory.page(for: sermon) - 1, 0), sermon.cards.count - 1)
         let card = sermon.cards[index]
         let day = TodaySermonDay(
             sermonTitle: sermon.title,

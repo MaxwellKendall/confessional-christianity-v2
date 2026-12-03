@@ -355,10 +355,11 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public func transcription(forPage page: Int) -> String? { pageText.first { $0.page == page }?.text }
     /// The most recently read page's transcription.
     public var newestTranscription: String? { pageText.last?.text }
-    /// Every read page's transcription in page order, one blank line between pages: what the
-    /// model read from the photos, saved on the note when it is kept (TKL-1229).
+    /// Every read page's transcription in page order, joined by `SermonNotes.pageJoiner`: what the
+    /// model read from the photos, saved on the note when it is kept (TKL-1229), and split back
+    /// into the reel's notes pages (TKL-1231).
     public var notesTranscript: String? {
-        normalizedNoteField(pageText.sorted { $0.page < $1.page }.map(\.text).joined(separator: "\n\n"))
+        SermonNotes.joined(pageText.sorted { $0.page < $1.page }.map(\.text))
     }
     /// How many pages have come back with their words.
     public var transcribedPageCount: Int { pageText.count }

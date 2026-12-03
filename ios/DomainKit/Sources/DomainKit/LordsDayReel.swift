@@ -40,15 +40,28 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
     public let isSample: Bool
     /// The loop's analytics (day opened, card shared) count real sermons only (TKL-1167).
     public var countsInAnalytics: Bool { !isSample }
+    /// The notes as read (or typed), after the last card (TKL-1231); none for sermons kept without text.
+    public let notes: [SermonNotesPage]
     /// For verse cards' Read button.
     let feed: LordsDayFeed?
     let testPageCount: Int?
 
-    /// A cover, then the cards.
-    public var pageCount: Int { testPageCount ?? (cards.count + 1) }
+    /// A cover, then the cards, then the notes pages.
+    public var pageCount: Int { testPageCount ?? (cards.count + 1 + notes.count) }
 
-    /// The cover counts as a page, but only the saved items count as cards.
-    public var cardCount: Int { pageCount - 1 }
+    /// The cover and the notes pages count as pages, but only the saved items count as cards.
+    public var cardCount: Int { testPageCount.map { $0 - 1 } ?? cards.count }
+
+    /// Page `page`'s notes page, or nil for the cover and the cards.
+    public func notesPage(atPage page: Int) -> SermonNotesPage? {
+        let index = page - cards.count - 1
+        return testPageCount == nil && notes.indices.contains(index) ? notes[index] : nil
+    }
+
+    /// The reel page of the notes page holding a journal search hit (TKL-1231), nil when the notes don't hold it.
+    public func notesPageIndex(holding query: String) -> Int? {
+        SermonNotes.pageIndex(holding: query, in: notes).map { cards.count + 1 + $0 }
+    }
 
     public func countLabel(atPage page: Int) -> String {
         if page == 0 { return "\(cardCount) \(cardCount == 1 ? "card" : "cards")" }
@@ -60,8 +73,11 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
         page >= 1 && page <= cards.count ? cards[page - 1] : nil
     }
 
-    /// Page `page`'s light palette: the cover's, or that card's.
-    public func palette(atPage page: Int) -> QuoteCardPalette { card(atPage: page)?.palette ?? coverPalette }
+    /// Page `page`'s light palette: the cover's, that card's, or the notes' lectern (psalter in dark).
+    public func palette(atPage page: Int) -> QuoteCardPalette {
+        if notesPage(atPage: page) != nil { return .lectern }
+        return card(atPage: page)?.palette ?? coverPalette
+    }
 
     /// A verse card opens the reader on its own reference.
     public func readerSource(for card: LordsDayFeedCard) -> ReaderSource? { feed?.readerSource(for: card) }
@@ -92,7 +108,8 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
         }
     }
 
-    @MainActor init(note: LordsDayNote, cards noteCards: [NoteCard], today: Date, calendar: Calendar) {
+    /// `photographed`: the note's text was read from its photos (TKL-1229), not typed.
+    @MainActor init(note: LordsDayNote, cards noteCards: [NoteCard], photographed: Bool = false, today: Date, calendar: Calendar) {
         id = note.id
         serviceDate = note.serviceDate
         isSample = note.isSample
@@ -124,6 +141,7 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
             let palette = pair.1.palette.flatMap(QuoteCardPalette.named) ?? rotation[(start + index + 1) % rotation.count]
             return pair.0.withPalette(palette)
         }
+        notes = SermonNotes.pages(from: note.extractedText, photographed: photographed || SermonNotes.isJoinedPages(note.extractedText))
         testPageCount = nil
     }
 
@@ -131,7 +149,7 @@ public struct ReelSermon: Identifiable, Equatable, Sendable {
         id = UUID(); serviceDate = Date(timeIntervalSince1970: Double(-index) * 7 * 86_400)
         title = "Sermon \(index)"; meta = nil; passage = nil; preacher = nil; church = nil
         shortDate = "Nov \(index + 1)"; dateCaps = shortDate.uppercased(); longDate = shortDate
-        cards = []; coverPalette = .psalter; passageOsis = nil; feed = nil; isSample = false
+        cards = []; coverPalette = .psalter; passageOsis = nil; feed = nil; isSample = false; notes = []
         self.testPageCount = testPageCount
     }
 
@@ -153,9 +171,13 @@ public struct ReelRail: Equatable, Sendable {
     public let current: Int
     public let hasPrevious: Bool
     public let hasNext: Bool
-    public init(dots: Int, current: Int, hasPrevious: Bool, hasNext: Bool) {
-        self.dots = dots; self.current = current; self.hasPrevious = hasPrevious; self.hasNext = hasNext
+    /// The last `notes` pages are notes pages, drawn as small bars (TKL-1231).
+    public let notes: Int
+    public init(dots: Int, current: Int, hasPrevious: Bool, hasNext: Bool, notes: Int = 0) {
+        self.dots = dots; self.current = current; self.hasPrevious = hasPrevious; self.hasNext = hasNext; self.notes = notes
     }
+
+    public func isNotesPage(_ index: Int) -> Bool { index >= dots - notes && index < dots }
 
     /// The most dots the rail draws (TKL-1121): a long sermon shows a window that slides with the page.
     public static let windowSize = 8
@@ -207,7 +229,9 @@ public struct LordsDayReel: Equatable, Sendable {
     /// Pages from the loaded end at which two more sermons load.
     public static let lookahead = 6
 
-    @MainActor public init(store: LordsDayStore, today: Date = Date(), calendar: Calendar = .current) throws {
+    /// `captureRoot` holds the notes' photos: a note with saved photos was photographed (TKL-1231).
+    @MainActor public init(store: LordsDayStore, today: Date = Date(), calendar: Calendar = .current,
+                           captureRoot: URL = CaptureDraft.defaultRoot) throws {
         var built: [ReelSermon] = []
         // Ties on a Sunday break on when the note was made (then id), never `updatedAt`: editing a
         // sermon must not swap it with another on the same day (TKL-1115).
@@ -216,7 +240,10 @@ public struct LordsDayReel: Equatable, Sendable {
         }
         for note in notes {
             let cards = try store.cards(for: note)
-            if !cards.isEmpty { built.append(ReelSermon(note: note, cards: cards, today: today, calendar: calendar)) }
+            guard !cards.isEmpty else { continue }
+            let photographed = normalizedNoteField(note.extractedText) != nil
+                && CaptureDraft.savedPageCount(noteId: note.id, root: captureRoot) > 0
+            built.append(ReelSermon(note: note, cards: cards, photographed: photographed, today: today, calendar: calendar))
         }
         self.init(sermons: built, hasMore: false)
     }
@@ -319,8 +346,10 @@ public struct LordsDayReel: Equatable, Sendable {
 
     public func rail(at position: ReelPosition) -> ReelRail {
         guard sermons.indices.contains(position.sermon) else { return ReelRail(dots: 0, current: 0, hasPrevious: false, hasNext: false) }
-        return ReelRail(dots: sermons[position.sermon].pageCount, current: position.page,
-                        hasPrevious: position.sermon > 0, hasNext: position.sermon < sermons.count - 1 || hasMore)
+        let sermon = sermons[position.sermon]
+        return ReelRail(dots: sermon.pageCount, current: position.page,
+                        hasPrevious: position.sermon > 0, hasNext: position.sermon < sermons.count - 1 || hasMore,
+                        notes: sermon.notes.count)
     }
 
     /// The sermon kept for the week `today` falls in (its Sunday on or before today).

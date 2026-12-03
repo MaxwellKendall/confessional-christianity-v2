@@ -195,6 +195,9 @@ public struct JournalSnippet: Equatable, Sendable {
     public let after: String
     public let leadingEllipsis: Bool
     public let trailingEllipsis: Bool
+    /// The hit is in the notes' text, not a card: the journal says "In your notes" and opens the
+    /// reel on the notes page holding it (TKL-1231).
+    public let inNotes: Bool
 }
 
 public struct JournalHit: Identifiable, Equatable, Sendable {
@@ -326,9 +329,9 @@ public struct LordsDayJournal: Equatable, Sendable {
     /// From the kept cards first, then the notes transcript; the cover already
     /// shows the title and passage, so a match there needs no snippet.
     static func snippet(in entry: JournalEntry, words: [String]) -> JournalSnippet? {
-        let sources = entry.cards.filter { $0.kind != .verse }.map(\.body) + [entry.transcript].compactMap { $0 }
+        let sources = entry.cards.filter { $0.kind != .verse }.map { ($0.body, false) } + [entry.transcript].compactMap { $0 }.map { ($0, true) }
         for word in words {
-            for source in sources {
+            for (source, inNotes) in sources {
                 let text = source.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")
                 guard let range = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
                 var start = text.index(range.lowerBound, offsetBy: -24, limitedBy: text.startIndex) ?? text.startIndex
@@ -341,7 +344,8 @@ public struct LordsDayJournal: Equatable, Sendable {
                 }
                 return JournalSnippet(before: String(text[start..<range.lowerBound]), match: String(text[range]),
                                       after: String(text[range.upperBound..<end]),
-                                      leadingEllipsis: start > text.startIndex, trailingEllipsis: end < text.endIndex)
+                                      leadingEllipsis: start > text.startIndex, trailingEllipsis: end < text.endIndex,
+                                      inNotes: inNotes)
             }
         }
         return nil

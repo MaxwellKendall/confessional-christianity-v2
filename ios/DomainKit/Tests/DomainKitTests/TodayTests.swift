@@ -327,6 +327,17 @@ extension TodayChildrenTests {
         #expect(past.countLabel == "3 of 3")
     }
 
+    @Test("on a notes page after the cards, Today shows the last card (TKL-1231)")
+    func notesPageShowsLastCard() throws {
+        let store = try makeStore()
+        let note = try seedWeek(store)
+        note.extractedText = SermonNotes.joined(["Page one.", "Page two."])
+        var memory = LordsDayStackMemory()
+        memory.remember(page: 5, for: note.id)
+        let day = try #require(store.todaySermon(on: day(18), calendar: calendar, stackMemory: memory).day)
+        #expect(day.countLabel == "3 of 3")
+    }
+
     @Test("a titled sermon is named by its title")
     func titledSermon() throws {
         let store = try makeStore()
