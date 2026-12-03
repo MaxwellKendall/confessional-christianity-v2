@@ -121,7 +121,9 @@ Never commit in the main checkout: it often holds Maxwell's uncommitted work on 
   that main's committed project lags `project.yml`). Add `--dry-run` to print the plan without building or installing.
 - **Subscriptions (Plus):** `appstore/subscriptions.json` is the catalog; `npm run subscriptions -- --dry-run` compares it with
   App Store Connect ("No changes." when they match), and without `--dry-run` it writes the difference from a clean `origin/main`
-  (never deletes; `--screenshots` also uploads review screenshots). The code is `@studio/appstore`, vendored at
+  (never deletes; `--screenshots` also uploads review screenshots). A real write first takes the per-bundle lock
+  `~/dev/factory/state/locks/com.confessionalchristianity.app.subscriptions.lock` (`scripts/ios/subscriptions-lock.py`,
+  TKL-1215): a second writer from any worktree exits 1 naming the holder before contacting Apple; dry runs skip it. The code is `@studio/appstore`, vendored at
   `packages/studio-appstore` from studio-platform (TKL-1180): don't edit the copy (`scripts/ios/subscriptions.test.mjs` fails);
   change it in `studio-platform/packages/appstore` and re-vendor with its `npm run vendor -- <this repo>/packages/studio-appstore`.
 - **iOS:** `npm run ios:release` (`scripts/ios/release.mjs`, TKL-814) from a worktree of `origin/main`. It reads every build
