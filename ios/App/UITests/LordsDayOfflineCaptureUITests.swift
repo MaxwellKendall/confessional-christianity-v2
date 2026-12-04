@@ -28,16 +28,10 @@ final class LordsDayOfflineCaptureUITests: XCTestCase {
         XCTAssertTrue(type.waitForExistence(timeout: 20), "no Type instead on the empty Lord's Day tab")
         type.tap()
 
-        // The landing's "Type them instead" opens the capture; its own Type instead opens the
-        // typing sheet. (The landing button should open the sheet directly; filed separately.)
+        // The landing's "Type them instead" opens the typing sheet directly, with no second tap (TKL-1241).
         let notes = app.textViews["Sermon notes"]
-        if !notes.waitForExistence(timeout: 4) {
-            let captureType = app.buttons["capture.type"]
-            XCTAssertTrue(captureType.waitForExistence(timeout: 10), "the capture did not open")
-            captureType.tap()
-        }
-        if !notes.waitForExistence(timeout: 10) { shot(app, "0-no-typing-sheet.png") }
-        XCTAssertTrue(notes.exists, "the typing sheet did not open")
+        if !notes.waitForExistence(timeout: 3) { shot(app, "0-no-typing-sheet.png") }
+        XCTAssertTrue(notes.exists, "Type them instead did not open the typing sheet within 3 s")
         notes.tap()
         notes.typeText("Revelation 2:8-11. Do not fear: Christ walks among his lampstands.")
         app.buttons["Done"].firstMatch.tap()
