@@ -184,6 +184,51 @@ final class DeleteBackendTests: XCTestCase {
         XCTAssertTrue(http.requests.isEmpty)
     }
 
+    /// TKL-965: an Apple user's deletion carries a fresh authorization code from the native sheet, for revocation.
+    func testSendsTheAppleCodeAndBundleID() async throws {
+        let client = ProviderAmplifyClient()
+        client.token = "id"
+        let http = FakeHTTP()
+        http.responses = [(200, #"{"deleted":"user","product":"confessional"}"#)]
+        let backend = AmplifyBackend(client: client, endpoints: endpoints, http: http)
+
+        _ = try await backend.deleteAccount(apple: AppleDeletionProof(authorizationCode: "code-1", bundleId: "com.example.app"))
+
+        let body = try XCTUnwrap(http.requests[0].httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
+        XCTAssertEqual(json, ["appleAuthorizationCode": "code-1", "bundleId": "com.example.app"])
+    }
+
+    func testNoAppleProofSendsNoBody() async throws {
+        let client = ProviderAmplifyClient()
+        client.token = "id"
+        let http = FakeHTTP()
+        http.responses = [(200, #"{"deleted":"user","product":"confessional"}"#)]
+        _ = try await AmplifyBackend(client: client, endpoints: endpoints, http: http).deleteAccount()
+        XCTAssertNil(http.requests[0].httpBody)
+    }
+
+    /// The endpoint wants a fresh Apple authorization (none sent, none kept, or Apple refused it): nothing was deleted.
+    func testAppleReauthRequiredIsItsOwnError() async {
+        let client = ProviderAmplifyClient()
+        client.token = "id"
+        let http = FakeHTTP()
+        http.responses = [(409, #"{"code":"apple_reauth_required","error":"Confirm with Apple to delete your account."}"#)]
+        do { _ = try await AmplifyBackend(client: client, endpoints: endpoints, http: http).deleteAccount(); XCTFail("409 accepted") }
+        catch let error as StudioAuthError { XCTAssertEqual(error, .appleReauthRequired) } catch { XCTFail("\(error)") }
+    }
+
+    func testAppleRevokeFailedShowsTheServerMessage() async {
+        let client = ProviderAmplifyClient()
+        client.token = "id"
+        let http = FakeHTTP()
+        http.responses = [(502, #"{"code":"apple_revoke_failed","error":"Apple didn't confirm. Nothing was deleted. Try again."}"#)]
+        do { _ = try await AmplifyBackend(client: client, endpoints: endpoints, http: http).deleteAccount(); XCTFail("502 accepted") }
+        catch let error as StudioAuthError {
+            XCTAssertEqual(error, .server("Apple didn't confirm. Nothing was deleted. Try again."))
+        } catch { XCTFail("\(error)") }
+    }
+
     func testRefusedDeletionIsAnError() async {
         let client = ProviderAmplifyClient()
         client.token = "id"
@@ -211,8 +256,10 @@ final class ProviderFakeBackend: AuthBackend, @unchecked Sendable {
         calls.append("google")
         token = FakeBackend.jwt(["products": [String: String]()])
     }
-    func deleteAccount() async throws -> DeletionResult {
+    var appleProofs: [AppleDeletionProof?] = []
+    func deleteAccount(apple: AppleDeletionProof?) async throws -> DeletionResult {
         calls.append("delete")
+        appleProofs.append(apple)
         return try deletion.get()
     }
 }
@@ -260,6 +307,26 @@ final class ProviderFlowTests: XCTestCase {
         do { _ = try await auth.deleteAccount(); XCTFail("failure reported as success") } catch {}
         XCTAssertEqual(auth.state, .signedIn(products: [:]))
         XCTAssertFalse(backend.calls.contains("signOut"))
+    }
+
+    func testDeletePassesTheAppleProof() async throws {
+        let backend = ProviderFakeBackend()
+        let auth = StudioAuth(backend: backend)
+        try await auth.signInWithApple(AppleCredential(identityToken: "t", nonce: "n", authorizationCode: "c0"))
+        let proof = AppleDeletionProof(authorizationCode: "c1", bundleId: "com.example.app")
+        _ = try await auth.deleteAccount(apple: proof)
+        XCTAssertEqual(backend.appleProofs, [proof])
+    }
+
+    func testAppleReauthRequiredKeepsTheSession() async throws {
+        let backend = ProviderFakeBackend()
+        backend.deletion = .failure(StudioAuthError.appleReauthRequired)
+        let auth = StudioAuth(backend: backend)
+        try await auth.signInWithApple(AppleCredential(identityToken: "t", nonce: "n", authorizationCode: nil))
+        do { _ = try await auth.deleteAccount(); XCTFail("reauth reported as success") } catch let error as StudioAuthError {
+            XCTAssertEqual(error, .appleReauthRequired)
+        }
+        XCTAssertEqual(auth.state, .signedIn(products: ["confessional": "plus"]))
     }
 
     func testDeleteWhileSignedOutThrows() async {

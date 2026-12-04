@@ -24,14 +24,17 @@ public protocol AuthBackend: Sendable {
     /// TKL-963: Google through the pool's hosted sign-in page.
     func signInWithGoogle() async throws
     /// TKL-963: deletes this app's access, and the account when no other studio app uses it. Doesn't sign out.
-    func deleteAccount() async throws -> DeletionResult
+    /// TKL-965: an Apple user sends `apple`, a fresh authorization from the native sheet, so the endpoint can revoke
+    /// Apple's tokens before anything is deleted; without it the endpoint may answer `.appleReauthRequired`.
+    func deleteAccount(apple: AppleDeletionProof?) async throws -> DeletionResult
 }
 
 /// Backends that only do email codes (tests, previews) get these.
 public extension AuthBackend {
     func signInWithApple(_ credential: AppleCredential) async throws { throw StudioAuthError.unsupported("Sign in with Apple") }
     func signInWithGoogle() async throws { throw StudioAuthError.unsupported("Google sign-in") }
-    func deleteAccount() async throws -> DeletionResult { throw StudioAuthError.unsupported("Account deletion") }
+    func deleteAccount(apple: AppleDeletionProof?) async throws -> DeletionResult { throw StudioAuthError.unsupported("Account deletion") }
+    func deleteAccount() async throws -> DeletionResult { try await deleteAccount(apple: nil) }
 }
 
 public enum StudioAuthError: Error, Equatable, LocalizedError {
@@ -43,6 +46,8 @@ public enum StudioAuthError: Error, Equatable, LocalizedError {
     case unsupported(String)
     /// A studio endpoint refused, with its message.
     case server(String)
+    /// TKL-965: deleting an Apple user needs a fresh Sign in with Apple first (nothing was deleted).
+    case appleReauthRequired
 
     public var errorDescription: String? {
         switch self {
@@ -51,6 +56,7 @@ public enum StudioAuthError: Error, Equatable, LocalizedError {
         case .signInAgain: "Sign in again to continue."
         case .unsupported(let method): "\(method) isn't available in this app."
         case .server(let message): message
+        case .appleReauthRequired: "Confirm with Apple to delete your account."
         }
     }
 }
@@ -147,9 +153,9 @@ public final class StudioAuth: ObservableObject {
     /// Deletes the account from this app (the whole account when no other studio app uses it), then signs out.
     /// On failure the session stays as it was.
     @discardableResult
-    public func deleteAccount() async throws -> DeletionResult {
+    public func deleteAccount(apple: AppleDeletionProof? = nil) async throws -> DeletionResult {
         guard case .signedIn = state else { throw StudioAuthError.signInAgain }
-        let result = try await backend.deleteAccount()
+        let result = try await backend.deleteAccount(apple: apple)
         await backend.signOut()
         state = .signedOut
         return result

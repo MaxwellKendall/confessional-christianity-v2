@@ -22,6 +22,7 @@ import AWSPluginsCore
 import AuthenticationServices
 import Foundation
 import Observation
+import os
 import StudioAuth
 import DomainKit
 
@@ -221,7 +222,9 @@ final class AuthService {
         guard let backend else { return }
         do {
             try await backend.signInWithApple(credential)
-            await Self.saveName(fullName)
+            // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
+            pendingName.keep(PendingAppleName.formatted(fullName))
+            await savePendingName()
             await finishProviderSignIn()
         } catch {
             machine.handle(.providerFailed(Self.message(for: error)))
@@ -259,25 +262,33 @@ final class AuthService {
     /// Deletes the account through the studio's deletion endpoint (Apple tokens are revoked there first; if that
     /// fails nothing is deleted). On success `onDeleted` clears the synced state on this iPhone, then the app
     /// signs out locally and is a guest. Retry from the inline error calls this again.
+    ///
+    /// An Apple user (TKL-965) first runs a fresh Sign in with Apple; its authorization code goes with the request so
+    /// the endpoint revokes Apple's tokens before deleting anything. Each attempt, Retry included, asks Apple again.
+    /// If the endpoint answers that it needs Apple for an account not known to be Apple's, Apple is asked then.
     func deleteAccount(onDeleted: @MainActor () -> Void) async {
-        guard deletion.handle(.confirm) || deletion.handle(.retry) else { return }
+        let isApple = AccountDeletionPlan.needsApple(email: user?.email) || Self.stubbedAppleUser
+        let started = isApple
+            ? deletion.handle(.confirmWithApple) || deletion.handle(.retryWithApple)
+            : deletion.handle(.confirm) || deletion.handle(.retry)
+        guard started else { return }
         do {
-            #if DEBUG
-            if let stub = UserDefaults.standard.string(forKey: "DeleteAccountStub") {
-                try? await Task.sleep(for: .seconds(1))
-                switch stub {
-                case "fail": throw StudioAuthError.server("Couldn't reach the server. Nothing was deleted. Try again.")
-                case "unauthorized": throw StudioAuthError.signInAgain
-                default: break
-                }
-            } else {
-                try await requireBackend().deleteAccount()
+            var proof: AppleDeletionProof?
+            if isApple {
+                guard let fresh = await appleDeletionProof() else { return }
+                proof = fresh
             }
-            #else
-            try await requireBackend().deleteAccount()
-            #endif
+            do {
+                try await performDeletion(apple: proof)
+            } catch StudioAuthError.appleReauthRequired where proof == nil {
+                guard deletion.handle(.appleRequired), let fresh = await appleDeletionProof() else { return }
+                try await performDeletion(apple: fresh)
+            }
         } catch StudioAuthError.signInAgain {
             deletion.handle(.failed(.signInAgain))
+            return
+        } catch StudioAuthError.appleReauthRequired {
+            deletion.handle(.failed(.appleNotConfirmed))
             return
         } catch {
             deletion.handle(.failed(.message(Self.message(for: error))))
@@ -288,6 +299,55 @@ final class AuthService {
         if let backend { await backend.signOut() }
         Self.clearCachedEmail()
         machine.handle(.accountDeleted)
+    }
+
+    private func performDeletion(apple: AppleDeletionProof?) async throws {
+        #if DEBUG
+        if let stub = UserDefaults.standard.string(forKey: "DeleteAccountStub") {
+            try? await Task.sleep(for: .seconds(1))
+            switch stub {
+            case "fail": throw StudioAuthError.server("Couldn't reach the server. Nothing was deleted. Try again.")
+            case "unauthorized": throw StudioAuthError.signInAgain
+            case "appleRevokeFailed" where apple != nil:
+                throw StudioAuthError.server("Apple didn't confirm. Nothing was deleted. Try again.")
+            default: return
+            }
+        }
+        #endif
+        _ = try await requireBackend().deleteAccount(apple: apple)
+    }
+
+    /// A fresh Sign in with Apple for deleting: the code Apple issues to this app, or nil (the deletion shows
+    /// "Nothing was deleted" with Retry) when the sheet is cancelled or fails.
+    private func appleDeletionProof() async -> AppleDeletionProof? {
+        do {
+            let code: String
+            #if DEBUG
+            if let stub = UserDefaults.standard.string(forKey: "DeleteAccountAppleStub") {
+                try? await Task.sleep(for: .seconds(1))
+                guard stub == "confirm" else { throw AppleReauthorizer.Failure.noCode }
+                code = "stub-apple-code"
+            } else {
+                code = try await AppleReauthorizer().authorizationCode()
+            }
+            #else
+            code = try await AppleReauthorizer().authorizationCode()
+            #endif
+            deletion.handle(.appleConfirmed)
+            return AppleDeletionProof(authorizationCode: code, bundleId: Bundle.main.bundleIdentifier ?? "")
+        } catch {
+            deletion.handle(.failed(.appleNotConfirmed))
+            return nil
+        }
+    }
+
+    /// DEBUG: `-DeleteAccountAppleStub confirm|cancel` treats the signed-in account as an Apple one.
+    private static var stubbedAppleUser: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "DeleteAccountAppleStub") != nil
+        #else
+        false
+        #endif
     }
 
     private func requireBackend() throws -> AmplifyBackend {
@@ -328,14 +388,20 @@ final class AuthService {
         machine.handle(.verified(user))
     }
 
-    /// Apple sends the name only on the first authorization; keep it as the account's `name` attribute.
-    /// Best effort: the account works without it.
-    private static func saveName(_ name: PersonNameComponents?) async {
-        guard let name else { return }
-        let formatted = PersonNameComponentsFormatter.localizedString(from: name, style: .default)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !formatted.isEmpty else { return }
-        _ = try? await Amplify.Auth.update(userAttribute: AuthUserAttribute(.name, value: formatted))
+    /// Apple's first-time name, kept on this iPhone until the account's `name` attribute is saved (TKL-1245).
+    @ObservationIgnored private let pendingName = PendingAppleName(store: DefaultsKeyValueStore())
+
+    /// Saves the kept Apple name to `name`. On failure it stays kept and the next launch tries again; the account
+    /// works without it.
+    private func savePendingName() async {
+        guard let name = pendingName.value else { return }
+        do {
+            _ = try await Amplify.Auth.update(userAttribute: AuthUserAttribute(.name, value: name))
+            pendingName.saved()
+        } catch {
+            Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
+                .error("name not saved yet; will retry: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Restores the signed-in state strictly from local Keychain + cached email
@@ -349,6 +415,8 @@ final class AuthService {
         }
         let email = Self.cachedEmail(for: user.userId) ?? (user.username.contains("@") ? user.username : nil)
         machine.handle(.restored(DomainKit.AuthUser(id: user.userId, email: email)))
+        // A name Apple sent that couldn't be saved at sign-in: try again, off the launch path.
+        if pendingName.value != nil { Task { await savePendingName() } }
     }
 
     private func listen() {
