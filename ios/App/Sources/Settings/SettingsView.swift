@@ -298,8 +298,13 @@ struct SettingsView: View {
     }
 
     private func confirmSignOut() {
-        sync.signOutAndClearLocalData()
-        Task { await auth.signOut() }
+        // Local data goes at once so signing out feels instant, then the session itself, awaited
+        // rather than fired and forgotten. Every sign-in path signs out again before it starts
+        // (TKL-1252), so a slow sign-out here can't leave a session that blocks signing back in.
+        Task {
+            sync.signOutAndClearLocalData()
+            await auth.signOut()
+        }
     }
 }
 

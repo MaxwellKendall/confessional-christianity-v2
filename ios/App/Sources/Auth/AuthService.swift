@@ -220,6 +220,8 @@ final class AuthService {
         }
         #endif
         guard let backend else { return }
+        // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252).
+        await backend.signOut()
         do {
             try await backend.signInWithApple(credential)
             // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
@@ -241,6 +243,8 @@ final class AuthService {
         }
         #endif
         guard let backend else { return }
+        // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252).
+        await backend.signOut()
         do {
             try await backend.signInWithGoogle()
             await finishProviderSignIn()
@@ -496,15 +500,23 @@ final class AuthService {
         return nil
     }
 
+    /// What the sheet says. The SDK's own words are never shown (TKL-1252): an unclassified
+    /// `AuthError` used to fall through to `errorDescription`, which is how "There is already a
+    /// user in signedIn state. SignOut the user first before calling signIn" reached a reader.
+    /// `StudioAuthError`'s messages are the studio's own copy, so they stay.
     private static func message(for error: Error) -> String {
-        if let error = error as? AuthError {
-            switch cognitoError(error) {
-            case .codeMismatch: return "That code isn't right. Check the email and try again."
-            case .codeExpired: return "That code has expired. Send a new one."
-            default: return error.errorDescription
-            }
+        if let error = error as? AuthError { return AuthCopy.message(for: failureKind(error)) }
+        if let error = error as? StudioAuthError { return error.errorDescription ?? AuthCopy.message(for: .other) }
+        return AuthCopy.message(for: .other)
+    }
+
+    private static func failureKind(_ error: AuthError) -> AuthFailureKind {
+        switch cognitoError(error) {
+        case .codeMismatch: return .wrongCode
+        case .codeExpired: return .expiredCode
+        default: break
         }
-        if let error = error as? StudioAuthError { return error.errorDescription ?? "Something went wrong. Try again." }
-        return error.localizedDescription
+        if case .invalidState = error { return .staleSession }
+        return .other
     }
 }

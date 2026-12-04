@@ -141,6 +141,35 @@ public enum AuthError: Equatable, Sendable {
     case providerFailed(String)
 }
 
+/// Why a sign-in attempt failed, in the app's terms rather than the SDK's (TKL-1252).
+/// `AuthService` classifies the Amplify error; the words come from `AuthCopy`.
+public enum AuthFailureKind: Equatable, Sendable, CaseIterable {
+    /// The emailed code didn't match.
+    case wrongCode
+    /// The emailed code is too old.
+    case expiredCode
+    /// A session from an earlier sign-in was still live when this one started. The app
+    /// signs out before every sign-in, so this means that sign-out hadn't landed yet.
+    case staleSession
+    /// Anything else the SDK reported. Its own text is never shown.
+    case other
+}
+
+/// The sign-in sheet's words for a failure. Nothing here is ever taken from an SDK error:
+/// before TKL-1252 an unclassified `AuthError` fell through to its `errorDescription`, which
+/// put "There is already a user in signedIn state. SignOut the user first before calling
+/// signIn" in front of a reader trying to sign back in.
+public enum AuthCopy {
+    public static func message(for kind: AuthFailureKind) -> String {
+        switch kind {
+        case .wrongCode: "That code isn't right. Check the email and try again."
+        case .expiredCode: "That code has expired. Send a new one."
+        case .staleSession: "Couldn't finish signing in. Try again."
+        case .other: "Something went wrong. Try again."
+        }
+    }
+}
+
 public enum AuthEvent: Equatable, Sendable {
     /// Result of reading the persisted session at launch.
     case restored(AuthUser?)
