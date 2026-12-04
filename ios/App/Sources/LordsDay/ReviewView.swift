@@ -842,26 +842,30 @@ private struct ReviewCardView: View {
         case .verse:
             // Drawn as SermonCardView draws a kept verse (TKL-1235): the text with its lead in the
             // accent, the reference beneath in accent small caps; without text, the reference and why.
+            // One stack: ViewThatFits takes each top-level child as its own candidate, so two loose
+            // Texts let a long verse fall through to the bare reference (the TKL-1235 bug).
             let reference = card.verseReference ?? ""
-            if let verseText {
-                let parts = verseLead(verseText)
-                (Text(parts.lead.isEmpty ? "" : parts.lead + " ").font(.ccDisplay(19 * 0.92)).foregroundColor(accent)
-                    + Text(parts.rest).font(.ccBody(19)))
-                    .lineSpacing(4)
-                    .accessibilityIdentifier("review.verse.text")
-                Text(reference)
-                    .font(.ccDisplay(11.5))
-                    .tracking(11.5 * 0.16)
-                    .textCase(.uppercase)
-                    .foregroundStyle(accent)
-                    .padding(.top, 12)
-            } else {
-                Text(reference).font(.ccBody(24))
-                Text(VerseCardCopy.missingText(osis: card.verseOsis))
-                    .font(.system(size: 13))
-                    .foregroundStyle(muted)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("review.verse.missing")
+            VStack(alignment: .leading, spacing: 0) {
+                if let verseText {
+                    let parts = verseLead(verseText)
+                    (Text(parts.lead.isEmpty ? "" : parts.lead + " ").font(.ccDisplay(19 * 0.92)).foregroundColor(accent)
+                        + Text(parts.rest).font(.ccBody(19)))
+                        .lineSpacing(4)
+                        .accessibilityIdentifier("review.verse.text")
+                    Text(reference)
+                        .font(.ccDisplay(11.5))
+                        .tracking(11.5 * 0.16)
+                        .textCase(.uppercase)
+                        .foregroundStyle(accent)
+                        .padding(.top, 12)
+                } else {
+                    Text(reference).font(.ccBody(24))
+                    Text(VerseCardCopy.missingText(osis: card.verseOsis))
+                        .font(.system(size: 13))
+                        .foregroundStyle(muted)
+                        .padding(.top, 12)
+                        .accessibilityIdentifier("review.verse.missing")
+                }
             }
         }
     }
