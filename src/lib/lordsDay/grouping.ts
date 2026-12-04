@@ -21,12 +21,12 @@ const comparable = (value: string | null | undefined) => {
   return kept || null;
 };
 
-const differs = (a: string | null, b: string | null) => a !== null && b !== null && a !== b;
-
 /**
  * Groups of page indexes, in batch order. A page starts a new sermon when it names a title,
  * passage or date different from the sermon so far, or was photographed more than `gapHours`
- * after the page before; otherwise (including a page that names nothing) it continues it.
+ * after the page before. It also starts one when it names a field the sermon so far never
+ * named and matches none it did (TKL-1105: a passage-and-date heading after a title-only
+ * first page). Otherwise (including a page that names nothing) it continues it.
  */
 export const proposeGroups = (pages: GroupingPage[], gapHours = DEFAULT_GAP_HOURS): number[][] => {
   const groups: number[][] = [];
@@ -40,7 +40,16 @@ export const proposeGroups = (pages: GroupingPage[], gapHours = DEFAULT_GAP_HOUR
     const before = index > 0 ? pages[index - 1].takenAt : null;
     const gapped =
       before !== null && page.takenAt !== null && Math.abs(Date.parse(page.takenAt) - Date.parse(before)) > gapHours * 3600_000;
-    if (groups.length === 0 || gapped || differs(pageTitle, title) || differs(pagePassage, passage) || differs(pageDate, date)) {
+    const fields: [string | null, string | null][] = [
+      [pageTitle, title],
+      [pagePassage, passage],
+      [pageDate, date],
+    ];
+    const differs = fields.some(([p, s]) => p !== null && s !== null && p !== s);
+    const matches = fields.some(([p, s]) => p !== null && p === s);
+    const sermonNamed = title !== null || passage !== null || date !== null;
+    const newHeading = sermonNamed && !matches && fields.some(([p, s]) => p !== null && s === null);
+    if (groups.length === 0 || gapped || differs || newHeading) {
       groups.push([index]);
       [title, passage, date] = [pageTitle, pagePassage, pageDate];
     } else {

@@ -45,6 +45,8 @@ public struct SermonGrouping: Codable, Equatable, Sendable {
 
     /// A page starts a new sermon when it names a title, passage or date different from the
     /// sermon so far, or when it was photographed more than `gap` after the page before.
+    /// It also starts one when it names a field the sermon so far never named and matches
+    /// none it did (TKL-1105: a passage-and-date heading after a title-only first page).
     /// Otherwise (including a page that names nothing) it continues the sermon before it.
     /// Mirrored for the eval by `proposeGroups` in src/lib/lordsDay/grouping.ts.
     public static func propose(_ pages: [GroupingPage], gap: TimeInterval = defaultGap) -> SermonGrouping {
@@ -55,9 +57,13 @@ public struct SermonGrouping: Codable, Equatable, Sendable {
             let pageTitle = comparable(page.sermon?.title)
             let pagePassage = comparable(page.sermon?.passage)
             let pageDate = normalizedNoteField(page.sermon?.serviceDate)
-            func differs(_ a: String?, _ b: String?) -> Bool { a != nil && b != nil && a != b }
+            let fields = [(pageTitle, title), (pagePassage, passage), (pageDate, date)]
+            let differs = fields.contains { $0.0 != nil && $0.1 != nil && $0.0 != $0.1 }
+            let matches = fields.contains { $0.0 != nil && $0.0 == $0.1 }
+            let sermonNamed = title != nil || passage != nil || date != nil
+            let newHeading = sermonNamed && !matches && fields.contains { $0.0 != nil && $0.1 == nil }
             let gapped = previous?.takenAt.flatMap { before in page.takenAt.map { abs($0.timeIntervalSince(before)) > gap } } ?? false
-            if groups.isEmpty || gapped || differs(pageTitle, title) || differs(pagePassage, passage) || differs(pageDate, date) {
+            if groups.isEmpty || gapped || differs || newHeading {
                 groups.append(SermonGroup(pageIds: [page.id]))
                 title = pageTitle; passage = pagePassage; date = pageDate
             } else {

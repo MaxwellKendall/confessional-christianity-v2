@@ -244,6 +244,24 @@ final class LordsDayBatchImportTests: XCTestCase {
         XCTAssertEqual(indexGroups(.propose(pages), pages), [[0], [1]])
     }
 
+    /// TKL-1105 live eval: sermon-03 read with only its title, then sermon-04's heading
+    /// "Malachi 1:2-5" with a date. A heading field the sermon so far never named, with
+    /// nothing on the page matching it, is a new sermon's heading, not a continuation.
+    func testAPageNamingAHeadingTheSermonLackedStartsANewSermon() {
+        let pages = [page("Rules for Walking in Fellowship"), page(), page(passage: "Malachi 1:2-5", date: "2026-10-16"), page()]
+        XCTAssertEqual(indexGroups(.propose(pages), pages), [[0, 1], [2, 3]])
+    }
+
+    func testAPageRepeatingTheTitleAndAddingThePassageContinuesTheSermon() {
+        let pages = [page("Congregational Singing"), page("Congregational Singing", passage: "Psalms 98")]
+        XCTAssertEqual(indexGroups(.propose(pages), pages), [[0, 1]])
+    }
+
+    func testAHeadingAfterLeadingUnnamedPagesFillsTheSermonIn() {
+        let pages = [page(), page("Triumph of the Lamb"), page()]
+        XCTAssertEqual(indexGroups(.propose(pages), pages), [[0, 1, 2]])
+    }
+
     func testATimestampGapStartsANewSermon() {
         let sunday = day(2026, 11, 1, 11)
         let pages = [page(at: sunday), page(at: sunday.addingTimeInterval(120)),
