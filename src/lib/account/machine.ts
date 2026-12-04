@@ -1,5 +1,6 @@
 // Pure sign-in state machine for /account (TKL-1043), mirroring
 // ios/DomainKit/Sources/DomainKit/Auth.swift so web and iOS behave identically.
+import { canonicalEmail } from '@studio/auth/email';
 
 export type CodePurpose = 'signIn' | 'signUp';
 
@@ -50,7 +51,9 @@ export const initialAccountState: AccountState = {
 };
 
 /**
- * Trimmed, lowercased email address if it looks deliverable, else null.
+ * The studio pool's canonical form of the address if it looks deliverable, else null:
+ * trimmed, lowercased and, for Gmail, without dots or a +tag (TKL-1239: one mailbox,
+ * one account; the pool refuses any other Gmail form at sign-up).
  * Deliberately modest: one "@", a non-empty local part without whitespace,
  * and a dotted domain with no empty labels. Cognito does the real check.
  */
@@ -61,7 +64,7 @@ export const normalizeEmail = (raw: string): string | null => {
   if (parts.length !== 2 || !parts[0]) return null;
   const labels = parts[1].split('.');
   if (labels.length < 2 || labels.some((label) => !label)) return null;
-  return email;
+  return canonicalEmail(email);
 };
 
 /**

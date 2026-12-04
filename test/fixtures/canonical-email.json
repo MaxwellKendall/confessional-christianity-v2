@@ -1,0 +1,21 @@
+{
+  "_about": "TKL-1239: the studio's canonical email rule. Gmail (gmail.com, googlemail.com) ignores dots in the local part and everything after a '+', so those fold to one address at gmail.com; every other domain keeps its local part as typed (only trimmed and lowercased). Every implementation (packages/auth, infra/lambda/apple, swift StudioCore, and vendored copies) is tested against this file.",
+  "canonical": [
+    ["maxwell.n.kendall@gmail.com", "maxwellnkendall@gmail.com"],
+    ["maxwellnkendall@gmail.com", "maxwellnkendall@gmail.com"],
+    ["Maxwell.N.Kendall+notes@googlemail.com", "maxwellnkendall@gmail.com"],
+    ["  MaxwellNKendall@Gmail.com ", "maxwellnkendall@gmail.com"],
+    ["a.b+x+y@GOOGLEMAIL.COM", "ab@gmail.com"],
+    ["first.last@outlook.com", "first.last@outlook.com"],
+    ["firstlast@outlook.com", "firstlast@outlook.com"],
+    ["First.Last+tag@Example.org", "first.last+tag@example.org"],
+    ["someone@gmail.co.uk", "someone@gmail.co.uk"],
+    ["dots.stay@mail.gmail.com", "dots.stay@mail.gmail.com"]
+  ],
+  "sameIdentity": [
+    ["maxwell.n.kendall@gmail.com", "maxwellnkendall@gmail.com", "Maxwell.N.Kendall+notes@googlemail.com"]
+  ],
+  "differentIdentities": [
+    ["first.last@outlook.com", "firstlast@outlook.com"]
+  ]
+}

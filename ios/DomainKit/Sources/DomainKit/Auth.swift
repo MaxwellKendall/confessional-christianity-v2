@@ -10,7 +10,8 @@
 import Foundation
 
 public enum EmailAddress {
-    /// Trimmed, lowercased address if it looks deliverable, else nil.
+    /// The studio pool's canonical form of the address if it looks deliverable, else nil:
+    /// trimmed, lowercased and, for Gmail, folded (see `canonical`).
     /// Deliberately modest: one "@", a non-empty local part without spaces,
     /// and a dotted domain with no empty labels. Cognito does the real check.
     public static func normalized(_ raw: String) -> String? {
@@ -20,7 +21,19 @@ public enum EmailAddress {
         guard parts.count == 2, !parts[0].isEmpty else { return nil }
         let labels = parts[1].split(separator: ".", omittingEmptySubsequences: false)
         guard labels.count >= 2, labels.allSatisfy({ !$0.isEmpty }) else { return nil }
-        return email
+        return canonical(email)
+    }
+
+    /// TKL-1239: one Gmail mailbox, one account. Gmail ignores dots in the local part and everything after a "+",
+    /// so `gmail.com`/`googlemail.com` addresses fold to `<local without dots, before any +>@gmail.com`; other domains
+    /// keep their local part. The studio pool refuses any other Gmail form at sign-up. Copy of studio-platform's
+    /// StudioEmail.canonical / `@studio/auth/email` (StudioKit is a private package this one can't depend on), held to
+    /// the same vectors: test/fixtures/canonical-email.json.
+    static func canonical(_ email: String) -> String {
+        let parts = email.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[1] == "gmail.com" || parts[1] == "googlemail.com" else { return email }
+        let local = parts[0].split(separator: "+", maxSplits: 1, omittingEmptySubsequences: false)[0].replacingOccurrences(of: ".", with: "")
+        return local.isEmpty ? email : "\(local)@gmail.com"
     }
 }
 
