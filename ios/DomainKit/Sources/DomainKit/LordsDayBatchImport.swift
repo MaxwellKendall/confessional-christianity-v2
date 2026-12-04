@@ -268,6 +268,37 @@ public struct BatchChunkReader: Sendable {
     }
 }
 
+/// Why a batch read stopped before every page was read (TKL-1109). Every page and every
+/// chunk already read stays saved; the read picks up with the chunks still pending.
+public enum BatchReadStop: String, CaseIterable, Equatable, Sendable {
+    case offline, signedOut, rateLimited, unavailable
+
+    /// Starts again by itself when the network returns.
+    public var resumesWhenOnline: Bool { self == .offline }
+    /// Starts again by itself once the person signs in.
+    public var resumesOnSignIn: Bool { self == .signedOut }
+
+    /// What happened and what to do.
+    public var message: String {
+        switch self {
+        case .offline: "You're offline. Your photos are saved, and reading resumes by itself when you're back online."
+        case .signedOut: "Sign in to read your notes. Your photos are saved, and reading picks up where it stopped."
+        case .rateLimited: "That's a lot of notes for one hour. What was read is saved; read the rest in an hour."
+        case .unavailable: "The notes service isn't answering. What was read is saved; try again in a moment."
+        }
+    }
+
+    /// The button that resumes it now.
+    public var actionTitle: String {
+        switch self {
+        case .offline: "Try now"
+        case .signedOut: "Sign in"
+        case .rateLimited: "Read the rest"
+        case .unavailable: "Try again"
+        }
+    }
+}
+
 /// A group turned into a note's files: what the app's note record needs.
 public struct BatchMaterializedGroup: Equatable, Sendable {
     public let noteId: UUID

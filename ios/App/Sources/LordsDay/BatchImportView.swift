@@ -83,15 +83,15 @@ struct BatchImportView: View {
         #endif
         .task {
             // Try once on reopening even when offline so the saved request has visible status.
-            model.resumeReading(online: true)
+            model.resumeReading(online: true, signedIn: auth.phase.isSignedIn)
             for await online in NetworkConnectivity.shared.onlineUpdates() {
-                model.resumeReading(online: online)
+                model.resumeReading(online: online, signedIn: auth.phase.isSignedIn)
             }
         }
         .onChange(of: auth.phase.isSignedIn) { _, signedIn in
-            if signedIn && model.failure == .accountNeeded {
+            if signedIn && model.stop == .signedOut {
                 showsSignIn = false
-                model.read()
+                model.resumeReading(online: true, signedIn: true)
             }
         }
         .sheet(isPresented: $showsSignIn, onDismiss: { auth.cancelCode() }) {
@@ -111,7 +111,7 @@ struct BatchImportView: View {
             Task { await model.add(items) }
         }
         .confirmationDialog("Leave this import?", isPresented: $showsCancel, titleVisibility: .visible) {
-            Button("Keep for later") { model.suspend(); onClose() }
+            Button("Keep for later") { onClose() }
             Button("Discard photos", role: .destructive) { model.discard(); onClose() }
         } message: {
             Text("The photos stay on this iPhone until you finish or discard them.")
@@ -207,10 +207,11 @@ struct BatchImportView: View {
                             }
                     }
                 }
-                if let failure = model.failure {
-                    Text(failureText(failure))
+                if let stop = model.stop {
+                    Label(stop.message, systemImage: stop == .offline ? "wifi.slash" : "exclamationmark.circle")
                         .font(.ccUI(14))
-                        .foregroundStyle(.ccDanger)
+                        .foregroundStyle(stop == .offline ? .ccInk2 : .ccDanger)
+                        .accessibilityIdentifier("batch.stop.\(stop.rawValue)")
                 }
                 if model.step == .reading {
                     TimelineView(.periodic(from: .now, by: 0.5)) { context in
@@ -250,8 +251,8 @@ struct BatchImportView: View {
                             .accessibilityIdentifier("batch.choose")
                     }
                     if !model.pages.isEmpty {
-                        primaryButton(model.failure == .accountNeeded ? "Sign in" : model.readCount > 0 ? "Read the rest" : "Read \(model.pages.count) photos") {
-                            if model.failure == .accountNeeded { showsSignIn = true }
+                        primaryButton(model.stop?.actionTitle ?? (model.readCount > 0 ? "Read the rest" : "Read \(model.pages.count) photos")) {
+                            if model.stop == .signedOut && !auth.phase.isSignedIn { showsSignIn = true }
                             else { model.read() }
                         }
                             .accessibilityIdentifier("batch.read")
@@ -294,15 +295,6 @@ struct BatchImportView: View {
         .padding(12)
         .background(Color.ccSurface, in: RoundedRectangle(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.ccLine) }
-    }
-
-    private func failureText(_ failure: CardsGeneratorError) -> String {
-        switch failure {
-        case .accountNeeded: "Sign in to read notes."
-        case .offline: "Your photos are saved. Reading resumes when you're back online."
-        case .rateLimited: "That's a lot of notes for one hour. What was read is saved; read the rest later."
-        default: "The notes service is unavailable. Your photos are saved. Try again in a moment."
-        }
     }
 
     // MARK: Grouping
@@ -707,12 +699,14 @@ struct BatchImportView: View {
 }
 
 #if DEBUG
-/// Screenshot hook: `-LordsDayBatchFixture picker|cap|reading|groups|oversized|failed|queue|review|date|allKept|keep`. Seven sample pages read by
+/// Screenshot hook: `-LordsDayBatchFixture picker|cap|reading|groups|oversized|failed|queue|review|date|allKept|keep|offline|signedOut|rateLimited|unavailable|offlineResume`. Seven sample pages read by
 /// `BatchFixtureGenerator` into three sermons: a date read from the notes (Nov 15), a date from the
 /// photos (Nov 8) and, for `groups`/`review`, a guessed date (`keep` dates it from its photos, Nov 1).
 /// `picker`, `groups` and `review` use a throwaway folder and an in-memory store; `review` opens the
 /// guessed sermon's review. `keep` writes to the app's store, keeps all three reviews and shows the app
-/// (pair with `-StartTab lordsDay -OpenJournal YES` for the journal).
+/// (pair with `-StartTab lordsDay -OpenJournal YES` for the journal). `offline`, `signedOut`, `rateLimited`
+/// and `unavailable` stop the read on its second chunk with that error, after the first six pages
+/// are read (TKL-1109); `offlineResume` stops offline once, then resumes by itself to the groups.
 struct LordsDayBatchFixture: View {
     let scene: String
     @Environment(\.modelContext) private var appContext
@@ -749,8 +743,11 @@ struct LordsDayBatchFixture: View {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("batch-fixture-\(UUID().uuidString)")
             storeProvider = { LordsDayStore(context: context) }
         }
+        let stops: [String: CardsGeneratorError] = ["offline": .offline, "offlineResume": .offline, "signedOut": .accountNeeded,
+                                                    "rateLimited": .rateLimited, "unavailable": .failed]
         let generator = BatchFixtureGenerator(failsPage: scene == "failed" ? 1 : nil,
-                                             pageDelay: scene == "reading" ? .seconds(2) : .milliseconds(120))
+                                             pageDelay: scene == "reading" ? .seconds(2) : .milliseconds(120),
+                                             stopsSecondChunk: stops[scene], stopsOnce: scene == "offlineResume")
         guard let model = try? BatchImportModel(context: context, storeProvider: storeProvider, generator: generator, root: root) else { return }
         if scene == "cap" {
             for index in 1...BatchImportDraft.maxPhotos { model.add(Self.samplePage(index)) }
@@ -814,10 +811,14 @@ final class BatchFixtureGenerator: CardsGenerator, @unchecked Sendable {
     private var nextPage = 0
     private let failsPage: Int?
     private let pageDelay: Duration
+    private var stopsSecondChunk: CardsGeneratorError?
+    private let stopsOnce: Bool
 
-    init(failsPage: Int? = nil, pageDelay: Duration = .milliseconds(120)) {
+    init(failsPage: Int? = nil, pageDelay: Duration = .milliseconds(120), stopsSecondChunk: CardsGeneratorError? = nil, stopsOnce: Bool = false) {
         self.failsPage = failsPage
         self.pageDelay = pageDelay
+        self.stopsSecondChunk = stopsSecondChunk
+        self.stopsOnce = stopsOnce
     }
 
 
@@ -842,11 +843,22 @@ final class BatchFixtureGenerator: CardsGenerator, @unchecked Sendable {
     }
 
     func draft(_ request: LordsDayCardsRequest) -> AsyncThrowingStream<LordsDayCardsEvent, Error> {
-        let start: Int = lock.withLock {
+        let (start, stop): (Int, CardsGeneratorError?) = lock.withLock {
+            // the read stops on the chunk after the first six pages, as a 429, 503, lost network or expired sign-in would
+            if nextPage > 0, let error = stopsSecondChunk {
+                if stopsOnce { stopsSecondChunk = nil }
+                return (nextPage, error)
+            }
             defer { nextPage += request.pages.count }
-            return nextPage
+            return (nextPage, nil)
         }
         let count = request.pages.count
+        if let stop {
+            return AsyncThrowingStream { continuation in
+                continuation.yield(.started(pages: count))
+                continuation.finish(throwing: stop)
+            }
+        }
         return AsyncThrowingStream { continuation in
             let task = Task {
                 continuation.yield(.started(pages: count))

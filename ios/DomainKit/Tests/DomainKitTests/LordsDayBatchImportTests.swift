@@ -59,6 +59,84 @@ final class LordsDayBatchImportTests: XCTestCase {
         XCTAssertEqual(grouped.grouping, groups)
     }
 
+    // MARK: Surviving failures (TKL-1109)
+
+    func testEachStopSaysWhatHappenedAndHowItResumes() {
+        XCTAssertTrue(BatchReadStop.offline.resumesWhenOnline)
+        XCTAssertFalse(BatchReadStop.offline.resumesOnSignIn)
+        XCTAssertTrue(BatchReadStop.signedOut.resumesOnSignIn)
+        XCTAssertFalse(BatchReadStop.signedOut.resumesWhenOnline)
+        XCTAssertFalse(BatchReadStop.rateLimited.resumesWhenOnline)
+        XCTAssertFalse(BatchReadStop.unavailable.resumesWhenOnline)
+        XCTAssertEqual(BatchReadStop.signedOut.actionTitle, "Sign in")
+        XCTAssertEqual(BatchReadStop.rateLimited.actionTitle, "Read the rest")
+        XCTAssertEqual(BatchReadStop.unavailable.actionTitle, "Try again")
+        XCTAssertEqual(BatchReadStop.offline.actionTitle, "Try now", "offline resumes by itself; the button is only for the impatient")
+        for stop in BatchReadStop.allCases {
+            XCTAssertTrue(stop.message.contains("saved"), "\(stop) must say the photos are kept: \(stop.message)")
+        }
+        XCTAssertTrue(BatchReadStop.rateLimited.message.contains("hour"))
+        XCTAssertTrue(BatchReadStop.signedOut.message.lowercased().contains("sign in"))
+        XCTAssertTrue(BatchReadStop.offline.message.contains("back online"))
+    }
+
+    func testAStopMidBatchKeepsEveryPageAndTheReadChunksAndResumesWithTheRest() throws {
+        do {
+            let draft = try BatchImportDraft(root: root)
+            for i in 0..<14 { try draft.addPage(jpeg(UInt8(i)), takenAt: nil) }
+            try draft.requestReading()
+            try draft.record(Self.readChunk(draft.chunks[0]))
+            // The second chunk's call ended in a 429 / offline / 503 before `done`: nothing of it counts.
+            var cut = BatchChunkReader(chunk: draft.chunks[1])
+            cut.apply(.page(0, cardCount: 2, extractedText: "half", generationId: nil))
+            XCTAssertThrowsError(try draft.record(cut))
+        }
+        let reopened = try BatchImportDraft(root: root)
+        XCTAssertEqual(reopened.pages.count, 14)
+        XCTAssertEqual(reopened.readCount, 6)
+        XCTAssertTrue(reopened.hasRequestedReading, "the read resumes by itself on reopening")
+        XCTAssertEqual(reopened.pendingChunks, [6..<12, 12..<14])
+        for (i, page) in reopened.pages.enumerated() { XCTAssertEqual(try reopened.data(for: page.id), jpeg(UInt8(i))) }
+    }
+
+    func testAFailedPageIsRetriedAloneAndTheOtherSermonsAreUntouched() throws {
+        let draft = try BatchImportDraft(root: root)
+        for i in 0..<6 { try draft.addPage(jpeg(UInt8(i)), takenAt: nil) }
+        try draft.record(Self.readChunk(0..<6, sermons: [0: sermon(title: "Lamb"), 3: sermon(title: "Partnership")], failed: [1]))
+        let grouping = try draft.proposeGroups()
+        XCTAssertEqual(grouping.groups.map(\.pageIds.count), [3, 3])
+        let otherBefore = draft.pages(of: grouping.groups[1])
+
+        try draft.record(Self.readChunk(1..<2))
+        XCTAssertEqual(draft.pages[1].read?.failed, false)
+        XCTAssertEqual(draft.pages[1].read?.cards.count, 2)
+        XCTAssertEqual(draft.pages(of: grouping.groups[1]), otherBefore)
+        XCTAssertEqual(draft.grouping, grouping, "retrying never regroups")
+    }
+
+    func testAFailedPageMovedToAnotherSermonLeavesItsOldSermonDraftingTheRest() throws {
+        let draft = try BatchImportDraft(root: root)
+        for i in 0..<6 { try draft.addPage(jpeg(UInt8(i)), takenAt: nil) }
+        try draft.record(Self.readChunk(0..<6, sermons: [0: sermon(title: "Lamb"), 3: sermon(title: "Partnership")], failed: [2]))
+        var grouping = try draft.proposeGroups()
+        let failedId = draft.pages[2].id
+        grouping.move(failedId, to: grouping.groups[1].id)
+        try draft.setGrouping(grouping)
+
+        let now = day(2026, 11, 28)
+        let first = try draft.materialize(grouping.groups[0], now: now, calendar: calendar)
+        let firstReview = try XCTUnwrap(try LordsDayReview.load(noteId: first.noteId, root: root))
+        XCTAssertEqual(firstReview.pageCount, 2)
+        XCTAssertEqual(firstReview.failedPages, [])
+        XCTAssertEqual(firstReview.cards.count, 4)
+
+        let second = try draft.materialize(grouping.groups[1], now: now, calendar: calendar)
+        let secondReview = try XCTUnwrap(try LordsDayReview.load(noteId: second.noteId, root: root))
+        XCTAssertEqual(secondReview.pageCount, 4)
+        XCTAssertEqual(secondReview.failedPages, [0], "the moved page is first in batch order and still offers a retry")
+        XCTAssertEqual(secondReview.cards.count, 6)
+    }
+
     func testMoveToNewGroupAndBackRemovesEmptyGroup() {
         let pages = [page(), page(), page()]
         var grouping = SermonGrouping.propose(pages)

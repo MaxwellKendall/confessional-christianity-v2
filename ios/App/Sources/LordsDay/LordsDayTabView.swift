@@ -26,6 +26,9 @@ struct LordsDayTabView: View {
     @Query private var observedCards: [NoteCard]
     @State private var capture: CaptureModel?
     @State private var batch: BatchImportModel?
+    /// An import closed with "Keep for later" (TKL-1109): it keeps reading, and picks its read back
+    /// up by itself when the network returns or the person signs in; reopening the import shows it.
+    @State private var parkedBatch: BatchImportModel?
     /// Set by the capture's "Import several sermons", so its cover's dismissal opens the import.
     @State private var importAfterCapture = false
     @State private var capturesTyping = false
@@ -75,7 +78,10 @@ struct LordsDayTabView: View {
             }, startsTyping: capturesTyping)
         }
         .fullScreenCover(item: $batch, onDismiss: refresh) { model in
-            BatchImportView(model: model, onClose: { batch = nil }, onKeep: {
+            BatchImportView(model: model, onClose: {
+                parkedBatch = BatchImportDraft.exists() ? model : nil
+                batch = nil
+            }, onKeep: {
                 ReminderScheduler.shared.refresh(in: context, keptSermon: true)
             }, onJournal: {
                 batch = nil
@@ -105,6 +111,7 @@ struct LordsDayTabView: View {
             SignInSheet()
         }
         .onChange(of: auth.phase.isSignedIn) { _, signedIn in
+            if signedIn { resumeParkedBatch(online: !offline) }
             guard signedIn, let typing = captureAfterSignIn else { return }
             captureAfterSignIn = nil
             // Let the sign-in sheet finish closing before the capture covers the tab.
@@ -175,6 +182,7 @@ struct LordsDayTabView: View {
         .task {
             for await online in NetworkConnectivity.shared.onlineUpdates() {
                 offline = !online
+                resumeParkedBatch(online: online)
                 if online, let pending, pending.review.retryWhenOnline, pending.review.canRetry {
                     pending.retry()
                 }
@@ -396,6 +404,16 @@ struct LordsDayTabView: View {
         WidgetCenter.shared.reloadTimelines(ofKind: "LordsDayWidget")
     }
 
+    /// A batch whose read was requested and stopped (offline, signed out) resumes with the import
+    /// closed; one never opened this launch is loaded from its saved state first.
+    private func resumeParkedBatch(online: Bool) {
+        guard online, batch == nil, BatchImportDraft.exists() else { return }
+        if parkedBatch == nil {
+            parkedBatch = try? BatchImportModel(context: context, storeProvider: makeStoreProvider(), generator: makeGenerator())
+        }
+        parkedBatch?.resumeReading(online: online, signedIn: auth.phase.isSignedIn)
+    }
+
     private func makeGenerator() -> CardsGenerator {
         if OnlineReplayGenerator.isOn { return OnlineReplayGenerator() }
         return LiveCardsGenerator(accessToken: { [auth] forceRefresh in
@@ -409,7 +427,8 @@ struct LordsDayTabView: View {
         if importAfterCapture {
             importAfterCapture = false
             // An untouched capture leaves nothing behind; one with pages stays saved to resume.
-            batch = try? BatchImportModel(context: context, storeProvider: makeStoreProvider(), generator: makeGenerator())
+            batch = parkedBatch ?? (try? BatchImportModel(context: context, storeProvider: makeStoreProvider(), generator: makeGenerator()))
+            parkedBatch = nil
             return
         }
         guard let id = draftAfterCapture else { return }

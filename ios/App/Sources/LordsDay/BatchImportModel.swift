@@ -21,7 +21,8 @@ final class BatchImportModel {
     private(set) var grouping: SermonGrouping?
     private(set) var edits: [UUID: SermonDetailsEdit] = [:]
     private(set) var retryingPage: UUID?
-    private(set) var failure: CardsGeneratorError?
+    /// Why the read stopped, if it did (TKL-1109): every page and every chunk read stays saved.
+    private(set) var stop: BatchReadStop?
     /// What the model says it is doing while it reads (TKL-1098): the newest thought summary of
     /// the chunk being read, so a 15-second read shows its progress instead of a bare bar.
     private(set) var thought: String?
@@ -45,13 +46,24 @@ final class BatchImportModel {
     var remainingPhotos: Int { BatchImportDraft.maxPhotos - pages.count }
     var readCount: Int { draft.readCount }
 
-    func resumeReading(online: Bool) {
-        guard online, draft.hasRequestedReading, failure == nil || failure == .offline else { return }
-        read()
+    /// Picks a requested read back up: on reopening, when the network returns (offline) or
+    /// after signing in. A rate limit or an unavailable server waits for the person's tap.
+    func resumeReading(online: Bool, signedIn: Bool = false) {
+        guard online, step == .picking, draft.hasRequestedReading else { return }
+        switch stop {
+        case nil, .offline?: read()
+        case .signedOut?: if signedIn { read() }
+        case .rateLimited?, .unavailable?: return
+        }
     }
 
-    func suspend() {
-        task?.cancel()
+    static func stop(for error: Error) -> BatchReadStop {
+        switch error as? CardsGeneratorError {
+        case .offline?: .offline
+        case .accountNeeded?: .signedOut
+        case .rateLimited?: .rateLimited
+        default: (error as? URLError).map { [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains($0.code) } == true ? .offline : .unavailable
+        }
     }
 
     /// Resumes the batch in progress, if there is one.
@@ -119,7 +131,7 @@ final class BatchImportModel {
         do { try draft.requestReading() }
         catch { saveFailed = true; return }
         task?.cancel()
-        failure = nil
+        stop = nil
         thought = nil
         step = .reading
         task = Task { [weak self] in
@@ -139,7 +151,7 @@ final class BatchImportModel {
                     self.pages = self.draft.pages
                 } catch {
                     if Task.isCancelled { return }
-                    self.failure = (error as? CardsGeneratorError) ?? .failed
+                    self.stop = Self.stop(for: error)
                     self.step = .picking
                     return
                 }
