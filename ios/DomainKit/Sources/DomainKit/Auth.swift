@@ -57,6 +57,14 @@ public enum CodePurpose: Equatable, Sendable {
     case signUp
 }
 
+/// TKL-965: the other ways into the studio pool besides an emailed code.
+public enum SignInProvider: String, Equatable, Sendable, CaseIterable {
+    /// Native Sign in with Apple (StudioAuth's custom auth through the studio's appleStart).
+    case apple
+    /// Google through the studio pool's hosted sign-in page.
+    case google
+}
+
 public struct AuthUser: Equatable, Hashable, Sendable {
     public let id: String
     public let email: String?
@@ -64,6 +72,13 @@ public struct AuthUser: Equatable, Hashable, Sendable {
     public init(id: String, email: String?) {
         self.id = id
         self.email = email
+    }
+
+    /// What Settings shows for the account. Apple accounts whose address is hidden get a placeholder
+    /// `<hash>@apple-signin.invalid` from the studio pool; that isn't an address to show anyone.
+    public var accountLabel: String {
+        guard let email, !email.isEmpty else { return "Signed in" }
+        return email.hasSuffix("@apple-signin.invalid") ? "Apple ID" : email
     }
 }
 
@@ -76,6 +91,8 @@ public enum AuthPhase: Equatable, Sendable {
     case verifying(email: String, code: String, purpose: CodePurpose = .signIn)
     /// Sign-up confirmed; the automatic sign-in that follows is in flight.
     case signingIn(email: String)
+    /// TKL-965: Apple's sheet or Google's hosted page is open, or its result is being exchanged.
+    case signingInWithProvider(SignInProvider)
     case signedIn(AuthUser)
 
     public var user: AuthUser? {
@@ -89,7 +106,7 @@ public enum AuthPhase: Equatable, Sendable {
     /// code, or finishing post-sign-up auto sign-in).
     public var isInFlight: Bool {
         switch self {
-        case .sendingCode, .verifying, .signingIn: true
+        case .sendingCode, .verifying, .signingIn, .signingInWithProvider: true
         default: false
         }
     }
@@ -120,6 +137,8 @@ public enum AuthError: Equatable, Sendable {
     case invalidCode
     case sendFailed(String)
     case verifyFailed(String)
+    /// TKL-965: Apple or Google sign-in failed (not cancelled).
+    case providerFailed(String)
 }
 
 public enum AuthEvent: Equatable, Sendable {
@@ -144,6 +163,13 @@ public enum AuthEvent: Equatable, Sendable {
     case sessionEnded
     /// The SDK reports a (new or refreshed) session for this user.
     case sessionUpdated(AuthUser)
+    /// TKL-965: Apple or Google sign-in starts (from the email form or the code form).
+    case startProvider(SignInProvider)
+    /// The person closed Apple's sheet or Google's page: back to guest, no error.
+    case providerCancelled
+    case providerFailed(String)
+    /// The studio deleted the account (or this app's access to it); the local session is gone.
+    case accountDeleted
 }
 
 public struct AuthMachine: Equatable, Sendable {
@@ -199,7 +225,23 @@ public struct AuthMachine: Equatable, Sendable {
         case (.verifying(let email, _, .signUp), .signUpConfirmed):
             phase = .signingIn(email: email)
 
-        case (.verifying, .verified(let user)), (.signingIn, .verified(let user)):
+        case (.guest, .startProvider(let provider)), (.awaitingCode, .startProvider(let provider)):
+            lastError = nil
+            phase = .signingInWithProvider(provider)
+
+        case (.signingInWithProvider, .providerCancelled):
+            lastError = nil
+            phase = .guest
+
+        case (.signingInWithProvider, .providerFailed(let message)):
+            lastError = .providerFailed(message)
+            phase = .guest
+
+        case (.signedIn, .accountDeleted):
+            lastError = nil
+            phase = .guest
+
+        case (.verifying, .verified(let user)), (.signingIn, .verified(let user)), (.signingInWithProvider, .verified(let user)):
             lastError = nil
             phase = .signedIn(user)
 
@@ -228,4 +270,80 @@ public struct AuthMachine: Equatable, Sendable {
         }
         return true
     }
+}
+
+// MARK: - Account deletion (TKL-965, App Review 5.1.1(v))
+
+/// Why deleting didn't happen. Nothing was deleted in either case.
+public enum DeletionFailure: Equatable, Sendable {
+    /// The session was refused (401): sign in again first.
+    case signInAgain
+    /// The studio endpoint's message, e.g. Apple's token couldn't be revoked, or the network.
+    case message(String)
+}
+
+public enum AccountDeletionPhase: Equatable, Sendable {
+    case idle
+    /// The confirmation that says what is removed is showing.
+    case confirming
+    case deleting
+    /// Shown inline under the confirmation, with Retry.
+    case failed(DeletionFailure)
+    /// Deleted; the app signs out, clears synced state and is a guest.
+    case done
+
+    public var isInFlight: Bool { self == .deleting }
+
+    public var failureMessage: String? {
+        guard case .failed(let failure) = self else { return nil }
+        switch failure {
+        case .signInAgain: return "Sign in again, then delete your account."
+        case .message(let message): return message
+        }
+    }
+}
+
+public enum AccountDeletionEvent: Equatable, Sendable {
+    case request
+    case confirm
+    case cancel
+    case succeeded
+    case failed(DeletionFailure)
+    case retry
+}
+
+public struct AccountDeletionMachine: Equatable, Sendable {
+    public private(set) var phase: AccountDeletionPhase
+
+    public init(phase: AccountDeletionPhase = .idle) { self.phase = phase }
+
+    @discardableResult
+    public mutating func handle(_ event: AccountDeletionEvent) -> Bool {
+        switch (phase, event) {
+        case (.idle, .request), (.done, .request):
+            phase = .confirming
+        case (.confirming, .confirm), (.failed, .retry):
+            phase = .deleting
+        case (.confirming, .cancel), (.failed, .cancel):
+            phase = .idle
+        case (.deleting, .succeeded):
+            phase = .done
+        case (.deleting, .failed(let failure)):
+            phase = .failed(failure)
+        default:
+            return false
+        }
+        return true
+    }
+}
+
+public enum AccountDeletionCopy {
+    public static let button = "Delete Account"
+    public static let title = "Delete your account?"
+    public static let confirmation = """
+        This deletes your account and everything synced to it: your children and their catechism progress, \
+        your Lord's Day notes and cards, and your reading place. It also clears the copies on this iPhone. \
+        Children shared with another parent are removed for them too. This can't be undone.
+        """
+    public static let confirmButton = "Delete Account"
 }
