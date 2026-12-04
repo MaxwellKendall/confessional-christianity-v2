@@ -213,11 +213,13 @@ interface GroupingBatch {
 
 const groupingEval = JSON.parse(readFileSync(path.join(DIR, 'grouping.json'), 'utf8')) as {
   gapHours: number;
+  photos?: Record<string, string>;
   batches: GroupingBatch[];
 };
 
 const runGroupingBatch = async (batch: GroupingBatch, model: string, apiKey: string) => {
-  const photoOf = (id: string) => cases.find((c) => c.id === id)!.photo!;
+  // grouping-only photos (a headless continuation page, TKL-1105) first, then the golden photos
+  const photoOf = (id: string) => groupingEval.photos?.[id] ?? cases.find((c) => c.id === id)!.photo!;
   const sermons: (SermonDetails | null)[] = batch.pages.map(() => null);
   let costUsd = 0;
   for (let start = 0; start < batch.pages.length; start += MAX_PAGES) {

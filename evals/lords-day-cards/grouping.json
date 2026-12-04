@@ -1,18 +1,11 @@
 {
-  "_about": "Grouping cases for batch import (TKL-1107): golden photos concatenated into multi-sermon batches. `recorded` is each photo's per-page `sermon` event as gemini-3.8-flash read it in evals/lords-day-cards/results/gemini-3.8-flash.json (the recorded page events the offline score replays; no model call). `takenAt` is the photo time the app reads from EXIF; the golden photos have theirs stripped, so these are synthetic: one sitting (minutes apart), or one sermon per week. sermon-02 names nothing, so it stands in for a sermon's continuation page (truth: same group as the page before) unless it was photographed on another day. `truth` lists each sermon's pages by batch index. Scored offline by test/lordsDayGrouping.test.ts (TS) and SermonGroupingTests (Swift: same rule); the live case in run.eval.ts sends the photos through the cards call in chunks of 6 and scores the events it gets back.",
+  "_about": "Grouping cases for batch import (TKL-1107): golden photos concatenated into multi-sermon batches. `recorded` is each photo's per-page `sermon` event as gemini-3.8-flash read it in evals/lords-day-cards/results/gemini-3.8-flash.json (the recorded page events the offline score replays; no model call). `takenAt` is the photo time the app reads from EXIF; the golden photos have theirs stripped, so these are synthetic: one sitting (minutes apart), or one sermon per week. A continuation page (truth: same group as the page before, unless photographed on another day) is `continuation-01`, sermon-02's photo cut below its \"Matthew 5:9; 43-48\" heading, quote and intro (TKL-1105: sermon-02 itself has that heading, so the model rightly read it as a new sermon and the live eval scored the fixture's mistake). Grouping-only photos are listed in `photos`; the rest are golden photos from truth.json. `truth` lists each sermon's pages by batch index. Scored offline by test/lordsDayGrouping.test.ts (TS) and SermonGroupingTests (Swift: same rule); the live case in run.eval.ts sends the photos through the cards call in chunks of 6 and scores the events it gets back.",
   "gapHours": 6,
   "recorded": {
     "sermon-01": {
       "title": "Benediction",
       "preacher": null,
       "passage": "2 Thessalonians 3:17",
-      "church": null,
-      "serviceDate": null
-    },
-    "sermon-02": {
-      "title": null,
-      "preacher": null,
-      "passage": null,
       "church": null,
       "serviceDate": null
     },
@@ -85,7 +78,17 @@
       "passage": "Mark 4:33-41",
       "church": null,
       "serviceDate": "2020-07-26"
+    },
+    "continuation-01": {
+      "title": null,
+      "preacher": null,
+      "passage": null,
+      "church": null,
+      "serviceDate": null
     }
+  },
+  "photos": {
+    "continuation-01": "photos/continuation-01.jpg"
   },
   "batches": [
     {
@@ -147,7 +150,7 @@
           "takenAt": "2026-11-27T20:00:00Z"
         },
         {
-          "case": "sermon-02",
+          "case": "continuation-01",
           "takenAt": "2026-11-27T20:01:00Z"
         },
         {
@@ -159,7 +162,7 @@
           "takenAt": "2026-11-27T20:03:00Z"
         },
         {
-          "case": "sermon-02",
+          "case": "continuation-01",
           "takenAt": "2026-11-27T20:04:00Z"
         },
         {
@@ -200,11 +203,11 @@
           "takenAt": "2026-11-01T17:00:00Z"
         },
         {
-          "case": "sermon-02",
+          "case": "continuation-01",
           "takenAt": "2026-11-01T17:02:00Z"
         },
         {
-          "case": "sermon-02",
+          "case": "continuation-01",
           "takenAt": "2026-11-08T17:00:00Z"
         },
         {
@@ -212,7 +215,7 @@
           "takenAt": "2026-11-15T17:00:00Z"
         },
         {
-          "case": "sermon-02",
+          "case": "continuation-01",
           "takenAt": "2026-11-15T17:03:00Z"
         }
       ],

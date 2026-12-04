@@ -1,0 +1,231 @@
+{
+  "model": "gemini-3.8-flash",
+  "date": "2026-12-04T09:56:54.759Z",
+  "results": [
+    {
+      "id": "headings-no-timestamps",
+      "correct": 5,
+      "total": 5,
+      "pass": true,
+      "groups": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ]
+      ],
+      "truth": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ]
+      ],
+      "sermons": [
+        {
+          "title": "Triumph of the Lamb",
+          "preacher": null,
+          "passage": "Revelation 1:1-3",
+          "church": null,
+          "serviceDate": "2020-09-20"
+        },
+        {
+          "title": null,
+          "preacher": null,
+          "passage": "Galatians 5:16-26",
+          "church": null,
+          "serviceDate": "2020-09-06"
+        },
+        {
+          "title": "Gospel Partnership",
+          "preacher": null,
+          "passage": "Philippians 4:14-20",
+          "church": null,
+          "serviceDate": "2020-08-16"
+        },
+        {
+          "title": "A Tale of Two Prayers",
+          "preacher": null,
+          "passage": "Luke 18:9-14",
+          "church": null,
+          "serviceDate": "2020-08-16"
+        },
+        {
+          "title": "An Fearful Circumstance",
+          "preacher": "Rev Ross Hodges",
+          "passage": "Mark 4:33-41",
+          "church": null,
+          "serviceDate": "2020-07-26"
+        },
+        {
+          "title": "Benediction",
+          "preacher": null,
+          "passage": "2 Thessalonians 3:17",
+          "church": null,
+          "serviceDate": null
+        }
+      ],
+      "costUsd": 0.039709499999999995
+    },
+    {
+      "id": "one-sitting-with-continuations",
+      "correct": 5,
+      "total": 6,
+      "pass": false,
+      "groups": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ]
+      ],
+      "sermons": [
+        {
+          "title": "Rules for Walking in Fellowship",
+          "preacher": null,
+          "passage": null,
+          "church": null,
+          "serviceDate": null
+        },
+        null,
+        {
+          "title": null,
+          "preacher": null,
+          "passage": "Malachi 1:2-5",
+          "church": null,
+          "serviceDate": "2026-10-16"
+        },
+        {
+          "title": "Congregational Singing to the Glory of God (pt II)",
+          "preacher": null,
+          "passage": "Psalms 98",
+          "church": null,
+          "serviceDate": null
+        },
+        null,
+        {
+          "title": "Congregational Singing to the Glory of God",
+          "preacher": null,
+          "passage": "Psalms 98",
+          "church": null,
+          "serviceDate": null
+        },
+        {
+          "title": "A Prayer of Bold Witness",
+          "preacher": null,
+          "passage": "Acts 4:23-31",
+          "church": null,
+          "serviceDate": null
+        }
+      ],
+      "costUsd": 0.043557
+    },
+    {
+      "id": "weekly-photos",
+      "correct": 4,
+      "total": 4,
+      "pass": true,
+      "groups": [
+        [
+          0,
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "sermons": [
+        {
+          "title": "Benediction",
+          "preacher": null,
+          "passage": "2 Thessalonians 3:17",
+          "church": null,
+          "serviceDate": null
+        },
+        null,
+        null,
+        {
+          "title": null,
+          "preacher": null,
+          "passage": "Malachi 1:2-5",
+          "church": null,
+          "serviceDate": "2026-10-16"
+        },
+        null
+      ],
+      "costUsd": 0.030784499999999996
+    }
+  ]
+}
