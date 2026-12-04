@@ -11,7 +11,8 @@ protocol AmplifyAuthClient: Sendable {
     func signIn(username: String) async throws -> AuthSignInResult
     func confirmSignIn(challengeResponse: String) async throws -> AuthSignInResult
     func idToken(forceRefresh: Bool) async throws -> String?
-    func signOut() async
+    /// Amplify's own result: `AWSCognitoSignOutResult`, whose `.failed` leaves the user signed in (TKL-1255).
+    func signOut() async -> AuthSignOutResult
     /// TKL-963: CUSTOM_AUTH without SRP, answered by `confirmSignIn` (native Apple).
     func signInCustom(username: String) async throws -> AuthSignInResult
     /// TKL-963: the hosted sign-in page, straight to one provider.
@@ -56,7 +57,7 @@ private struct LiveAmplifyAuthClient: AmplifyAuthClient {
         return try tokens.getCognitoTokens().get().idToken
     }
 
-    func signOut() async { _ = await Amplify.Auth.signOut() }
+    func signOut() async -> AuthSignOutResult { await Amplify.Auth.signOut() }
 
     func signInCustom(username: String) async throws -> AuthSignInResult {
         try await Amplify.Auth.signIn(
@@ -235,9 +236,19 @@ public final class AmplifyBackend: AuthBackend, StudioSession, @unchecked Sendab
         return reply.deleted
     }
 
-    public func signOut() async {
+    /// TKL-1255: `.complete` and `.partial` (offline: the token revoke, global sign-out or hosted logout failed)
+    /// both clear the local session. `.failed` doesn't: Amplify keeps the user and refuses the next sign-in with
+    /// "There is already a user in signedIn state". That one is tried once more, then thrown as `.signOutFailed`.
+    public func signOut() async throws {
         pendingEmail = nil
-        await client.signOut()
+        for _ in 0..<2 {
+            if Self.signedOutLocally(await client.signOut()) { return }
+        }
+        throw StudioAuthError.signOutFailed
+    }
+
+    static func signedOutLocally(_ result: AuthSignOutResult) -> Bool {
+        (result as? AWSCognitoSignOutResult)?.signedOutLocally ?? true
     }
 
     private static func cognitoError(_ error: AuthError) -> AWSCognitoAuthError? {

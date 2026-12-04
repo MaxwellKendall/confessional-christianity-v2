@@ -97,9 +97,10 @@ final class AuthService {
         }
         #endif
         guard let backend else { return }
-        // A half-finished sign-in from an earlier attempt blocks a new one.
-        await backend.signOut()
         do {
+            // A half-finished sign-in, or a session a failed sign-out left behind, blocks a new one. StudioKit
+            // throws when it can't clear it (TKL-1255), so no sign-in starts on top of a live session.
+            try await backend.signOut()
             // StudioAuth signs a new address up (6-digit code) or sends an existing one an 8-digit code;
             // it doesn't say which, so the code form asks for "the code" (OTPCode takes either length).
             try await backend.sendCode(to: normalized)
@@ -160,10 +161,10 @@ final class AuthService {
 
     /// Signs out on this device. A *partial* sign-out — the token revoke, the global sign-out or
     /// Google's hosted logout page failed — still clears the local session, so this works offline.
-    /// A *failed* one does not (`AWSCognitoSignOutResult.signedOutLocally` is false only there), and
-    /// Amplify then refuses the next sign-in with "There is already a user in signedIn state"
-    /// while the app believes it is a guest (TKL-1252). StudioKit's `signOut` returns nothing, so
-    /// the session is checked here instead.
+    /// A *failed* one does not, and Amplify would refuse the next sign-in with "There is already a
+    /// user in signedIn state" (TKL-1252). StudioKit retries that once and then throws
+    /// (TKL-1255). Local data is already gone by then, so the app still becomes a guest; every
+    /// sign-in path signs out first and reports a failure there instead of starting a sign-in.
     func signOut() async {
         guard isConfigured else { return }
         #if DEBUG
@@ -172,22 +173,19 @@ final class AuthService {
             return
         }
         #endif
-        if let backend { await backend.signOut() } else { _ = await Amplify.Auth.signOut() }
-        await Self.ensureSessionCleared()
+        await Self.signOutLogging(backend)
         Self.clearCachedEmail()
         machine.handle(.signedOut)
     }
 
-    /// Amplify still holding a user after a sign-out means that sign-out failed outright; one more
-    /// attempt clears it. If it still won't go, every sign-in path signs out again before it starts,
-    /// and a reader sees the app's own words rather than the SDK's.
-    private static func ensureSessionCleared() async {
-        guard (try? await Amplify.Auth.getCurrentUser()) != nil else { return }
-        let log = Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
-        log.error("sign-out left the session behind; signing out again (TKL-1252)")
-        _ = await Amplify.Auth.signOut()
-        if (try? await Amplify.Auth.getCurrentUser()) != nil {
-            log.error("session still present after a second sign-out (TKL-1252)")
+    /// Signs out, logging (not surfacing) a sign-out that left the session behind (TKL-1255).
+    private static func signOutLogging(_ backend: AmplifyBackend?) async {
+        guard let backend else { return }
+        do {
+            try await backend.signOut()
+        } catch {
+            Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
+                .error("sign-out left the session behind; the next sign-in signs out first (TKL-1255)")
         }
     }
 
@@ -238,9 +236,9 @@ final class AuthService {
         }
         #endif
         guard let backend else { return }
-        // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252).
-        await backend.signOut()
         do {
+            // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252, TKL-1255).
+            try await backend.signOut()
             try await backend.signInWithApple(credential)
             // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
             pendingName.keep(PendingAppleName.formatted(fullName))
@@ -261,9 +259,9 @@ final class AuthService {
         }
         #endif
         guard let backend else { return }
-        // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252).
-        await backend.signOut()
         do {
+            // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252, TKL-1255).
+            try await backend.signOut()
             try await backend.signInWithGoogle()
             await finishProviderSignIn()
         } catch let error as AuthError where Self.isCancel(error) {
@@ -318,7 +316,7 @@ final class AuthService {
         }
         deletion.handle(.succeeded)
         onDeleted()
-        if let backend { await backend.signOut() }
+        await Self.signOutLogging(backend)
         Self.clearCachedEmail()
         machine.handle(.accountDeleted)
     }
@@ -524,6 +522,8 @@ final class AuthService {
     /// `StudioAuthError`'s messages are the studio's own copy, so they stay.
     private static func message(for error: Error) -> String {
         if let error = error as? AuthError { return AuthCopy.message(for: failureKind(error)) }
+        // A session that wouldn't sign out before a sign-in (TKL-1255) reads as any other stale session.
+        if let error = error as? StudioAuthError, error == .signOutFailed { return AuthCopy.message(for: .staleSession) }
         if let error = error as? StudioAuthError { return error.errorDescription ?? AuthCopy.message(for: .other) }
         return AuthCopy.message(for: .other)
     }

@@ -43,7 +43,7 @@ final class CanonicalSignInTests: XCTestCase {
         try await auth.sendCode(to: "maxwell.n.kendall@gmail.com")
         guard case .unconfirmed(let code) = pool.users["maxwellnkendall@gmail.com"] else { return XCTFail("expected the canonical user") }
         _ = try await auth.confirm(code: code)
-        await auth.signOut()
+        try await auth.signOut()
 
         try await auth.sendCode(to: "maxwellnkendall@gmail.com")
         XCTAssertEqual(Array(pool.users.keys), ["maxwellnkendall@gmail.com"])
