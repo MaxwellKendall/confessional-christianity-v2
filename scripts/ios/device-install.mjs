@@ -163,7 +163,9 @@ export function run(argv, { cwd = process.cwd(), exec = execute, log = console.l
       exec("xcodebuild", [
         "-project", "ConfessionalChristianity.xcodeproj", "-scheme", "ConfessionalChristianity",
         "-configuration", configuration, "-destination", "generic/platform=iOS",
-        "-derivedDataPath", derived, "-allowProvisioningUpdates", "build",
+        "-derivedDataPath", derived, "-allowProvisioningUpdates",
+        // TKL-965: amplify-swift's smithy-swift build plugin (via StudioKit).
+        "-skipPackagePluginValidation", "build",
       ], appDir);
       const app = join(derived, "Build", "Products", `${configuration}-iphoneos`, "ConfessionalChristianity.app");
       const bundleProblem = checkBuiltApp(app, configuration);

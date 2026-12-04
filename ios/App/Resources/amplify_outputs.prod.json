@@ -4,6 +4,26 @@
     "aws_region": "us-east-1",
     "user_pool_id": "us-east-1_80qmmpRpD",
     "user_pool_client_id": "138ua04t4vtitttt5uaq72iji2",
+    "oauth": {
+      "identity_providers": [
+        "SIGN_IN_WITH_APPLE",
+        "GOOGLE"
+      ],
+      "domain": "tkl-studio-prod.auth.us-east-1.amazoncognito.com",
+      "scopes": [
+        "openid",
+        "email",
+        "profile",
+        "aws.cognito.signin.user.admin"
+      ],
+      "redirect_sign_in_uri": [
+        "confessional://auth"
+      ],
+      "redirect_sign_out_uri": [
+        "confessional://auth"
+      ],
+      "response_type": "code"
+    },
     "standard_required_attributes": [
       "email"
     ],

@@ -2,8 +2,28 @@
   "version": "1.4",
   "auth": {
     "aws_region": "us-east-1",
-    "user_pool_id": "us-east-1_Tbhzx2V7a",
-    "user_pool_client_id": "1qibu96101fa0n6iaiuqmpklq1",
+    "user_pool_id": "us-east-1_7As1IQnUY",
+    "user_pool_client_id": "7j0hcan1l99f805snqr73eci21",
+    "oauth": {
+      "identity_providers": [
+        "SIGN_IN_WITH_APPLE",
+        "GOOGLE"
+      ],
+      "domain": "tkl-studio-dev.auth.us-east-1.amazoncognito.com",
+      "scopes": [
+        "openid",
+        "email",
+        "profile",
+        "aws.cognito.signin.user.admin"
+      ],
+      "redirect_sign_in_uri": [
+        "confessional://auth"
+      ],
+      "redirect_sign_out_uri": [
+        "confessional://auth"
+      ],
+      "response_type": "code"
+    },
     "standard_required_attributes": [
       "email"
     ],
@@ -18,7 +38,6 @@
     "mfa_methods": []
   },
   "custom": {
-    "apple_start_url": "https://6fbtjph2oj74k3a7ovlmpndmsm0whktf.lambda-url.us-east-1.on.aws/",
     "account_sync_url": "https://kzceqr3xobd57covn5fuqsfiwi.appsync-api.us-east-1.amazonaws.com/graphql"
   }
 }

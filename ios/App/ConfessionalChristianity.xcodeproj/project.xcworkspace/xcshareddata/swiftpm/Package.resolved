@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/aws-amplify/amplify-swift",
       "state" : {
-        "revision" : "24b6c264211c0579a62d48e0656d674551334ebb",
-        "version" : "2.62.0"
+        "revision" : "520fa29101ac7bfa81f9ffa5abaf832f9467fd7c",
+        "version" : "2.64.0"
       }
     },
     {
@@ -32,8 +32,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/awslabs/aws-crt-swift",
       "state" : {
-        "revision" : "d1678252cb3da2d34f70db43e402927360df4d8c",
-        "version" : "0.64.1"
+        "revision" : "bb952f4afde4fb6e8ea8813a641973ba6c2ab9eb",
+        "version" : "0.64.5"
       }
     },
     {
@@ -41,8 +41,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/awslabs/aws-sdk-swift",
       "state" : {
-        "revision" : "61b8c1968aeae4d42226e3b452ab864fd0b96523",
-        "version" : "1.7.60"
+        "revision" : "e6f4fb5d5a8b6d4d560f87c8b0107b743f3f591c",
+        "version" : "1.8.31"
       }
     },
     {
@@ -50,8 +50,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/smithy-lang/smithy-swift",
       "state" : {
-        "revision" : "31336dfea2e448523630ea1fe4d83ddc1156de3c",
-        "version" : "0.242.0"
+        "revision" : "bb7ae0bac6896d15d7452c32b0e084348fac8a2a",
+        "version" : "0.268.0"
       }
     },
     {
@@ -271,5 +271,5 @@
       }
     }
   ],
-  "version" : 3
+  "version" : 2
 }

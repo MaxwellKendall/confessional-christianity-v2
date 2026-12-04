@@ -119,6 +119,8 @@ test("regenerates the project, then builds the Release app and records each succ
   expect(calls[1]).toEqual(["xcodebuild", expect.arrayContaining([
     "-scheme", "ConfessionalChristianity", "-configuration", "Release",
     "-destination", "generic/platform=iOS",
+    // TKL-965: amplify-swift 2.64.0 (via StudioKit) brings smithy-swift's build plugin.
+    "-skipPackagePluginValidation",
   ]), appDir]);
   expect(calls[2]).toEqual(["xcrun", [
     "devicectl", "device", "install", "app", "--device", "PHONE",

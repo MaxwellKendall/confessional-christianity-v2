@@ -6,12 +6,16 @@ options:
 packages:
   DomainKit:
     path: ../DomainKit
-  # Accounts (TKL-928): Cognito email-code sign-in (infra/). Pinned to
-  # barbrabell's version: 2.63.1 doesn't build here (TKL-768). The resolved
-  # versions are tracked in the .xcodeproj's xcshareddata/swiftpm/Package.resolved.
+  # Accounts (TKL-965): the studio pool through studio-platform's StudioKit
+  # (StudioAuth: email code, native Apple, hosted Google, deletion), vendored at
+  # ios/StudioKit (scripts/ios/studiokit-vendor.mjs; don't edit the copy).
+  # StudioKit pins amplify-swift (exact 2.64.0); the app names the same version
+  # so AuthService can also use Amplify's session restore and Hub events.
+  StudioKit:
+    path: ../StudioKit
   Amplify:
     url: https://github.com/aws-amplify/amplify-swift
-    exactVersion: 2.62.0
+    exactVersion: 2.64.0
 targets:
   ConfessionalChristianity:
     type: application
@@ -23,6 +27,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: DomainKit
+      - package: StudioKit
+        product: StudioAuth
       - package: Amplify
         product: Amplify
       - package: Amplify
@@ -47,6 +53,11 @@ targets:
           - CFBundleURLName: com.confessionalchristianity.app.widget-link
             CFBundleURLSchemes:
               - confessionalchristianity
+          # TKL-965: the studio confessional client's hosted sign-in callback (confessional://auth),
+          # so Google's page can return to the app.
+          - CFBundleURLName: com.confessionalchristianity.app.auth
+            CFBundleURLSchemes:
+              - confessional
         # Lord's Day capture (TKL-860): photographing sermon notes.
         NSCameraUsageDescription: Photograph your handwritten sermon notes so the app can turn them into cards for the week. Photos are kept on your iPhone, sent only to draft the cards, and not stored online.
         NSPhotoLibraryUsageDescription: Choose a photo of your sermon notes you already took, to turn it into cards for the week.
@@ -64,6 +75,9 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.confessionalchristianity.app
+        # TKL-965: Sign in with Apple (App Review 4.8, since email sign-in is offered).
+        com.apple.developer.applesignin:
+          - Default
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.confessionalchristianity.app
@@ -77,14 +91,14 @@ targets:
         DEVELOPMENT_TEAM: 7GZKY29XJH
         CODE_SIGN_STYLE: Automatic
       configs:
-        # Each build bundles only its own user pool: Debug uses ConfessionalChristianity-dev
-        # (infra/, until TKL-965 moves dev to the studio pool) and Release uses Studio-prod
-        # (~/dev/studio-platform, `npm run outputs confessional prod`, TKL-1041). Without the
-        # configuration's file the app runs as a guest and `device-install` refuses.
+        # Each build bundles only its own stage: Debug uses Studio-dev and Release Studio-prod,
+        # both the studio pool's confessional client (TKL-965; `cd infra && npm run outputs <stage>`
+        # writes amplify_outputs.<stage>.json and studio_auth.<stage>.json). Without the
+        # configuration's amplify file the app runs as a guest and `device-install` refuses.
         Debug:
-          EXCLUDED_SOURCE_FILE_NAMES: amplify_outputs.prod.json
+          EXCLUDED_SOURCE_FILE_NAMES: amplify_outputs.prod.json studio_auth.prod.json
         Release:
-          EXCLUDED_SOURCE_FILE_NAMES: amplify_outputs.dev.json
+          EXCLUDED_SOURCE_FILE_NAMES: amplify_outputs.dev.json studio_auth.dev.json
 
   # TKL-947: taps the real Lord's Day screens so the loop's events go out from
   # a simulator. Not part of `build`; run with `xcodebuild test` (see CLAUDE.md).

@@ -7,11 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00C5D999188E89A9E769F06C /* studio_auth.prod.json in Resources */ = {isa = PBXBuildFile; fileRef = 39B00970FFD1C20E132CC962 /* studio_auth.prod.json */; };
 		03406E43F389106CA35A9696 /* LaunchOpening.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED886F4D74FDA0C6440E667 /* LaunchOpening.swift */; };
 		0590F6F8E67EEB4D72E6945C /* LordsDayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E3C2D6F8DDE98D15A8C2D8 /* LordsDayWidget.swift */; };
 		071133A6E8575DC8F1628D43 /* AlgoliaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32915AE286582745AF6691CB /* AlgoliaClient.swift */; };
 		078ADB6E19374EF694819591 /* DomainKit in Frameworks */ = {isa = PBXBuildFile; productRef = 17B689653BB9AF85B87373ED /* DomainKit */; };
 		0A95D2F5FD0802B8BF20591E /* BatchImportModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1EE204A0C313AC5E2765B04 /* BatchImportModel.swift */; };
+		0D68B75E1E05F8639210516E /* AccountDeletionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29807F2740EA92007137BF45 /* AccountDeletionSheet.swift */; };
 		146A501329EAAC4041266E5F /* Cinzel-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E38A936D51B1960620B4EA13 /* Cinzel-SemiBold.ttf */; };
 		14F7975F68D4AEC8E0E0AD6A /* SermonCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2C0E1A34CAA850FC9DAEC57 /* SermonCardView.swift */; };
 		1759D64CAD6C6F870DE4716A /* JumpToQuestionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 943068F9BE1D5E9C1869664E /* JumpToQuestionView.swift */; };
@@ -44,13 +46,14 @@
 		58641ED3BB13D794A63BE99F /* ConfessionalChristianityApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D721D4D4D91E53FCEF7C32EB /* ConfessionalChristianityApp.swift */; };
 		5F0AE0B4CA8FD0DDD6ADC7BA /* JournalSermonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF4EBFFAF6B1CC5D8878AFE /* JournalSermonView.swift */; };
 		617170D8BB94B48A2C5FCD5D /* amplify_outputs.prod.json in Resources */ = {isa = PBXBuildFile; fileRef = 98955822F58692860E6C5A5F /* amplify_outputs.prod.json */; };
+		63D85FC87B3603C9ABC71EB3 /* studio_auth.dev.json in Resources */ = {isa = PBXBuildFile; fileRef = 251EA0508F0E8C90167BFFEC /* studio_auth.dev.json */; };
 		692CB9E74D225A2D246DBA8D /* ReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40797696A5509325DBB12C39 /* ReminderScheduler.swift */; };
 		699BBA642E6623CA71E1F367 /* LordsDayReelReaderReturnUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D6E1D4EA964420332496491 /* LordsDayReelReaderReturnUITests.swift */; };
 		6A64E5CC479AEDE55CD2690D /* WidgetFaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB0F46D35B7A03F6BD64A312 /* WidgetFaceViews.swift */; };
 		6A97BA0F07B755DABF4297B5 /* ReaderConfessionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421AEA827B9B261BB8EB27EE /* ReaderConfessionsSheet.swift */; };
 		735B92C856F999EE4F7294F6 /* CatechismTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99285AF1E154635D23996AA9 /* CatechismTabView.swift */; };
 		744A53A6115745E063B78CE1 /* MilestonesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5673ACB1419E8AFFF76F5A /* MilestonesView.swift */; };
-		75451952A5462840218DB17A /* AWSCognitoAuthPlugin in Frameworks */ = {isa = PBXBuildFile; productRef = 690790ABE14D2235F9428300 /* AWSCognitoAuthPlugin */; };
+		75451952A5462840218DB17A /* Amplify in Frameworks */ = {isa = PBXBuildFile; productRef = 57854D64558DE7D947F2FFBA /* Amplify */; };
 		771DFCA83B8D42C191A78FB7 /* AppDestinations.swift in Sources */ = {isa = PBXBuildFile; fileRef = B311EBE166E5671F929E97A1 /* AppDestinations.swift */; };
 		7814554949432C8F02E9130E /* WidgetLinkUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DE1AC353D71995F0F3B39F7 /* WidgetLinkUITests.swift */; };
 		78B5CAD5AED7EEBC4EEBAB97 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E69BB26BAE59E9A1DD9E9FB /* PrivacyInfo.xcprivacy */; };
@@ -65,7 +68,8 @@
 		8B7CCA1620D28C8EE82E0212 /* CatechismWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4BE3D3CA7C31C59ACB5286 /* CatechismWidget.swift */; };
 		8E1F53502D81DEB3DC3AACD0 /* ReflectionsRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0696F7777BB06E349FC8B348 /* ReflectionsRoute.swift */; };
 		8EB70FB54B69BE5C58C4BD4D /* WidgetFaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB0F46D35B7A03F6BD64A312 /* WidgetFaceViews.swift */; };
-		92AB57C3C4070DC03CD83935 /* Amplify in Frameworks */ = {isa = PBXBuildFile; productRef = 57854D64558DE7D947F2FFBA /* Amplify */; };
+		917903DD9FDD8F5C3D6DD92C /* ProviderSignInButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45B0E41BF47DB3A2BEC17CE4 /* ProviderSignInButtons.swift */; };
+		92AB57C3C4070DC03CD83935 /* StudioAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 87A5BFA6366A6C89C521B9EC /* StudioAuth */; };
 		93373EFF4BEEBB9305D97C2A /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F6656D056CA75FE62409F4 /* AboutView.swift */; };
 		9346E28CF529C63C3765514B /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18C002AEB0FB5E9D3623E1D3 /* OnboardingView.swift */; };
 		934EC67E24F0D1FAFBE8F94F /* ChildEditGatewayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E4F21677D5DDA91B43ED697 /* ChildEditGatewayUITests.swift */; };
@@ -118,6 +122,7 @@
 		EAE6D28E8E78ABD6960BB41A /* ChildRenameUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF4DB8C1F43AFD1FBDB506C /* ChildRenameUITests.swift */; };
 		EF6180A42307C70469D1AAF6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE787EFA6523867E8B169F3C /* RootView.swift */; };
 		EFA34C338B6953619F1527DD /* CatechismWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0314FB2410D204F15CCB2B2B /* CatechismWidgetBundle.swift */; };
+		F1BFA880A87A6270278990D7 /* AWSCognitoAuthPlugin in Frameworks */ = {isa = PBXBuildFile; productRef = 690790ABE14D2235F9428300 /* AWSCognitoAuthPlugin */; };
 		F643C2B6AA258C8AC3F390FC /* LordsDayVerseCardEditUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B7334E76F3CC812DC7D2EE /* LordsDayVerseCardEditUITests.swift */; };
 		F6B941A744D11BA50D05F8DE /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0DEE3A1FB42239248ABA0E9F /* Cinzel-Regular.ttf */; };
 		F6BD68695901B958DA0164D7 /* BatchImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB001545AD08CE9E2B986E27 /* BatchImportView.swift */; };
@@ -179,7 +184,9 @@
 		1F9FEB859D902931C1BE0BDD /* NetworkConnectivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkConnectivity.swift; sourceTree = "<group>"; };
 		239D77E860EE73DEF70E80BD /* WidgetLinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLinkRouter.swift; sourceTree = "<group>"; };
 		245AE89B18EF74ECA2A2C5B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		251EA0508F0E8C90167BFFEC /* studio_auth.dev.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = studio_auth.dev.json; sourceTree = "<group>"; };
 		27A1DF330C4DA1EC70E025A1 /* SessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionView.swift; sourceTree = "<group>"; };
+		29807F2740EA92007137BF45 /* AccountDeletionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionSheet.swift; sourceTree = "<group>"; };
 		2CA73F64DC39A88E251E81D2 /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
 		31CFABDCC52DF004119909C4 /* SelectChildIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectChildIntent.swift; sourceTree = "<group>"; };
 		323DE6E62344832D8ECF9AD4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -188,9 +195,11 @@
 		3408CF58E549F6A7311C1707 /* LibraryIndexView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryIndexView.swift; sourceTree = "<group>"; };
 		37B7334E76F3CC812DC7D2EE /* LordsDayVerseCardEditUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayVerseCardEditUITests.swift; sourceTree = "<group>"; };
 		38AF05E7396D366BFF71D559 /* LordsDayStackSwipeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayStackSwipeUITests.swift; sourceTree = "<group>"; };
+		39B00970FFD1C20E132CC962 /* studio_auth.prod.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = studio_auth.prod.json; sourceTree = "<group>"; };
 		3DE21E2EC93C342F162E7EB8 /* ScriptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptureView.swift; sourceTree = "<group>"; };
 		40797696A5509325DBB12C39 /* ReminderScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderScheduler.swift; sourceTree = "<group>"; };
 		421AEA827B9B261BB8EB27EE /* ReaderConfessionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderConfessionsSheet.swift; sourceTree = "<group>"; };
+		45B0E41BF47DB3A2BEC17CE4 /* ProviderSignInButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderSignInButtons.swift; sourceTree = "<group>"; };
 		488B97E15ED8C9433237A75B /* LoopEventsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopEventsUITests.swift; sourceTree = "<group>"; };
 		4CCF228AB6D4A7DF3678F5FE /* WidgetGalleryFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetGalleryFixture.swift; sourceTree = "<group>"; };
 		4ED45E06DF435369D44194FD /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
@@ -238,6 +247,7 @@
 		AD976A97671B9724E12BA8AD /* CardEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEditor.swift; sourceTree = "<group>"; };
 		AFC0F6EBEA55CD22AC8831B1 /* FloatingTabBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTabBarView.swift; sourceTree = "<group>"; };
 		B1E2539D38EE0CFDBF173259 /* VerseReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseReaderView.swift; sourceTree = "<group>"; };
+		B1EFC53125D66A1C7C8637B4 /* StudioKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StudioKit; path = ../StudioKit; sourceTree = SOURCE_ROOT; };
 		B311EBE166E5671F929E97A1 /* AppDestinations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDestinations.swift; sourceTree = "<group>"; };
 		B457BF311BED9BFB4321BC0F /* CameraController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraController.swift; sourceTree = "<group>"; };
 		B566D6DB89DBD62474231EED /* NextLordsDaySermonIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextLordsDaySermonIntent.swift; sourceTree = "<group>"; };
@@ -291,8 +301,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				078ADB6E19374EF694819591 /* DomainKit in Frameworks */,
-				92AB57C3C4070DC03CD83935 /* Amplify in Frameworks */,
-				75451952A5462840218DB17A /* AWSCognitoAuthPlugin in Frameworks */,
+				92AB57C3C4070DC03CD83935 /* StudioAuth in Frameworks */,
+				75451952A5462840218DB17A /* Amplify in Frameworks */,
+				F1BFA880A87A6270278990D7 /* AWSCognitoAuthPlugin in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -490,7 +501,9 @@
 		9B69635097FA5AE7C1019F93 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				29807F2740EA92007137BF45 /* AccountDeletionSheet.swift */,
 				67FA73BDA3C0F54F277F6D36 /* GuestDataMergeView.swift */,
+				45B0E41BF47DB3A2BEC17CE4 /* ProviderSignInButtons.swift */,
 				323DE6E62344832D8ECF9AD4 /* SettingsView.swift */,
 				AB7F70EE071B78E71DA8082E /* SignInSheet.swift */,
 			);
@@ -555,6 +568,7 @@
 			isa = PBXGroup;
 			children = (
 				A968AF70AD49E41C42492E83 /* DomainKit */,
+				B1EFC53125D66A1C7C8637B4 /* StudioKit */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -564,6 +578,8 @@
 			children = (
 				E5B9751431F844A576E40DBE /* amplify_outputs.dev.json */,
 				98955822F58692860E6C5A5F /* amplify_outputs.prod.json */,
+				251EA0508F0E8C90167BFFEC /* studio_auth.dev.json */,
+				39B00970FFD1C20E132CC962 /* studio_auth.prod.json */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -644,6 +660,7 @@
 			name = ConfessionalChristianity;
 			packageProductDependencies = (
 				17B689653BB9AF85B87373ED /* DomainKit */,
+				87A5BFA6366A6C89C521B9EC /* StudioAuth */,
 				57854D64558DE7D947F2FFBA /* Amplify */,
 				690790ABE14D2235F9428300 /* AWSCognitoAuthPlugin */,
 			);
@@ -705,6 +722,7 @@
 			packageReferences = (
 				6D0781A6B94CAF5FBC526CF1 /* XCRemoteSwiftPackageReference "amplify-swift" */,
 				F720802E5B67E1BF149913B9 /* XCLocalSwiftPackageReference "../DomainKit" */,
+				3DBB904E9442DE32AE1F8AC1 /* XCLocalSwiftPackageReference "../StudioKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 67DFFB2641D6FB64A8B93F0C /* Products */;
@@ -741,6 +759,8 @@
 				78B5CAD5AED7EEBC4EEBAB97 /* PrivacyInfo.xcprivacy in Resources */,
 				A56C84960C4D791864614828 /* amplify_outputs.dev.json in Resources */,
 				617170D8BB94B48A2C5FCD5D /* amplify_outputs.prod.json in Resources */,
+				63D85FC87B3603C9ABC71EB3 /* studio_auth.dev.json in Resources */,
+				00C5D999188E89A9E769F06C /* studio_auth.prod.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -792,6 +812,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				93373EFF4BEEBB9305D97C2A /* AboutView.swift in Sources */,
+				0D68B75E1E05F8639210516E /* AccountDeletionSheet.swift in Sources */,
 				071133A6E8575DC8F1628D43 /* AlgoliaClient.swift in Sources */,
 				771DFCA83B8D42C191A78FB7 /* AppDestinations.swift in Sources */,
 				DDA8BECCFA53AFFDA838939E /* AuthService.swift in Sources */,
@@ -833,6 +854,7 @@
 				245590EE79D47D4EDB15C19D /* OnboardingSignInView.swift in Sources */,
 				9346E28CF529C63C3765514B /* OnboardingView.swift in Sources */,
 				1B75F3CE1BEB367636F4159E /* PrayerView.swift in Sources */,
+				917903DD9FDD8F5C3D6DD92C /* ProviderSignInButtons.swift in Sources */,
 				E7543DC35B02A71F5F4D81BE /* QuestionCardView.swift in Sources */,
 				4C9F8EC58B6134846888E049 /* ReaderChapterView.swift in Sources */,
 				6A97BA0F07B755DABF4297B5 /* ReaderConfessionsSheet.swift in Sources */,
@@ -949,7 +971,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 22;
 				DEVELOPMENT_TEAM = 7GZKY29XJH;
-				EXCLUDED_SOURCE_FILE_NAMES = amplify_outputs.prod.json;
+				EXCLUDED_SOURCE_FILE_NAMES = "amplify_outputs.prod.json studio_auth.prod.json";
 				INFOPLIST_FILE = Sources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1100,7 +1122,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 22;
 				DEVELOPMENT_TEAM = 7GZKY29XJH;
-				EXCLUDED_SOURCE_FILE_NAMES = amplify_outputs.dev.json;
+				EXCLUDED_SOURCE_FILE_NAMES = "amplify_outputs.dev.json studio_auth.dev.json";
 				INFOPLIST_FILE = Sources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1181,6 +1203,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		3DBB904E9442DE32AE1F8AC1 /* XCLocalSwiftPackageReference "../StudioKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../StudioKit;
+		};
 		F720802E5B67E1BF149913B9 /* XCLocalSwiftPackageReference "../DomainKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../DomainKit;
@@ -1193,7 +1219,7 @@
 			repositoryURL = "https://github.com/aws-amplify/amplify-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 2.62.0;
+				version = 2.64.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -1212,6 +1238,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 6D0781A6B94CAF5FBC526CF1 /* XCRemoteSwiftPackageReference "amplify-swift" */;
 			productName = AWSCognitoAuthPlugin;
+		};
+		87A5BFA6366A6C89C521B9EC /* StudioAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StudioAuth;
 		};
 		98614B02AD068537C9D58C51 /* DomainKit */ = {
 			isa = XCSwiftPackageProductDependency;

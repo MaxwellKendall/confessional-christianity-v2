@@ -94,6 +94,9 @@ struct SettingsView: View {
                 showsGuestMerge = true
             }
         }) { SignInSheet() }
+        .sheet(isPresented: deletionSheetShown) {
+            AccountDeletionSheet(onDeleted: { sync.signOutAndClearLocalData() })
+        }
         .sheet(isPresented: $showsSignOutConfirm) {
             SignOutConfirmationSheet(
                 onConfirm: {
@@ -127,6 +130,17 @@ struct SettingsView: View {
             if phase.isSignedIn && defaults.bool(forKey: "SettingsAutoSignOut") {
                 confirmSignOut()
             }
+            // TKL-965: `-OpenDeleteAccount YES` opens the deletion confirmation; add
+            // `-DeleteAccountAutoConfirm YES` to delete (with `-DeleteAccountStub fail|unauthorized` to force an error).
+            if phase.isSignedIn && defaults.bool(forKey: "OpenDeleteAccount") && auth.deletion.phase == .idle {
+                auth.requestDeletion()
+                if defaults.bool(forKey: "DeleteAccountAutoConfirm") {
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        await auth.deleteAccount(onDeleted: { sync.signOutAndClearLocalData() })
+                    }
+                }
+            }
         }
         #endif
     }
@@ -138,8 +152,8 @@ struct SettingsView: View {
     private var account: some View {
         if let user = auth.user {
             list {
-                ChapelListRow(title: "Signed in", detail: user.email ?? "", trailing: .nothing) {
-                    Text(String((user.email ?? "?").prefix(1)).uppercased())
+                ChapelListRow(title: "Signed in", detail: user.accountLabel, trailing: .nothing) {
+                    Text(String(user.accountLabel.prefix(1)).uppercased())
                 }
                 .accessibilityIdentifier("settings.accountEmail")
             }
@@ -156,6 +170,14 @@ struct SettingsView: View {
                 .buttonStyle(ChapelQuietButtonStyle())
                 .padding(.top, ChapelSpace.m)
                 .accessibilityIdentifier("settings.signOut")
+            // TKL-965 (App Review 5.1.1(v)).
+            Button(AccountDeletionCopy.button) { auth.requestDeletion() }
+                .font(.ccUI(15))
+                .foregroundStyle(Color.ccDanger)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.deleteAccount")
         } else if auth.phase == .restoring {
             list {
                 ChapelListRow(title: "Checking…", detail: nil, trailing: .nothing) { Text("•") }
@@ -258,6 +280,19 @@ struct SettingsView: View {
     /// A list card on paper, as lists sit inside a sheet.
     private func list<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0) { content() }.chapelCard(fill: .ccPaper)
+    }
+
+    /// The deletion confirmation shows from the request until it is cancelled or the account is gone.
+    private var deletionSheetShown: Binding<Bool> {
+        Binding(
+            get: {
+                switch auth.deletion.phase {
+                case .confirming, .deleting, .failed: true
+                case .idle, .done: false
+                }
+            },
+            set: { shown in if !shown { auth.cancelDeletion() } }
+        )
     }
 
     private func confirmSignOut() {

@@ -28,6 +28,14 @@
 				<string>confessionalchristianity</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.confessionalchristianity.app.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>confessional</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>

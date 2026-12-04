@@ -106,6 +106,10 @@ describe('xcodebuild arguments', () => {
     expect(args.join(' ')).toContain('generic/platform=iOS');
   });
 
+  it("skips package plugin validation for amplify-swift's smithy-swift plugin (TKL-965)", () => {
+    expect(archiveArgs({ archivePath: 'a' })).toContain('-skipPackagePluginValidation');
+  });
+
   it('pins version overrides on a dry run so project.yml is untouched', () => {
     const args = archiveArgs({ archivePath: 'a', overrides: { build: 9, marketing: '1.2' } });
     expect(args).toContain('CURRENT_PROJECT_VERSION=9');

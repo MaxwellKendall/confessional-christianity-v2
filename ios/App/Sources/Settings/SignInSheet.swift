@@ -1,5 +1,5 @@
-// Sign in with an emailed code (TKL-928 skeleton; the approved look comes in
-// TKL-930). Email → "Send code" → code → signed in, then the sheet closes.
+// Sign in with Apple, Google (TKL-965) or an emailed code (TKL-928 skeleton; the approved
+// look comes in TKL-930). Email → "Send code" → code → signed in, then the sheet closes.
 // Never a blocking spinner: the button says what is happening inline while a
 // call is in flight, and dismissal/account-switch controls lock until send or
 // verification finishes so a late completion can't sign in behind a dismissed
@@ -19,6 +19,12 @@ struct SignInSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if codeEmail == nil {
+                    Section {
+                        ProviderSignInButtons()
+                            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    }
+                }
                 Section {
                     TextField("Email", text: $email)
                         .textContentType(.emailAddress)
@@ -28,11 +34,11 @@ struct SignInSheet: View {
                         .submitLabel(.send)
                         .focused($focus, equals: .email)
                         .onSubmit(send)
-                        .disabled(isSending || codeEmail != nil)
+                        .disabled(auth.phase.isInFlight || codeEmail != nil)
                         .accessibilityIdentifier("signIn.email")
                     if codeEmail == nil {
                         Button(isSending ? "Sending…" : "Send code", action: send)
-                            .disabled(isSending)
+                            .disabled(auth.phase.isInFlight)
                             .foregroundStyle(.ccChapel)
                             .accessibilityIdentifier("signIn.send")
                     }
@@ -116,9 +122,8 @@ struct SignInSheet: View {
     }
 
     private var codePlaceholder: String {
-        if case .awaitingCode(_, .signUp) = auth.phase { return "6-digit code" }
-        if case .verifying(_, _, .signUp) = auth.phase { return "6-digit code" }
-        return "8-digit code"
+        // StudioAuth doesn't say whether it sent a 6-digit sign-up or an 8-digit sign-in code (TKL-965).
+        "Code from the email"
     }
 
     private var isSending: Bool {
@@ -139,6 +144,7 @@ struct SignInSheet: View {
         case .invalidCode: "Enter the 6- or 8-digit code from the email."
         case .sendFailed(let message): "Couldn't send the code. \(message)"
         case .verifyFailed(let message): message
+        case .providerFailed(let message): message
         case nil: nil
         }
     }

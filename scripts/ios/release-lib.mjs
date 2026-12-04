@@ -66,7 +66,10 @@ export function processingVerdict(build) {
 
 export function archiveArgs({ archivePath, overrides }) {
   const args = ['archive', '-scheme', SCHEME, '-configuration', 'Release', '-destination', 'generic/platform=iOS',
-    '-archivePath', archivePath, '-allowProvisioningUpdates'];
+    '-archivePath', archivePath, '-allowProvisioningUpdates',
+    // TKL-965: amplify-swift 2.64.0 (via StudioKit) brings smithy-swift's build plugin, which Xcode
+    // otherwise refuses to run unattended ("Validate plug-in SmithyCodeGeneratorPlugin").
+    '-skipPackagePluginValidation'];
   if (overrides?.build !== undefined) args.push(`CURRENT_PROJECT_VERSION=${overrides.build}`);
   if (overrides?.marketing) args.push(`MARKETING_VERSION=${overrides.marketing}`);
   return args;

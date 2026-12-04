@@ -11,6 +11,12 @@ struct OnboardingSignInView: View {
         NavigationStack {
             Form {
                 if auth.isConfigured {
+                    if auth.phase.pendingEmail == nil {
+                        Section {
+                            ProviderSignInButtons()
+                                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                        }
+                    }
                     Section {
                         if case .awaitingCode = auth.phase {
                             codeFields
@@ -22,11 +28,11 @@ struct OnboardingSignInView: View {
                                 .keyboardType(.emailAddress)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .disabled(isSending)
+                                .disabled(auth.phase.isInFlight)
                             Button(isSending ? "Sending…" : "Send code") {
                                 Task { await auth.sendCode(email: email) }
                             }
-                            .disabled(isSending || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(auth.phase.isInFlight || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }
                     if let error = auth.lastError {
@@ -70,9 +76,8 @@ struct OnboardingSignInView: View {
     }
 
     private var codePlaceholder: String {
-        if case .awaitingCode(_, .signUp) = auth.phase { return "6-digit code" }
-        if case .verifying(_, _, .signUp) = auth.phase { return "6-digit code" }
-        return "8-digit code"
+        // StudioAuth doesn't say whether it sent a 6-digit sign-up or an 8-digit sign-in code (TKL-965).
+        "Code from the email"
     }
 
     private var isConfirming: Bool {
@@ -93,6 +98,7 @@ struct OnboardingSignInView: View {
         case .invalidCode: "Enter the 6- or 8-digit code from your email."
         case .sendFailed: "The code couldn’t be sent. Please try again."
         case .verifyFailed: "The code couldn’t be verified. Check the code and try again."
+        case .providerFailed(let message): message
         }
     }
 }

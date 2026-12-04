@@ -1,15 +1,16 @@
-// The app's account session against the Cognito user pool (infra/, TKL-850):
-// sign in with an emailed code, sign out, and a fresh access token for API
-// calls. The transitions live in DomainKit's AuthMachine (unit-tested); this
-// class only performs the Amplify calls and feeds their outcomes back in.
+// The app's account session on the studio pool (TKL-965; ~/dev/studio-platform, vendored
+// StudioKit at ios/StudioKit): sign in with an emailed code, Apple (native) or Google
+// (hosted page), sign out, delete the account, and a fresh access token for API calls.
+// The transitions live in DomainKit's AuthMachine and AccountDeletionMachine
+// (unit-tested); this class only makes StudioAuth's `AmplifyBackend` calls and feeds
+// their outcomes back in.
 //
-// Sign-in is passwordless (`USER_AUTH` + `EMAIL_OTP`; the pool's NoPassword
-// trigger scrambles any password). `sendCode` tries a passwordless sign-up
-// first: a new email gets a 6-digit confirmation code, then auto sign-in once
-// it is confirmed; an email that already has an account (`usernameExists`)
-// gets an 8-digit sign-in code instead. Sign-up first because the pool hides
-// whether a user exists from sign-in (preventUserExistenceErrors) but not
-// from sign-up.
+// Email sign-in is passwordless (`USER_AUTH` + `EMAIL_OTP`): `AmplifyBackend.sendCode`
+// signs a new address up first (6-digit confirmation code, then auto sign-in) and
+// sends an existing one an 8-digit sign-in code. Apple goes through the studio's
+// appleStart and the pool's custom challenge; appleStart keeps Apple's refresh token
+// (from the authorization code) so deletion can revoke it. Google opens the pool's
+// hosted page, which returns to `confessional://auth`.
 //
 // Amplify persists and refreshes the session in the Keychain; it is restored
 // on launch. A missing or invalid amplify_outputs file leaves the app a guest
@@ -18,22 +19,27 @@
 import enum Amplify.AuthError
 import AWSCognitoAuthPlugin
 import AWSPluginsCore
+import AuthenticationServices
 import Foundation
 import Observation
+import StudioAuth
 import DomainKit
 
 @MainActor
 @Observable
 final class AuthService {
-    /// Debug builds use ConfessionalChristianity-dev (until TKL-965); Release uses Studio-prod (TKL-1041).
-    /// Each configuration bundles only its own file (project.yml).
+    /// Debug builds use Studio-dev, Release Studio-prod (TKL-965, TKL-1041): the studio pool's confessional
+    /// client. Each configuration bundles only its own files (project.yml).
     #if DEBUG
     static let outputsResource = "amplify_outputs.dev"
+    static let endpointsResource = "studio_auth.dev"
     #else
     static let outputsResource = "amplify_outputs.prod"
+    static let endpointsResource = "studio_auth.prod"
     #endif
 
     private(set) var machine = AuthMachine()
+    private(set) var deletion = AccountDeletionMachine()
 
     var phase: AuthPhase { machine.phase }
     var user: DomainKit.AuthUser? { machine.phase.user }
@@ -44,6 +50,9 @@ final class AuthService {
 
     @ObservationIgnored private var hubToken: UnsubscribeToken?
     @ObservationIgnored private var restoreTask: Task<Void, Never>?
+    @ObservationIgnored private var backend: AmplifyBackend?
+    /// The raw nonce of the Apple request in flight; Apple was asked with its SHA-256.
+    @ObservationIgnored private var appleNonce: String?
     #if DEBUG
     /// Offline UI-test hook: `-SignInStubVerifyDelay <seconds>` stubs send/verify
     /// with a real delay so tests can verify controls stay locked during slow
@@ -70,6 +79,7 @@ final class AuthService {
             machine.handle(.restored(nil))
             return
         }
+        backend = AmplifyBackend(endpoints: Self.endpoints(bundle: bundle))
         listen()
         restoreTask = Task { await restore() }
     }
@@ -85,44 +95,14 @@ final class AuthService {
             return
         }
         #endif
+        guard let backend else { return }
         // A half-finished sign-in from an earlier attempt blocks a new one.
-        _ = await Amplify.Auth.signOut()
+        await backend.signOut()
         do {
-            _ = try await Amplify.Auth.signUp(
-                username: normalized,
-                password: nil,
-                options: .init(userAttributes: [AuthUserAttribute(.email, value: normalized)])
-            )
-            machine.handle(.signUpCodeSent)
-            return
-        } catch let error as AuthError where Self.cognitoError(error) == .usernameExists {
-            // Existing account: sign in below.
-        } catch {
-            machine.handle(.sendFailed(Self.message(for: error)))
-            return
-        }
-        do {
-            let result = try await Amplify.Auth.signIn(
-                username: normalized,
-                options: .init(pluginOptions: AWSAuthSignInOptions(authFlowType: .userAuth(preferredFirstFactor: .emailOTP)))
-            )
-            switch result.nextStep {
-            case .confirmSignInWithOTP:
-                machine.handle(.codeSent)
-            case .confirmSignUp:
-                // Signed up earlier but never confirmed: confirm with a fresh sign-up code.
-                _ = try await Amplify.Auth.resendSignUpCode(for: normalized)
-                machine.handle(.signUpCodeSent)
-            default:
-                machine.handle(.sendFailed("Unexpected sign-in step: \(result.nextStep)"))
-            }
-        } catch let error as AuthError where Self.cognitoError(error) == .userNotConfirmed {
-            do {
-                _ = try await Amplify.Auth.resendSignUpCode(for: normalized)
-                machine.handle(.signUpCodeSent)
-            } catch {
-                machine.handle(.sendFailed(Self.message(for: error)))
-            }
+            // StudioAuth signs a new address up (6-digit code) or sends an existing one an 8-digit code;
+            // it doesn't say which, so the code form asks for "the code" (OTPCode takes either length).
+            try await backend.sendCode(to: normalized)
+            machine.handle(.codeSent)
         } catch {
             machine.handle(.sendFailed(Self.message(for: error)))
         }
@@ -149,32 +129,17 @@ final class AuthService {
             return
         }
         #endif
-        switch purpose {
-        case .signIn:
-            do {
-                let result = try await Amplify.Auth.confirmSignIn(challengeResponse: token)
-                await finishSignIn(result, email: normalized)
-            } catch {
-                machine.handle(.verifyFailed(Self.message(for: error)))
+        guard let backend else { return }
+        do {
+            switch try await backend.confirm(code: token) {
+            case .signedIn:
+                await finishSignIn(email: normalized)
+            case .awaitingSignInCode:
+                // The new account is confirmed and StudioAuth emailed a sign-in code: back to the code form.
+                machine.handle(.verifyFailed("Your account is ready. We emailed you a new code to sign in."))
             }
-        case .signUp:
-            let confirmed: AuthSignUpResult
-            do {
-                confirmed = try await Amplify.Auth.confirmSignUp(for: normalized, confirmationCode: token)
-            } catch {
-                machine.handle(.verifyFailed(Self.message(for: error)))
-                return
-            }
-            machine.handle(.signUpConfirmed)
-            guard case .completeAutoSignIn = confirmed.nextStep else {
-                machine.handle(.verifyFailed("Account created. Send a new code to sign in."))
-                return
-            }
-            do {
-                await finishSignIn(try await Amplify.Auth.autoSignIn(), email: normalized)
-            } catch {
-                machine.handle(.verifyFailed(Self.message(for: error)))
-            }
+        } catch {
+            machine.handle(.verifyFailed(Self.message(for: error)))
         }
     }
 
@@ -202,9 +167,132 @@ final class AuthService {
             return
         }
         #endif
-        _ = await Amplify.Auth.signOut()
+        if let backend { await backend.signOut() } else { _ = await Amplify.Auth.signOut() }
         Self.clearCachedEmail()
         machine.handle(.signedOut)
+    }
+
+    // MARK: - Apple and Google (TKL-965)
+
+    /// Fills in Apple's request: name and email, and the SHA-256 of a fresh nonce (the raw one goes to the studio).
+    func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        let raw = AppleNonce.random()
+        appleNonce = raw
+        // The form locks while Apple's sheet is up; cancelling it comes back through `completeApple`.
+        machine.handle(.startProvider(.apple))
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = AppleNonce.sha256(raw)
+    }
+
+    /// Apple's sheet closed. Cancelling returns to guest with no error.
+    func completeApple(_ result: Result<ASAuthorization, Error>) async {
+        guard isConfigured, machine.phase == .signingInWithProvider(.apple) else { return }
+        let raw = appleNonce
+        appleNonce = nil
+        switch result {
+        case .failure(let error):
+            if (error as? ASAuthorizationError)?.code == .canceled {
+                machine.handle(.providerCancelled)
+            } else {
+                machine.handle(.providerFailed("Sign in with Apple didn't finish. Try again."))
+            }
+        case .success(let authorization):
+            guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let tokenData = apple.identityToken, let raw else {
+                machine.handle(.providerFailed("Sign in with Apple didn't finish. Try again."))
+                return
+            }
+            let credential = AppleCredential(
+                identityToken: String(decoding: tokenData, as: UTF8.self),
+                nonce: raw,
+                authorizationCode: apple.authorizationCode.map { String(decoding: $0, as: UTF8.self) })
+            await signInWithApple(credential, fullName: apple.fullName)
+        }
+    }
+
+    /// Exchanges an Apple credential through the studio's appleStart. Split from `completeApple` for the stub.
+    func signInWithApple(_ credential: AppleCredential, fullName: PersonNameComponents?) async {
+        #if DEBUG
+        if stubVerifyDelaySeconds != nil {
+            machine.handle(.verified(DomainKit.AuthUser(id: "stub-apple", email: "3f9a@apple-signin.invalid")))
+            return
+        }
+        #endif
+        guard let backend else { return }
+        do {
+            try await backend.signInWithApple(credential)
+            await Self.saveName(fullName)
+            await finishProviderSignIn()
+        } catch {
+            machine.handle(.providerFailed(Self.message(for: error)))
+        }
+    }
+
+    /// Google through the studio pool's hosted page, which returns to confessional://auth.
+    func signInWithGoogle() async {
+        guard isConfigured, machine.handle(.startProvider(.google)) else { return }
+        #if DEBUG
+        if stubVerifyDelaySeconds != nil {
+            machine.handle(.verified(DomainKit.AuthUser(id: "stub-google", email: "parent@gmail.com")))
+            return
+        }
+        #endif
+        guard let backend else { return }
+        do {
+            try await backend.signInWithGoogle()
+            await finishProviderSignIn()
+        } catch let error as AuthError where Self.isCancel(error) {
+            machine.handle(.providerCancelled)
+        } catch {
+            machine.handle(.providerFailed(Self.message(for: error)))
+        }
+    }
+
+    // MARK: - Account deletion (TKL-965, App Review 5.1.1(v))
+
+    /// Opens the confirmation that says what is removed.
+    func requestDeletion() { deletion.handle(.request) }
+
+    /// Closes the confirmation (or its error) without deleting.
+    func cancelDeletion() { deletion.handle(.cancel) }
+
+    /// Deletes the account through the studio's deletion endpoint (Apple tokens are revoked there first; if that
+    /// fails nothing is deleted). On success `onDeleted` clears the synced state on this iPhone, then the app
+    /// signs out locally and is a guest. Retry from the inline error calls this again.
+    func deleteAccount(onDeleted: @MainActor () -> Void) async {
+        guard deletion.handle(.confirm) || deletion.handle(.retry) else { return }
+        do {
+            #if DEBUG
+            if let stub = UserDefaults.standard.string(forKey: "DeleteAccountStub") {
+                try? await Task.sleep(for: .seconds(1))
+                switch stub {
+                case "fail": throw StudioAuthError.server("Couldn't reach the server. Nothing was deleted. Try again.")
+                case "unauthorized": throw StudioAuthError.signInAgain
+                default: break
+                }
+            } else {
+                try await requireBackend().deleteAccount()
+            }
+            #else
+            try await requireBackend().deleteAccount()
+            #endif
+        } catch StudioAuthError.signInAgain {
+            deletion.handle(.failed(.signInAgain))
+            return
+        } catch {
+            deletion.handle(.failed(.message(Self.message(for: error))))
+            return
+        }
+        deletion.handle(.succeeded)
+        onDeleted()
+        if let backend { await backend.signOut() }
+        Self.clearCachedEmail()
+        machine.handle(.accountDeleted)
+    }
+
+    private func requireBackend() throws -> AmplifyBackend {
+        guard let backend else { throw StudioAuthError.unsupported("Account deletion") }
+        return backend
     }
 
     /// A valid access token (refreshed if needed), or nil when signed out or
@@ -222,13 +310,32 @@ final class AuthService {
     private static let cachedUserIdKey = "AuthCachedUserId"
     private static let cachedUserEmailKey = "AuthCachedUserEmail"
 
-    private func finishSignIn(_ result: AuthSignInResult, email: String) async {
-        guard result.isSignedIn, let user = await Self.currentUser(fallbackEmail: email) else {
-            machine.handle(.verifyFailed("Sign-in didn't finish (\(result.nextStep))"))
+    private func finishSignIn(email: String) async {
+        guard let user = await Self.currentUser(fallbackEmail: email) else {
+            machine.handle(.verifyFailed("Sign-in didn't finish. Try again."))
             return
         }
         Self.cacheEmail(user.email, for: user.id)
         machine.handle(.verified(user))
+    }
+
+    private func finishProviderSignIn() async {
+        guard let user = await Self.currentUser() else {
+            machine.handle(.providerFailed("Sign-in didn't finish. Try again."))
+            return
+        }
+        Self.cacheEmail(user.email, for: user.id)
+        machine.handle(.verified(user))
+    }
+
+    /// Apple sends the name only on the first authorization; keep it as the account's `name` attribute.
+    /// Best effort: the account works without it.
+    private static func saveName(_ name: PersonNameComponents?) async {
+        guard let name else { return }
+        let formatted = PersonNameComponentsFormatter.localizedString(from: name, style: .default)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !formatted.isEmpty else { return }
+        _ = try? await Amplify.Auth.update(userAttribute: AuthUserAttribute(.name, value: formatted))
     }
 
     /// Restores the signed-in state strictly from local Keychain + cached email
@@ -293,19 +400,27 @@ final class AuthService {
     private static func configureAmplify(bundle: Bundle) -> Bool {
         if let configured { return configured }
         let ok: Bool
-        if bundle.url(forResource: outputsResource, withExtension: "json") == nil {
-            ok = false
+        if let url = bundle.url(forResource: outputsResource, withExtension: "json"),
+           let data = try? Data(contentsOf: url) {
+            ok = (try? AmplifyBackend.configure(outputsJSON: data)) != nil
         } else {
-            do {
-                try Amplify.add(plugin: AWSCognitoAuthPlugin())
-                try Amplify.configure(with: .resource(named: outputsResource))
-                ok = true
-            } catch {
-                ok = false
-            }
+            ok = false
         }
         configured = ok
         return ok
+    }
+
+    /// StudioKit's appleStart and deletion endpoints; without them Apple and deletion answer "unsupported".
+    private static func endpoints(bundle: Bundle) -> StudioEndpoints? {
+        guard let url = bundle.url(forResource: endpointsResource, withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? StudioEndpoints.load(data)
+    }
+
+    private static func isCancel(_ error: AuthError) -> Bool {
+        if case .service(_, _, let underlying) = error, let cognito = underlying as? AWSCognitoAuthError,
+           cognito == .userCancelled { return true }
+        return false
     }
 
     private static func cognitoError(_ error: AuthError) -> AWSCognitoAuthError? {
@@ -321,6 +436,7 @@ final class AuthService {
             default: return error.errorDescription
             }
         }
+        if let error = error as? StudioAuthError { return error.errorDescription ?? "Something went wrong. Try again." }
         return error.localizedDescription
     }
 }
