@@ -37,6 +37,7 @@
 		32D314A66B8D6911179D734A /* AppleReauthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B28A4B82984488C910ACA1 /* AppleReauthorizer.swift */; };
 		35CB0D9648A80934EC311FF2 /* LordsDayStackSwipeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38AF05E7396D366BFF71D559 /* LordsDayStackSwipeUITests.swift */; };
 		3739A33AC30DEAF56A3F62A9 /* ScriptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DE21E2EC93C342F162E7EB8 /* ScriptureView.swift */; };
+		39F41E46244A8DDB0EB058D4 /* LordsDayKeepOpensSermonUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FC478C7F6A2116D5F3130C1 /* LordsDayKeepOpensSermonUITests.swift */; };
 		3A8177803277E0833708FC6C /* SampleSermonWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB84AC98193447820C31550B /* SampleSermonWeek.swift */; };
 		3E247B36252B9F54A3CC1CC9 /* NextLordsDayCardIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764B012394BDBFAED81311FA /* NextLordsDayCardIntent.swift */; };
 		3E6D00B4CA23EBC3805923A5 /* SignInSheetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1092716DFCAAFBFA67FC835E /* SignInSheetUITests.swift */; };
@@ -243,6 +244,7 @@
 		9AC1A22AE440A42245983156 /* WebLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebLinks.swift; sourceTree = "<group>"; };
 		9C4BE3D3CA7C31C59ACB5286 /* CatechismWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatechismWidget.swift; sourceTree = "<group>"; };
 		9DF1A1092E8D1DB70A6FC8FC /* LordsDayLandingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayLandingView.swift; sourceTree = "<group>"; };
+		9FC478C7F6A2116D5F3130C1 /* LordsDayKeepOpensSermonUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayKeepOpensSermonUITests.swift; sourceTree = "<group>"; };
 		A18960952FB0E4DF82B9E736 /* PrayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerView.swift; sourceTree = "<group>"; };
 		A3BCFC7770E05C3C772E8A0D /* ConfessionalChristianity.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ConfessionalChristianity.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A968AF70AD49E41C42492E83 /* DomainKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DomainKit; path = ../DomainKit; sourceTree = SOURCE_ROOT; };
@@ -449,6 +451,7 @@
 				488B97E15ED8C9433237A75B /* LoopEventsUITests.swift */,
 				71B8DF17CAF46678658905D4 /* LordsDayBatchImportUITests.swift */,
 				8F66F189C80417F6C6EF1A75 /* LordsDayJournalSectionUITests.swift */,
+				9FC478C7F6A2116D5F3130C1 /* LordsDayKeepOpensSermonUITests.swift */,
 				E8969ED62159946CE7C763B9 /* LordsDayOfflineCaptureUITests.swift */,
 				886862E1728B9511ACF4107D /* LordsDayReelEditDetailsUITests.swift */,
 				1D6E1D4EA964420332496491 /* LordsDayReelReaderReturnUITests.swift */,
@@ -783,6 +786,7 @@
 				93D0DAB535D7FDAF4CD85114 /* LoopEventsUITests.swift in Sources */,
 				3F4BD35690B6B42E4D9235FE /* LordsDayBatchImportUITests.swift in Sources */,
 				7AA92129664985711AD145FE /* LordsDayJournalSectionUITests.swift in Sources */,
+				39F41E46244A8DDB0EB058D4 /* LordsDayKeepOpensSermonUITests.swift in Sources */,
 				E15ECBB619AFFD3387E52CC5 /* LordsDayOfflineCaptureUITests.swift in Sources */,
 				D7EABA227B09B5D7D8042964 /* LordsDayReelEditDetailsUITests.swift in Sources */,
 				699BBA642E6623CA71E1F367 /* LordsDayReelReaderReturnUITests.swift in Sources */,

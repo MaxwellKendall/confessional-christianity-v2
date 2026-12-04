@@ -304,6 +304,13 @@ public struct LordsDayReel: Equatable, Sendable {
         return ReelPosition(sermon: index, page: memory.page(for: sermons[index]))
     }
 
+    /// Where finishing a review lands (TKL-1237): the sermon just kept, on its cover, whatever its
+    /// service date, so an earlier Sunday caught up on shows the keep worked. The reel's order is
+    /// unchanged. Nil when the note has no kept cards.
+    public func openingAfterKeeping(_ id: UUID) -> ReelPosition? {
+        index(of: id).map { ReelPosition(sermon: $0, page: 0) }
+    }
+
     /// Where `position` in `old` is in this rebuilt reel (TKL-1115): the same sermon, found by id
     /// wherever an edit moved it, on the same page (clamped). A removed sermon gives way to the next cover.
     public func reanchor(_ position: ReelPosition, from old: LordsDayReel) -> ReelPosition {

@@ -54,7 +54,7 @@ final class CaptureModel {
         let resumed = activeId.flatMap { id in
             try? context.fetch(FetchDescriptor<LordsDayNote>(predicate: #Predicate { $0.id == id })).first
         }
-        let note = resumed ?? LordsDayNote(serviceDate: Self.lastSunday(onOrBefore: now))
+        let note = resumed ?? LordsDayNote(serviceDate: Self.newNoteDate(now: now))
         self.note = note
         isPersisted = resumed != nil
         // Pages written before the note itself was saved still belong to it.
@@ -68,6 +68,17 @@ final class CaptureModel {
         pages = draft.pages
         for page in pages { loadThumbnail(page.id) }
         if !pages.isEmpty { saveState = .saved }
+    }
+
+    /// A new note is for the Sunday just past. DEBUG: `-CaptureSundaysBack N` dates it N Sundays
+    /// earlier, so a UI test can keep a sermon older than one already kept (TKL-1237).
+    static func newNoteDate(now: Date, calendar: Calendar = .current) -> Date {
+        let sunday = lastSunday(onOrBefore: now, calendar: calendar)
+        #if DEBUG
+        let back = UserDefaults.standard.integer(forKey: "CaptureSundaysBack")
+        if back > 0, let earlier = calendar.date(byAdding: .day, value: -7 * back, to: sunday) { return earlier }
+        #endif
+        return sunday
     }
 
     static func lastSunday(onOrBefore date: Date, calendar: Calendar = .current) -> Date {

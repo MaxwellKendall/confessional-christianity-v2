@@ -47,6 +47,8 @@ struct LordsDayTabView: View {
     @State private var now = Date()
     /// Set by the capture's Done, so its cover's dismissal starts reading the notes.
     @State private var draftAfterCapture: UUID?
+    /// Set by the review's Done, so its cover's dismissal opens the sermon just kept (TKL-1237).
+    @State private var openAfterReview: UUID?
     /// The How it works checklist, read from the store on each refresh (TKL-1167).
     @State private var firstSunday = FirstSundayProgress(drafted: false, kept: false)
     @Environment(\.scenePhase) private var scenePhase
@@ -88,8 +90,10 @@ struct LordsDayTabView: View {
                 path.append(JournalRoute.journal)
             })
         }
-        .fullScreenCover(item: $review, onDismiss: refresh) { model in
+        .fullScreenCover(item: $review, onDismiss: afterReview) { model in
             ReviewView(model: model, onClose: { review = nil }, onFinish: {
+                // The sample's keep is the first-Sunday lesson's loop-done landing page (TKL-1167).
+                openAfterReview = model.isSample ? nil : model.noteId
                 review = nil
                 // The sample isn't a Sunday kept: no reminder prompt for it (TKL-1167).
                 ReminderScheduler.shared.refresh(in: context, keptSermon: !model.isSample)
@@ -437,6 +441,18 @@ struct LordsDayTabView: View {
         let model = ReviewModel.session(for: note, context: context, storeProvider: makeStoreProvider(), generator: makeGenerator())
         model.startIfNeeded()
         pending = model
+    }
+
+    /// Keeping a sermon opens it on its cover, whatever its service date (TKL-1237): an earlier
+    /// Sunday caught up on isn't this week's stack, so the landing page alone would look unchanged.
+    /// A discarded review leaves nothing in the reel, so it just returns to the landing page.
+    private func afterReview() {
+        refresh()
+        guard let id = openAfterReview else { return }
+        openAfterReview = nil
+        guard let position = reel.openingAfterKeeping(id) else { return }
+        let thisWeek = reel.thisWeek(today: now, calendar: calendar).flatMap { reel.opening(sermon: $0.id, memory: memory) }
+        reelStart = ReelOpening(position: position, thisWeek: thisWeek?.sermon == position.sermon ? nil : thisWeek)
     }
 
     private func openPendingReview() {
