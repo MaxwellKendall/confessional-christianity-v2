@@ -30,8 +30,6 @@ struct CaptureView: View {
     var onFinish: (() -> Void)? = nil
     /// "Import several sermons" (TKL-1107): many Sundays' photos at once, outside this note.
     var onImportSeveral: (() -> Void)? = nil
-    /// "Type them instead" on the landing page: open on the typing sheet.
-    var startsTyping = false
     /// DEBUG screenshots: the simulator has no camera, so show a sample page in the viewfinder.
     var simulatedViewfinder: UIImage? = nil
 
@@ -78,7 +76,7 @@ struct CaptureView: View {
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .task {
-            if startsTyping { showsTyping = true }
+            if model.startsTyping { showsTyping = true }
             if simulatedViewfinder == nil { cameraStatus = await camera.start() } else { cameraStatus = .unavailable }
         }
         .onDisappear { camera.stop() }

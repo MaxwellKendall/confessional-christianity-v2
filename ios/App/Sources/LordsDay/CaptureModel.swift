@@ -20,6 +20,10 @@ final class CaptureModel {
     /// "Type instead" from a review that found nothing (TKL-1085 pass 4): once typed notes are
     /// finished, they replace the photos. Until then the photos stay saved.
     var typingReplacesPages = false
+    /// "Type them instead" (landing page, first Sunday, an empty review): the capture opens on the
+    /// typing sheet. It rides on the model, not the tab's state, because the cover's content closure
+    /// can be from a body that ran before the flag was set, and read it stale (TKL-1241).
+    var startsTyping = false
 
     var serviceDate: Date { didSet { if oldValue != serviceDate { write { $0.serviceDate = self.serviceDate } } } }
     var passage: String { didSet { if oldValue != passage { write { $0.passageRef = normalizedNoteField(self.passage) } } } }

@@ -31,7 +31,6 @@ struct LordsDayTabView: View {
     @State private var parkedBatch: BatchImportModel?
     /// Set by the capture's "Import several sermons", so its cover's dismissal opens the import.
     @State private var importAfterCapture = false
-    @State private var capturesTyping = false
     /// Drafting cards needs an account: a signed-out capture asks to sign in first,
     /// then opens the camera (or typing) it was asked for.
     @State private var captureAfterSignIn: Bool?
@@ -77,7 +76,7 @@ struct LordsDayTabView: View {
             }, onImportSeveral: {
                 importAfterCapture = true
                 capture = nil
-            }, startsTyping: capturesTyping)
+            })
         }
         .fullScreenCover(item: $batch, onDismiss: refresh) { model in
             BatchImportView(model: model, onClose: {
@@ -269,9 +268,9 @@ struct LordsDayTabView: View {
 
     /// The capture resumes the note `ReviewModel.reopenCapture` made active, photos and all.
     private func reopenCapture(typing: Bool) {
-        capturesTyping = typing
         let model = CaptureModel(context: context, storeProvider: makeStoreProvider())
         model.typingReplacesPages = typing
+        model.startsTyping = typing
         capture = model
     }
 
@@ -280,8 +279,9 @@ struct LordsDayTabView: View {
             captureAfterSignIn = typing
             return
         }
-        capturesTyping = typing
-        capture = CaptureModel(context: context, storeProvider: makeStoreProvider())
+        let model = CaptureModel(context: context, storeProvider: makeStoreProvider())
+        model.startsTyping = typing
+        capture = model
     }
 
     /// The journal opens the same reel as the landing page, at that sermon on the
