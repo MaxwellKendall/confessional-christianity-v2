@@ -18,7 +18,9 @@ public protocol AuthBackend: Sendable {
     func confirm(code: String) async throws -> ConfirmResult
     /// The current ID token, nil when signed out. `forceRefresh` fetches fresh tokens (new claims).
     func idToken(forceRefresh: Bool) async throws -> String?
-    func signOut() async
+    /// Ends the local session. Throws (`.signOutFailed`) when it is still there afterwards (TKL-1255): signing in
+    /// on top of it would fail, so callers must not treat the person as signed out.
+    func signOut() async throws
     /// TKL-963: native Sign in with Apple (custom auth through appleStart).
     func signInWithApple(_ credential: AppleCredential) async throws
     /// TKL-963: Google through the pool's hosted sign-in page.
@@ -48,6 +50,8 @@ public enum StudioAuthError: Error, Equatable, LocalizedError {
     case server(String)
     /// TKL-965: deleting an Apple user needs a fresh Sign in with Apple first (nothing was deleted).
     case appleReauthRequired
+    /// TKL-1255: signing out left the session on this device (Amplify's `.failed`), so nothing new can sign in yet.
+    case signOutFailed
 
     public var errorDescription: String? {
         switch self {
@@ -57,6 +61,7 @@ public enum StudioAuthError: Error, Equatable, LocalizedError {
         case .unsupported(let method): "\(method) isn't available in this app."
         case .server(let message): message
         case .appleReauthRequired: "Confirm with Apple to delete your account."
+        case .signOutFailed: "Couldn't sign out on this device. Try again."
         }
     }
 }
@@ -82,6 +87,8 @@ public final class StudioAuth: ObservableObject {
 
     @Published public private(set) var state: State = .unknown
     private let backend: AuthBackend
+    /// TKL-1255: a sign-out failed, so the backend may still hold a session even where `state` says otherwise.
+    private var sessionMayRemain = false
 
     public init(backend: AuthBackend) { self.backend = backend }
 
@@ -92,6 +99,7 @@ public final class StudioAuth: ObservableObject {
 
     public func sendCode(to email: String) async throws {
         let email = StudioEmail.canonical(email)  // TKL-1239: one Gmail mailbox, one account
+        try await clearLeftoverSession()
         try await backend.sendCode(to: email)
         state = .awaitingCode(email: email)
     }
@@ -106,7 +114,7 @@ public final class StudioAuth: ObservableObject {
     /// Leaves the code form for the email form.
     public func cancel() async {
         guard case .awaitingCode = state else { return }
-        await backend.signOut()
+        await signOutRemembering()
         state = .signedOut
     }
 
@@ -131,21 +139,28 @@ public final class StudioAuth: ObservableObject {
         return outcome
     }
 
-    public func signOut() async {
-        await backend.signOut()
+    /// Throws `.signOutFailed` when the session survived (TKL-1255); `state` then stays as it was.
+    public func signOut() async throws {
+        do {
+            try await backend.signOut()
+        } catch {
+            sessionMayRemain = true
+            throw error
+        }
+        sessionMayRemain = false
         state = .signedOut
     }
 
     /// Native Sign in with Apple. From the code form, the pending email sign-in is dropped first.
     public func signInWithApple(_ credential: AppleCredential) async throws {
-        await dropPendingCode()
+        try await dropPendingCode()
         try await backend.signInWithApple(credential)
         await load(forceRefresh: false)
     }
 
     /// Google, through the hosted sign-in page.
     public func signInWithGoogle() async throws {
-        await dropPendingCode()
+        try await dropPendingCode()
         try await backend.signInWithGoogle()
         await load(forceRefresh: false)
     }
@@ -156,15 +171,26 @@ public final class StudioAuth: ObservableObject {
     public func deleteAccount(apple: AppleDeletionProof? = nil) async throws -> DeletionResult {
         guard case .signedIn = state else { throw StudioAuthError.signInAgain }
         let result = try await backend.deleteAccount(apple: apple)
-        await backend.signOut()
+        // The account is gone either way; a session left behind is cleared before the next sign-in (TKL-1255).
+        await signOutRemembering()
         state = .signedOut
         return result
     }
 
-    private func dropPendingCode() async {
-        guard case .awaitingCode = state else { return }
-        await backend.signOut()
-        state = .signedOut
+    private func dropPendingCode() async throws {
+        guard case .awaitingCode = state else { return try await clearLeftoverSession() }
+        try await signOut()
+    }
+
+    /// TKL-1255: never start a sign-in on top of a live session (Amplify refuses it with `invalidState`).
+    private func clearLeftoverSession() async throws {
+        var signedIn: Bool { if case .signedIn = state { true } else { false } }
+        guard sessionMayRemain || signedIn else { return }
+        try await signOut()
+    }
+
+    private func signOutRemembering() async {
+        do { try await backend.signOut(); sessionMayRemain = false } catch { sessionMayRemain = true }
     }
 
     private func load(forceRefresh: Bool) async {

@@ -15,7 +15,7 @@ final class FakeBackend: AuthBackend, @unchecked Sendable {
         return .signedIn
     }
     func idToken(forceRefresh: Bool) async throws -> String? { token }
-    func signOut() async { signedOut = true; token = nil }
+    func signOut() async throws { signedOut = true; token = nil }
 
     static func jwt(_ payload: [String: Any]) -> String {
         let b64 = { (d: Data) in d.base64EncodedString().replacingOccurrences(of: "+", with: "-")
@@ -35,6 +35,8 @@ final class SimulatedPool: @unchecked Sendable {
     /// Operations (e.g. "autoSignIn", "signIn") that fail once with a transient network error.
     var failOnce: Set<String> = []
     var events: [String] = []
+    /// TKL-1255: what each sign-out answers, in order; empty means `.complete`.
+    var signOutResults: [AWSCognitoSignOutResult] = []
 
     func transientFailure(_ operation: String) throws {
         if failOnce.remove(operation) != nil {
@@ -147,10 +149,15 @@ final class SimulatedAmplifyClient: AmplifyAuthClient, @unchecked Sendable {
 
     func idToken(forceRefresh: Bool) async throws -> String? { signedInToken }
 
-    func signOut() async {
+    func signOut() async -> AuthSignOutResult {
         pool.events.append("signOut")
-        signedInToken = nil
-        activeSignInEmail = nil
+        let result = pool.signOutResults.isEmpty ? .complete : pool.signOutResults.removeFirst()
+        // `.failed` is the one outcome where Amplify keeps the user (`signedOutLocally` false).
+        if result.signedOutLocally {
+            signedInToken = nil
+            activeSignInEmail = nil
+        }
+        return result
     }
 
     func signInCustom(username: String) async throws -> AuthSignInResult { fatalError("email-code tests only") }
@@ -195,7 +202,7 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(backend.confirmed, ["123456"])
         XCTAssertEqual(auth.state, .signedIn(products: ["confessional": "plus"]))
 
-        await auth.signOut()
+        try await auth.signOut()
         XCTAssertTrue(backend.signedOut)
         XCTAssertEqual(auth.state, .signedOut)
     }

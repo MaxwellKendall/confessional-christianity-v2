@@ -39,7 +39,7 @@ final class ProviderAmplifyClient: AmplifyAuthClient, @unchecked Sendable {
 
     func idToken(forceRefresh: Bool) async throws -> String? { token }
     func accessToken() async throws -> String? { token == nil ? nil : access }
-    func signOut() async { events.append("signOut"); token = nil }
+    func signOut() async -> AuthSignOutResult { events.append("signOut"); token = nil; return AWSCognitoSignOutResult.complete }
 }
 
 /// A canned HTTP server: answers each request with the next queued response.
@@ -247,7 +247,7 @@ final class ProviderFakeBackend: AuthBackend, @unchecked Sendable {
     func sendCode(to email: String) async throws {}
     func confirm(code: String) async throws -> ConfirmResult { .signedIn }
     func idToken(forceRefresh: Bool) async throws -> String? { token }
-    func signOut() async { calls.append("signOut"); token = nil }
+    func signOut() async throws { calls.append("signOut"); token = nil }
     func signInWithApple(_ credential: AppleCredential) async throws {
         calls.append("apple")
         token = FakeBackend.jwt(["products": ["confessional": "plus"]])
