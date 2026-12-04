@@ -1,6 +1,7 @@
 // TKL-965 (App Review 5.1.1(v)): Settings → Account → Delete Account. The confirmation
 // says what is removed; deleting calls the studio's deletion endpoint, which revokes
-// Apple's tokens first (nothing is deleted if that fails). A failure shows inline with
+// Apple's tokens first (nothing is deleted if that fails). An Apple user confirms with a
+// fresh Sign in with Apple first, and each Retry asks Apple again (TKL-965). A failure shows inline with
 // Retry; a 401 asks the person to sign in again. Never a blocking spinner: the button
 // says "Deleting…" and the sheet can't be dismissed mid-call.
 import SwiftUI
@@ -62,7 +63,8 @@ struct AccountDeletionSheet: View {
     private var buttonTitle: String {
         switch phase {
         case .deleting: "Deleting…"
-        case .failed(.message): "Retry"
+        case .confirmingWithApple: "Confirming with Apple…"
+        case .failed(.message), .failed(.appleNotConfirmed): "Retry"
         default: AccountDeletionCopy.confirmButton
         }
     }

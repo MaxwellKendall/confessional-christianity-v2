@@ -33,6 +33,7 @@
 		2C79C43E53D7D9B6B2BCAE32 /* OnboardingDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 594EDB3EB58B121DCAEE36BE /* OnboardingDemos.swift */; };
 		30DF48B35840FA30269AA83C /* FloatingTabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFC0F6EBEA55CD22AC8831B1 /* FloatingTabBarView.swift */; };
 		322478282EA26DE9CAF459C3 /* LibraryRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F0B1A13CFCB4351B4180520 /* LibraryRoute.swift */; };
+		32D314A66B8D6911179D734A /* AppleReauthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B28A4B82984488C910ACA1 /* AppleReauthorizer.swift */; };
 		35CB0D9648A80934EC311FF2 /* LordsDayStackSwipeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38AF05E7396D366BFF71D559 /* LordsDayStackSwipeUITests.swift */; };
 		3739A33AC30DEAF56A3F62A9 /* ScriptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DE21E2EC93C342F162E7EB8 /* ScriptureView.swift */; };
 		3A8177803277E0833708FC6C /* SampleSermonWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB84AC98193447820C31550B /* SampleSermonWeek.swift */; };
@@ -186,6 +187,7 @@
 		245AE89B18EF74ECA2A2C5B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		251EA0508F0E8C90167BFFEC /* studio_auth.dev.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = studio_auth.dev.json; sourceTree = "<group>"; };
 		27A1DF330C4DA1EC70E025A1 /* SessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionView.swift; sourceTree = "<group>"; };
+		27B28A4B82984488C910ACA1 /* AppleReauthorizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleReauthorizer.swift; sourceTree = "<group>"; };
 		29807F2740EA92007137BF45 /* AccountDeletionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionSheet.swift; sourceTree = "<group>"; };
 		2CA73F64DC39A88E251E81D2 /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
 		31CFABDCC52DF004119909C4 /* SelectChildIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectChildIntent.swift; sourceTree = "<group>"; };
@@ -615,6 +617,7 @@
 		FF68B6B0110CD04B315652C9 /* Auth */ = {
 			isa = PBXGroup;
 			children = (
+				27B28A4B82984488C910ACA1 /* AppleReauthorizer.swift */,
 				786FDD2AB314C8BC32806E54 /* AuthService.swift */,
 			);
 			path = Auth;
@@ -815,6 +818,7 @@
 				0D68B75E1E05F8639210516E /* AccountDeletionSheet.swift in Sources */,
 				071133A6E8575DC8F1628D43 /* AlgoliaClient.swift in Sources */,
 				771DFCA83B8D42C191A78FB7 /* AppDestinations.swift in Sources */,
+				32D314A66B8D6911179D734A /* AppleReauthorizer.swift in Sources */,
 				DDA8BECCFA53AFFDA838939E /* AuthService.swift in Sources */,
 				0A95D2F5FD0802B8BF20591E /* BatchImportModel.swift in Sources */,
 				F6BD68695901B958DA0164D7 /* BatchImportView.swift in Sources */,

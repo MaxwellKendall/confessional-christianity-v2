@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DomainKit
 
@@ -120,5 +121,100 @@ import Testing
         #expect(body.contains("this iPhone"))
         #expect(body.contains("shared with another parent"))
         #expect(AccountDeletionCopy.button == "Delete Account")
+    }
+}
+
+// TKL-965 [verify] finding 1: an Apple user's deletion runs a fresh Sign in with Apple first, so the studio endpoint
+// can revoke Apple's tokens before anything is deleted. Each attempt (and each Retry) asks Apple for a fresh code.
+@Suite struct AppleDeletionTests {
+    @Test func appleUsersAreTheReservedAppleAddresses() {
+        #expect(AccountDeletionPlan.needsApple(email: "3f9a0c@apple-signin.invalid"))
+        #expect(!AccountDeletionPlan.needsApple(email: "parent@example.com"))
+        #expect(!AccountDeletionPlan.needsApple(email: nil))
+    }
+
+    @Test func confirmingAnAppleUserAsksAppleThenDeletes() {
+        var machine = AccountDeletionMachine()
+        machine.handle(.request)
+        do { let accepted = machine.handle(.confirmWithApple); #expect(accepted) }
+        #expect(machine.phase == .confirmingWithApple)
+        #expect(machine.phase.isInFlight)
+        do { let accepted = machine.handle(.appleConfirmed); #expect(accepted) }
+        #expect(machine.phase == .deleting)
+        do { let accepted = machine.handle(.succeeded); #expect(accepted) }
+        #expect(machine.phase == .done)
+    }
+
+    @Test func cancellingApplesSheetDeletesNothingAndOffersRetry() {
+        var machine = AccountDeletionMachine()
+        machine.handle(.request)
+        machine.handle(.confirmWithApple)
+        do { let accepted = machine.handle(.failed(.appleNotConfirmed)); #expect(accepted) }
+        #expect(machine.phase == .failed(.appleNotConfirmed))
+        #expect(machine.phase.failureMessage?.contains("Nothing was deleted") == true)
+        // Retry asks Apple again for a fresh code.
+        do { let accepted = machine.handle(.retryWithApple); #expect(accepted) }
+        #expect(machine.phase == .confirmingWithApple)
+    }
+
+    @Test func theEndpointAskingForAppleRunsAppleFromDeleting() {
+        var machine = AccountDeletionMachine()
+        machine.handle(.request)
+        machine.handle(.confirm)
+        do { let accepted = machine.handle(.appleRequired); #expect(accepted) }
+        #expect(machine.phase == .confirmingWithApple)
+    }
+
+    @Test func appleCantBeConfirmedWithoutBeingAsked() {
+        var machine = AccountDeletionMachine()
+        machine.handle(.request)
+        do { let accepted = machine.handle(.appleConfirmed); #expect(!accepted) }
+        #expect(machine.phase == .confirming)
+    }
+
+    @Test func aRevocationFailureShowsTheServerMessageWithRetry() {
+        var machine = AccountDeletionMachine()
+        machine.handle(.request)
+        machine.handle(.confirmWithApple)
+        machine.handle(.appleConfirmed)
+        machine.handle(.failed(.message("Apple didn't confirm. Nothing was deleted. Try again.")))
+        #expect(machine.phase.failureMessage == "Apple didn't confirm. Nothing was deleted. Try again.")
+        do { let accepted = machine.handle(.retryWithApple); #expect(accepted) }
+    }
+}
+
+// TKL-965 [verify] finding 2: Apple sends the name only on the first authorization, so it is kept on this iPhone until
+// the account's `name` attribute is saved, and retried on the next launch if saving failed.
+@Suite struct PendingAppleNameTests {
+    final class Memory: KeyValueStore, @unchecked Sendable {
+        var values: [String: String] = [:]
+        func string(forKey key: String) -> String? { values[key] }
+        func set(_ value: String?, forKey key: String) { values[key] = value }
+    }
+
+    @Test func formatsApplesNameAndIgnoresAnEmptyOne() {
+        var name = PersonNameComponents()
+        name.givenName = "Anna"
+        name.familyName = "Bunyan"
+        #expect(PendingAppleName.formatted(name) == "Anna Bunyan")
+        #expect(PendingAppleName.formatted(PersonNameComponents()) == nil)
+        #expect(PendingAppleName.formatted(nil) == nil)
+    }
+
+    @Test func keptUntilSavedThenCleared() {
+        let store = Memory()
+        let pending = PendingAppleName(store: store)
+        pending.keep("Anna Bunyan")
+        #expect(pending.value == "Anna Bunyan")
+        pending.saved()
+        #expect(pending.value == nil)
+    }
+
+    @Test func aLaterSignInWithoutANameDoesntDropTheKeptOne() {
+        let store = Memory()
+        let pending = PendingAppleName(store: store)
+        pending.keep("Anna Bunyan")
+        pending.keep(nil)
+        #expect(PendingAppleName(store: store).value == "Anna Bunyan")
     }
 }

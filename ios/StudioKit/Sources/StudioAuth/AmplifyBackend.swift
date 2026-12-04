@@ -223,10 +223,11 @@ public final class AmplifyBackend: AuthBackend, StudioSession, @unchecked Sendab
         guard result.isSignedIn else { throw AuthError.unknown("Unexpected step \(result.nextStep)", nil) }
     }
 
-    public func deleteAccount() async throws -> DeletionResult {
+    public func deleteAccount(apple: AppleDeletionProof?) async throws -> DeletionResult {
         guard let url = endpoints?.deleteAccountUrl else { throw StudioAuthError.unsupported("Account deletion") }
         guard let token = try await client.accessToken() else { throw StudioAuthError.signInAgain }
-        let data = try await http.postJSON(url, body: nil, bearer: token, unauthorized: .signInAgain)
+        let body = apple.map { ["appleAuthorizationCode": $0.authorizationCode, "bundleId": $0.bundleId] }
+        let data = try await http.postJSON(url, body: body, bearer: token, unauthorized: .signInAgain)
         struct Reply: Decodable { let deleted: DeletionResult }
         guard let reply = try? JSONDecoder().decode(Reply.self, from: data) else {
             throw StudioAuthError.server("Deletion answered unexpectedly. Try again.")

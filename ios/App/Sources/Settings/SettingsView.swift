@@ -287,7 +287,7 @@ struct SettingsView: View {
         Binding(
             get: {
                 switch auth.deletion.phase {
-                case .confirming, .deleting, .failed: true
+                case .confirming, .confirmingWithApple, .deleting, .failed: true
                 case .idle, .done: false
                 }
             },

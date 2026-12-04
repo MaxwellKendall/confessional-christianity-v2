@@ -280,25 +280,31 @@ public enum DeletionFailure: Equatable, Sendable {
     case signInAgain
     /// The studio endpoint's message, e.g. Apple's token couldn't be revoked, or the network.
     case message(String)
+    /// TKL-965: Apple's sheet was cancelled or failed, so no fresh authorization was sent; nothing was deleted.
+    case appleNotConfirmed
 }
 
 public enum AccountDeletionPhase: Equatable, Sendable {
     case idle
     /// The confirmation that says what is removed is showing.
     case confirming
+    /// TKL-965: an Apple user's fresh Sign in with Apple is up; its authorization code goes with the deletion so
+    /// Apple's tokens are revoked before anything is deleted.
+    case confirmingWithApple
     case deleting
     /// Shown inline under the confirmation, with Retry.
     case failed(DeletionFailure)
     /// Deleted; the app signs out, clears synced state and is a guest.
     case done
 
-    public var isInFlight: Bool { self == .deleting }
+    public var isInFlight: Bool { self == .deleting || self == .confirmingWithApple }
 
     public var failureMessage: String? {
         guard case .failed(let failure) = self else { return nil }
         switch failure {
         case .signInAgain: return "Sign in again, then delete your account."
         case .message(let message): return message
+        case .appleNotConfirmed: return "Deleting needs Sign in with Apple to confirm it's you. Nothing was deleted."
         }
     }
 }
@@ -310,6 +316,14 @@ public enum AccountDeletionEvent: Equatable, Sendable {
     case succeeded
     case failed(DeletionFailure)
     case retry
+    /// Confirm for an Apple user: ask Apple for a fresh authorization first.
+    case confirmWithApple
+    /// Retry for an Apple user: ask Apple again (a code can't be reused).
+    case retryWithApple
+    /// The endpoint answered that it needs a fresh Apple authorization (nothing was deleted).
+    case appleRequired
+    /// Apple's sheet returned an authorization code; the deletion request goes now.
+    case appleConfirmed
 }
 
 public struct AccountDeletionMachine: Equatable, Sendable {
@@ -322,8 +336,12 @@ public struct AccountDeletionMachine: Equatable, Sendable {
         switch (phase, event) {
         case (.idle, .request), (.done, .request):
             phase = .confirming
-        case (.confirming, .confirm), (.failed, .retry):
+        case (.confirming, .confirm), (.failed, .retry), (.confirmingWithApple, .appleConfirmed):
             phase = .deleting
+        case (.confirming, .confirmWithApple), (.failed, .retryWithApple), (.deleting, .appleRequired):
+            phase = .confirmingWithApple
+        case (.confirmingWithApple, .failed(let failure)):
+            phase = .failed(failure)
         case (.confirming, .cancel), (.failed, .cancel):
             phase = .idle
         case (.deleting, .succeeded):
@@ -335,6 +353,47 @@ public struct AccountDeletionMachine: Equatable, Sendable {
         }
         return true
     }
+}
+
+public enum AccountDeletionPlan {
+    /// Native Apple accounts live under the studio's reserved address (`<sha256(sub)>@apple-signin.invalid`), so
+    /// their deletion starts with a fresh Sign in with Apple. Anyone else whose account turns out to need it gets
+    /// `.appleRequired` from the endpoint.
+    public static func needsApple(email: String?) -> Bool {
+        email?.lowercased().hasSuffix("@apple-signin.invalid") == true
+    }
+}
+
+/// Where the pending Apple name is kept (UserDefaults in the app).
+public protocol KeyValueStore: AnyObject, Sendable {
+    func string(forKey key: String) -> String?
+    func set(_ value: String?, forKey key: String)
+}
+
+/// TKL-965 / TKL-1245: Apple sends a person's name only on their first authorization. It is kept here until the
+/// account's `name` attribute is saved, and saving is tried again on the next launch if it failed.
+public struct PendingAppleName: Sendable {
+    public static let key = "AuthPendingAppleName"
+    private let store: KeyValueStore
+
+    public init(store: KeyValueStore) { self.store = store }
+
+    public static func formatted(_ name: PersonNameComponents?) -> String? {
+        guard let name else { return nil }
+        let text = PersonNameComponentsFormatter.localizedString(from: name, style: .default)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    public var value: String? { store.string(forKey: Self.key) }
+
+    /// Keeps a name from Apple; a later authorization without one leaves the kept name alone.
+    public func keep(_ name: String?) {
+        guard let name, !name.isEmpty else { return }
+        store.set(name, forKey: Self.key)
+    }
+
+    public func saved() { store.set(nil, forKey: Self.key) }
 }
 
 public enum AccountDeletionCopy {

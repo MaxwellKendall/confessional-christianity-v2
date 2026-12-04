@@ -21,6 +21,18 @@ public struct StudioEndpoints: Decodable, Equatable, Sendable {
 }
 
 /// What Sign in with Apple returned. `nonce` is the raw nonce; Apple was asked with `AppleNonce.sha256(nonce)`.
+/// TKL-965: a fresh Sign in with Apple taken just before deleting an Apple user, so the deletion endpoint can revoke
+/// Apple's tokens first (App Store 5.1.1(v)). `bundleId` is the app's, which Apple issued the code to.
+public struct AppleDeletionProof: Equatable, Sendable {
+    public let authorizationCode: String
+    public let bundleId: String
+
+    public init(authorizationCode: String, bundleId: String) {
+        self.authorizationCode = authorizationCode
+        self.bundleId = bundleId
+    }
+}
+
 public struct AppleCredential: Equatable, Sendable {
     public let identityToken: String
     public let nonce: String
@@ -76,8 +88,10 @@ extension HTTPClient {
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys]) }
         let (data, status) = try await send(request)
         if (200..<300).contains(status) { return data }
-        let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let message = json?["error"] as? String
         if status == 401, let unauthorized { throw unauthorized }
+        if json?["code"] as? String == "apple_reauth_required" { throw StudioAuthError.appleReauthRequired }
         throw StudioAuthError.server(message ?? "The server answered \(status). Try again.")
     }
 }

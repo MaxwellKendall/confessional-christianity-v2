@@ -182,6 +182,12 @@ user pool of its own. CDK app in `infra/`, account `397614038040`, profile `aico
   valid amplify file the app is a guest, Settings has no Account section, and `device-install` refuses. Deletion screenshots
   without taps: `-OpenSheet settings -OpenDeleteAccount YES` (signed in) opens the confirmation; add
   `-DeleteAccountAutoConfirm YES` to delete, with `-DeleteAccountStub fail|unauthorized` to force an error instead.
+  An Apple account (its address ends `@apple-signin.invalid`) confirms with a fresh Sign in with Apple before deleting,
+  and its authorization code goes with the request so the studio endpoint revokes Apple's tokens before deleting
+  anything (409 `apple_reauth_required` / 502 `apple_revoke_failed`: nothing deleted, Retry asks Apple again).
+  `-DeleteAccountAppleStub confirm|cancel` treats the account as Apple's and stubs that sheet;
+  `-DeleteAccountStub appleRevokeFailed` forces the revocation error. Apple's first-time name is kept on the phone
+  (DomainKit `PendingAppleName`) until the `name` attribute saves, and retried on the next launch.
   Apple and Google can't be finished headless (no Apple ID or Google account on the simulator). A cold iOS
   build compiles the AWS SDK and takes well over 10 minutes.
 
