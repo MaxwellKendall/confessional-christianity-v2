@@ -301,6 +301,31 @@ import XCTest
         XCTAssertNil(reel.opening(sermon: UUID(), memory: memory))
     }
 
+    /// TKL-1237: finishing a review opens the sermon just kept, on its cover, even when it is an
+    /// earlier Sunday than one already kept; the reel itself stays newest Sunday first.
+    func testKeepingASermonOpensItEvenWhenANewerSundayIsKept() throws {
+        let store = try makeStore()
+        let today = day(2026, 11, 26)
+        try sermon(store, day(2026, 11, 22), title: "Smyrna", cards: 3)
+        try sermon(store, day(2026, 11, 1), title: "Kept by His Power", cards: 2)
+        let caughtUp = LordsDayNote(serviceDate: day(2026, 11, 8), passageRef: "Romans 8:28-30", sermonTitle: "The Golden Chain")
+        try store.save(caughtUp)
+        XCTAssertNil(try LordsDayReel(store: store, calendar: calendar).openingAfterKeeping(caughtUp.id))
+
+        try store.keepCards([
+            KeptCard(kind: .keyPoint, body: "Those he called he justified", verseRef: nil, attribution: nil, editedByUser: false),
+            KeptCard(kind: .keyPoint, body: "Not one link breaks", verseRef: nil, attribution: nil, editedByUser: false),
+        ], for: caughtUp, captureRoot: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let reel = try LordsDayReel(store: store, today: today, calendar: calendar)
+        XCTAssertEqual(reel.sermons.map(\.title), ["Smyrna", "The Golden Chain", "Kept by His Power"])
+        XCTAssertEqual(reel.thisWeek(today: today, calendar: calendar)?.title, "Smyrna")
+        let opening = try XCTUnwrap(reel.openingAfterKeeping(caughtUp.id))
+        XCTAssertEqual(reel.sermons[opening.sermon].id, caughtUp.id)
+        XCTAssertEqual(opening, ReelPosition(sermon: 1, page: 0))
+        // The newest Sunday's keep opens it too, at the top of the reel.
+        XCTAssertEqual(reel.openingAfterKeeping(reel.sermons[0].id), ReelPosition(sermon: 0, page: 0))
+    }
+
     func testTheStackPeeksTheTwoCardsAfterTheTopOne() {
         XCTAssertEqual(LordsDayStackMemory.peeking(after: 4, pageCount: 7), [5, 6])
         XCTAssertEqual(LordsDayStackMemory.peeking(after: 6, pageCount: 7), [0, 1])
