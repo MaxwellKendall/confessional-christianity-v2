@@ -969,7 +969,7 @@
 				CODE_SIGN_ENTITLEMENTS = Sources/ConfessionalChristianity.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 24;
 				DEVELOPMENT_TEAM = 7GZKY29XJH;
 				EXCLUDED_SOURCE_FILE_NAMES = "amplify_outputs.prod.json studio_auth.prod.json";
 				INFOPLIST_FILE = Sources/Info.plist;
@@ -1055,7 +1055,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Widget/ConfessionalChristianityWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 24;
 				DEVELOPMENT_TEAM = 7GZKY29XJH;
 				INFOPLIST_FILE = Widget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1120,7 +1120,7 @@
 				CODE_SIGN_ENTITLEMENTS = Sources/ConfessionalChristianity.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 24;
 				DEVELOPMENT_TEAM = 7GZKY29XJH;
 				EXCLUDED_SOURCE_FILE_NAMES = "amplify_outputs.dev.json studio_auth.dev.json";
 				INFOPLIST_FILE = Sources/Info.plist;
@@ -1143,7 +1143,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Widget/ConfessionalChristianityWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 24;
 				DEVELOPMENT_TEAM = 7GZKY29XJH;
 				INFOPLIST_FILE = Widget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
