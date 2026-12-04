@@ -9,7 +9,7 @@ const read = (path) => readFileSync(new URL(path, sources), 'utf8');
 test('the Settings sheet has no pull-to-refresh, so pulling down closes it', () => {
   const settings = read('Settings/SettingsView.swift');
   expect(settings).toContain('.presentationDragIndicator(.visible)');
-  expect(settings).not.toContain('.refreshable');
+  expect(settings).not.toMatch(/^\s*\.refreshable\s*\{/m);
 });
 
 test('Settings syncs when it opens, so its last-synced line is current', () => {

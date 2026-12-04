@@ -58,7 +58,6 @@ struct SettingsView: View {
                 .padding(.top, ChapelSpace.xl)
                 .padding(.bottom, 36)
             }
-            .refreshable { await sync.refresh() }
             .background(Color.ccSurface)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsReminders) {
@@ -77,6 +76,9 @@ struct SettingsView: View {
         .task { showsReminders = UserDefaults.standard.bool(forKey: "OpenReminders") }
         #endif
         .onAppear { sync.isSettingsPresenting = true }
+        // TKL-1236: no `.refreshable` here; it took the sheet's pull-to-close for a refresh.
+        // Opening Settings syncs instead, so the last-synced line is current.
+        .task { await sync.refresh() }
         .onDisappear { sync.isSettingsPresenting = false }
         .sheet(isPresented: $showsAddChild) { AddChildView() }
         .sheet(item: $editingChild) { EditChildView(childId: $0.id) }
