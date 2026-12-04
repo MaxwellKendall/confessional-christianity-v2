@@ -111,6 +111,7 @@
 		DDA8BECCFA53AFFDA838939E /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 786FDD2AB314C8BC32806E54 /* AuthService.swift */; };
 		DE6921043A9DF51BC51CDB04 /* FlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23F51243C50FFC327642E50 /* FlowLayout.swift */; };
 		E05748719EA05C3738219BC2 /* CaptureModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFB100594401DF03A33600E0 /* CaptureModel.swift */; };
+		E15ECBB619AFFD3387E52CC5 /* LordsDayOfflineCaptureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8969ED62159946CE7C763B9 /* LordsDayOfflineCaptureUITests.swift */; };
 		E44C18B3C8ECF39BF391F1B6 /* ShareCardImageUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD733ACA6D72F2D1A6C192B /* ShareCardImageUITests.swift */; };
 		E7543DC35B02A71F5F4D81BE /* QuestionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D892E4739FA3AAD34062EB53 /* QuestionCardView.swift */; };
 		E8964C2CFE0D60D51CB36BB9 /* DomainKit in Frameworks */ = {isa = PBXBuildFile; productRef = 98614B02AD068537C9D58C51 /* DomainKit */; };
@@ -262,6 +263,7 @@
 		E00C25ED916B66A447B8C411 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
 		E38A936D51B1960620B4EA13 /* Cinzel-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Cinzel-SemiBold.ttf"; sourceTree = "<group>"; };
 		E5B9751431F844A576E40DBE /* amplify_outputs.dev.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = amplify_outputs.dev.json; sourceTree = "<group>"; };
+		E8969ED62159946CE7C763B9 /* LordsDayOfflineCaptureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayOfflineCaptureUITests.swift; sourceTree = "<group>"; };
 		EB0F46D35B7A03F6BD64A312 /* WidgetFaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetFaceViews.swift; sourceTree = "<group>"; };
 		EF14FAF7C6DDB9AF53242EBE /* ReaderSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSettingsSheet.swift; sourceTree = "<group>"; };
 		EF90EFD2FCB8FC6A14A57EEA /* VersePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersePickerView.swift; sourceTree = "<group>"; };
@@ -432,6 +434,7 @@
 				488B97E15ED8C9433237A75B /* LoopEventsUITests.swift */,
 				71B8DF17CAF46678658905D4 /* LordsDayBatchImportUITests.swift */,
 				8F66F189C80417F6C6EF1A75 /* LordsDayJournalSectionUITests.swift */,
+				E8969ED62159946CE7C763B9 /* LordsDayOfflineCaptureUITests.swift */,
 				886862E1728B9511ACF4107D /* LordsDayReelEditDetailsUITests.swift */,
 				1D6E1D4EA964420332496491 /* LordsDayReelReaderReturnUITests.swift */,
 				0C4B68D1D371A1DA4EFC1936 /* LordsDaySkeletonUITests.swift */,
@@ -754,6 +757,7 @@
 				93D0DAB535D7FDAF4CD85114 /* LoopEventsUITests.swift in Sources */,
 				3F4BD35690B6B42E4D9235FE /* LordsDayBatchImportUITests.swift in Sources */,
 				7AA92129664985711AD145FE /* LordsDayJournalSectionUITests.swift in Sources */,
+				E15ECBB619AFFD3387E52CC5 /* LordsDayOfflineCaptureUITests.swift in Sources */,
 				D7EABA227B09B5D7D8042964 /* LordsDayReelEditDetailsUITests.swift in Sources */,
 				699BBA642E6623CA71E1F367 /* LordsDayReelReaderReturnUITests.swift in Sources */,
 				1EF79ED90ACDDF6E3CCA99C5 /* LordsDaySkeletonUITests.swift in Sources */,

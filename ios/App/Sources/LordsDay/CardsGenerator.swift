@@ -149,6 +149,46 @@ struct LiveCardsGenerator: CardsGenerator {
     }
 }
 
+/// `-LordsDayReplayDrafts YES` (DEBUG, TKL-1085): the tab's notes are "read" by replaying the
+/// Smyrna draft instead of calling the cards endpoint, and only while online, refusing offline as
+/// `LiveCardsGenerator` does. It needs no account, so capture isn't sent to Sign in first. The
+/// offline capture → read later UI test uses it; in Release it is always off.
+struct OnlineReplayGenerator: CardsGenerator {
+    static var isOn: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "LordsDayReplayDrafts")
+        #else
+        false
+        #endif
+    }
+
+    var base = FixtureCardsGenerator.smyrna
+
+    func draft(_ request: LordsDayCardsRequest) -> AsyncThrowingStream<LordsDayCardsEvent, Error> {
+        let base = base
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                guard await NetworkConnectivity.shared.isOnline() else {
+                    continuation.finish(throwing: CardsGeneratorError.offline)
+                    return
+                }
+                do {
+                    for try await event in base.draft(request) { continuation.yield(event) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func redraft(_ request: LordsDayRedraftRequest) async throws -> DraftCardPayload {
+        guard await NetworkConnectivity.shared.isOnline() else { throw CardsGeneratorError.offline }
+        return try await base.redraft(request)
+    }
+}
+
 /// Replays recorded drafts with a pause between pages: no network, no model. Screenshot
 /// hooks use it, and so does the first-Sunday "Try it with a sample page" (TKL-1167), which
 /// is why it ships in Release. `stopsAfter` ends the stream there and never finishes, to

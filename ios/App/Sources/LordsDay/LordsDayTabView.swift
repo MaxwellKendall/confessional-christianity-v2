@@ -264,7 +264,7 @@ struct LordsDayTabView: View {
     }
 
     private func startCapture(typing: Bool = false) {
-        if auth.isConfigured && !auth.phase.isSignedIn {
+        if auth.isConfigured && !auth.phase.isSignedIn && !OnlineReplayGenerator.isOn {
             captureAfterSignIn = typing
             return
         }
@@ -396,8 +396,9 @@ struct LordsDayTabView: View {
         WidgetCenter.shared.reloadTimelines(ofKind: "LordsDayWidget")
     }
 
-    private func makeGenerator() -> LiveCardsGenerator {
-        LiveCardsGenerator(accessToken: { [auth] forceRefresh in
+    private func makeGenerator() -> CardsGenerator {
+        if OnlineReplayGenerator.isOn { return OnlineReplayGenerator() }
+        return LiveCardsGenerator(accessToken: { [auth] forceRefresh in
             await auth.accessToken(forceRefresh: forceRefresh)
         })
     }
