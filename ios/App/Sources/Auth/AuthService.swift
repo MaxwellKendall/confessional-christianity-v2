@@ -158,8 +158,12 @@ final class AuthService {
         machine.handle(.cancel)
     }
 
-    /// Signs out on this device. Amplify clears the local session even when
-    /// the server call fails, so this works offline.
+    /// Signs out on this device. A *partial* sign-out — the token revoke, the global sign-out or
+    /// Google's hosted logout page failed — still clears the local session, so this works offline.
+    /// A *failed* one does not (`AWSCognitoSignOutResult.signedOutLocally` is false only there), and
+    /// Amplify then refuses the next sign-in with "There is already a user in signedIn state"
+    /// while the app believes it is a guest (TKL-1252). StudioKit's `signOut` returns nothing, so
+    /// the session is checked here instead.
     func signOut() async {
         guard isConfigured else { return }
         #if DEBUG
@@ -169,8 +173,22 @@ final class AuthService {
         }
         #endif
         if let backend { await backend.signOut() } else { _ = await Amplify.Auth.signOut() }
+        await Self.ensureSessionCleared()
         Self.clearCachedEmail()
         machine.handle(.signedOut)
+    }
+
+    /// Amplify still holding a user after a sign-out means that sign-out failed outright; one more
+    /// attempt clears it. If it still won't go, every sign-in path signs out again before it starts,
+    /// and a reader sees the app's own words rather than the SDK's.
+    private static func ensureSessionCleared() async {
+        guard (try? await Amplify.Auth.getCurrentUser()) != nil else { return }
+        let log = Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
+        log.error("sign-out left the session behind; signing out again (TKL-1252)")
+        _ = await Amplify.Auth.signOut()
+        if (try? await Amplify.Auth.getCurrentUser()) != nil {
+            log.error("session still present after a second sign-out (TKL-1252)")
+        }
     }
 
     // MARK: - Apple and Google (TKL-965)
