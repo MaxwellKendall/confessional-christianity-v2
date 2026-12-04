@@ -13,8 +13,6 @@ export interface AccountSyncAuth {
   studioPool: IUserPool;
   /** Studio confessional app client ID; restricts accepted tokens to this product's client. */
   studioClientId: string;
-  /** Optional legacy per-app pool kept on dev until Debug moves to Studio-dev (TKL-965). */
-  extraPool?: IUserPool;
 }
 
 export function addAccountSync(scope: Construct, auth: AccountSyncAuth, stage: string) {
@@ -87,9 +85,6 @@ export function addAccountSync(scope: Construct, auth: AccountSyncAuth, stage: s
           appIdClientRegex: `^${auth.studioClientId}$`,
         },
       },
-      additionalAuthorizationModes: auth.extraPool
-        ? [{ authorizationType: appsync.AuthorizationType.USER_POOL, userPoolConfig: { userPool: auth.extraPool } }]
-        : undefined,
     },
     introspectionConfig: appsync.IntrospectionConfig.DISABLED,
   });

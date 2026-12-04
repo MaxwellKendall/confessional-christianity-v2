@@ -18,7 +18,6 @@ const mail = new MailStack(app, `ConfessionalChristianityMail-${stage}`, { env, 
 const accounts = new AccountsStack(app, `ConfessionalChristianity-${stage}`, {
   env,
   stage,
-  mailDomain: config.mailDomain,
   studioUserPoolId: config.studioUserPoolId,
   studioClientId: config.studioClientId,
 });

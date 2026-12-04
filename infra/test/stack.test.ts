@@ -17,7 +17,6 @@ const synth = (stage: Stage) => {
   const accounts = new AccountsStack(app, `ConfessionalChristianity-${stage}`, {
     env,
     stage,
-    mailDomain: stages[stage].mailDomain,
     studioUserPoolId: stages[stage].studioUserPoolId,
     studioClientId: stages[stage].studioClientId,
   });
@@ -31,177 +30,33 @@ beforeAll(() => {
   prod = synth("prod");
 });
 
-describe("user pool", () => {
-  it("is on the Essentials plan, signs in by email, and allows self sign-up", () => {
+describe("accounts stack (TKL-965: sign-in is the studio pool's)", () => {
+  it("has no user pool, app client or identity provider of its own", () => {
     for (const t of [dev.accounts, prod.accounts]) {
-      t.hasResourceProperties("AWS::Cognito::UserPool", {
-        UserPoolTier: "ESSENTIALS",
-        UsernameAttributes: ["email"],
-        AutoVerifiedAttributes: ["email"],
-        AdminCreateUserConfig: { AllowAdminCreateUserOnly: false },
-      });
+      t.resourceCountIs("AWS::Cognito::UserPool", 0);
+      t.resourceCountIs("AWS::Cognito::UserPoolClient", 0);
+      t.resourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
     }
   });
 
-  it("offers an emailed one-time code as a first factor (PASSWORD is mandatory in Cognito's list)", () => {
-    prod.accounts.hasResourceProperties("AWS::Cognito::UserPool", {
-      Policies: { SignInPolicy: { AllowedFirstAuthFactors: ["PASSWORD", "EMAIL_OTP"] } },
-    });
-  });
-
-  it("replaces any password with an unknown one on confirmation and before every sign-in", () => {
+  it("has no Apple sign-in or password-scrambling functions, and no public Function URL", () => {
     for (const t of [dev.accounts, prod.accounts]) {
-      const pool = Object.values(t.findResources("AWS::Cognito::UserPool"))[0] as { Properties: { LambdaConfig?: Record<string, unknown> } };
-      const cfg = pool.Properties.LambdaConfig ?? {};
-      expect(cfg.PostConfirmation).toBeDefined();
-      expect(cfg.PreAuthentication).toBeDefined();
-      expect(JSON.stringify(cfg.PostConfirmation)).toBe(JSON.stringify(cfg.PreAuthentication));
-      t.hasResourceProperties("AWS::Lambda::Function", { Handler: "index.handler", Runtime: "nodejs22.x" });
-    }
-  });
-
-  it("lets that function set passwords only in its own pool", () => {
-    for (const t of [dev.accounts, prod.accounts]) {
+      const handlers = Object.values(t.findResources("AWS::Lambda::Function"))
+        .map((r) => (r as { Properties: { Handler: string } }).Properties.Handler);
+      expect(handlers.every((h) => h === "index.handler")).toBe(true);
+      expect(handlers).toHaveLength(2); // sync resolver + deletion hook
+      t.resourceCountIs("AWS::Lambda::Url", 0);
       const statements = Object.values(t.findResources("AWS::IAM::Policy"))
         .flatMap((r) => (r as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }).Properties.PolicyDocument.Statement);
-      const set = statements.filter((s) => JSON.stringify(s.Action).includes("cognito-idp"));
-      // NoPassword sets passwords; appleStart (TKL-889) finds, creates and confirms Apple users. Nothing else.
-      expect(set.map((s) => s.Action)).toEqual(expect.arrayContaining([
-        "cognito-idp:AdminSetUserPassword",
-        ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword"],
-      ]));
-      expect(set).toHaveLength(2);
-      const userPoolLogicalId = Object.keys(t.findResources("AWS::Cognito::UserPool"))[0];
-      for (const s of set) expect(s.Resource).toEqual({ "Fn::GetAtt": [userPoolLogicalId, "Arn"] });
+      expect(JSON.stringify(statements)).not.toContain("cognito-idp");
     }
   });
 
-  it("has no account recovery, so ForgotPassword can't set a password", () => {
-    prod.accounts.hasResourceProperties("AWS::Cognito::UserPool", {
-      AccountRecoverySetting: { RecoveryMechanisms: [{ Name: "admin_only", Priority: 1 }] },
-    });
-  });
-
-  it("sends email through SES (DEVELOPER) from the stage's verified domain", () => {
-    const emailConfig = (t: Template) =>
-      (Object.values(t.findResources("AWS::Cognito::UserPool"))[0] as { Properties: { EmailConfiguration: Record<string, unknown> } })
-        .Properties.EmailConfiguration;
-    const p = emailConfig(prod.accounts);
-    expect(p.EmailSendingAccount).toBe("DEVELOPER");
-    expect(p.From).toBe("Confessional Christianity <no-reply@confessionalchristianity.com>");
-    expect(JSON.stringify(p.SourceArn)).toContain(":identity/confessionalchristianity.com");
-    const d = emailConfig(dev.accounts);
-    expect(d.EmailSendingAccount).toBe("DEVELOPER");
-    expect(JSON.stringify(d.SourceArn)).toContain(":identity/cc-dev-mail.barbrabell.com");
-  });
-
-  it("is destroyed with dev but retained and protected in prod", () => {
-    dev.accounts.hasResource("AWS::Cognito::UserPool", { DeletionPolicy: "Delete" });
-    prod.accounts.hasResource("AWS::Cognito::UserPool", {
-      DeletionPolicy: "Retain",
-      UpdateReplacePolicy: "Retain",
-      Properties: Match.objectLike({ DeletionProtection: "ACTIVE" }),
-    });
-  });
-});
-
-describe("app client", () => {
-  it("is public and allows only choice-based sign-in, Apple's custom auth and refresh: no password or SRP flows", () => {
+  it("outputs no old pool, client or appleStart", () => {
     for (const t of [dev.accounts, prod.accounts]) {
-      t.hasResourceProperties("AWS::Cognito::UserPoolClient", {
-        GenerateSecret: false,
-        PreventUserExistenceErrors: "ENABLED",
-        ExplicitAuthFlows: ["ALLOW_USER_AUTH", "ALLOW_CUSTOM_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"],
-      });
-      const flows = Object.values(t.findResources("AWS::Cognito::UserPoolClient"))
-        .flatMap((r) => (r as { Properties: { ExplicitAuthFlows: string[] } }).Properties.ExplicitAuthFlows);
-      for (const banned of ["ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"]) {
-        expect(flows).not.toContain(banned);
-      }
+      const outputs = Object.keys(t.findOutputs("*"));
+      for (const gone of ["UserPoolId", "AppClientId", "AppleStartUrl"]) expect(outputs).not.toContain(gone);
     }
-  });
-
-  it("has no OAuth / hosted UI", () => {
-    const client = Object.values(prod.accounts.findResources("AWS::Cognito::UserPoolClient"))[0] as { Properties: Record<string, unknown> };
-    expect(client.Properties.AllowedOAuthFlows).toBeUndefined();
-    expect(client.Properties.CallbackURLs).toBeUndefined();
-  });
-
-  it("keeps people signed in: the refresh token lasts ten years", () => {
-    prod.accounts.hasResourceProperties("AWS::Cognito::UserPoolClient", {
-      RefreshTokenValidity: 3650 * 24 * 60,
-      TokenValidityUnits: Match.objectLike({ RefreshToken: "minutes" }),
-    });
-  });
-
-  it("outputs what the app and the server need", () => {
-    for (const name of ["Region", "UserPoolId", "AppClientId", "AppleStartUrl"]) prod.accounts.hasOutput(name, {});
-  });
-
-  it("can write only the email: nobody can set an Apple subject on themselves", () => {
-    for (const t of [dev.accounts, prod.accounts]) {
-      t.hasResourceProperties("AWS::Cognito::UserPoolClient", { WriteAttributes: ["email"] });
-    }
-  });
-});
-
-describe("native Sign in with Apple (TKL-889)", () => {
-  type Pool = { Properties: { LambdaConfig: Record<string, unknown>; Schema: Record<string, unknown>[] } };
-  const pool = (t: Template) => Object.values(t.findResources("AWS::Cognito::UserPool"))[0] as Pool;
-  const functionFor = (t: Template, arn: unknown) => {
-    const id = (arn as { "Fn::GetAtt": [string, string] })["Fn::GetAtt"][0];
-    return (t.findResources("AWS::Lambda::Function")[id] as { Properties: { Handler: string } }).Properties.Handler;
-  };
-
-  it("binds an immutable Apple subject, and keeps Apple's email and its verification as immutable metadata", () => {
-    for (const t of [dev.accounts, prod.accounts]) {
-      const schema = pool(t).Properties.Schema;
-      // These already exist in dev: Cognito can never remove or change a custom attribute, so they must stay exactly so.
-      expect(schema).toEqual(expect.arrayContaining([
-        { Name: "appleSubject", AttributeDataType: "String", Mutable: false, StringAttributeConstraints: { MaxLength: "255" } },
-        { Name: "appleEmail", AttributeDataType: "String", Mutable: false, StringAttributeConstraints: { MaxLength: "2048" } },
-        { Name: "appleEmailVerified", AttributeDataType: "String", Mutable: false, StringAttributeConstraints: { MaxLength: "5" } },
-      ]));
-    }
-  });
-
-  it("wires the custom auth triggers, the reserved-address sign-up guard and the email guard", () => {
-    for (const t of [dev.accounts, prod.accounts]) {
-      const cfg = pool(t).Properties.LambdaConfig;
-      expect(functionFor(t, cfg.DefineAuthChallenge)).toBe("auth.define");
-      expect(functionFor(t, cfg.CreateAuthChallenge)).toBe("auth.create");
-      expect(functionFor(t, cfg.VerifyAuthChallengeResponse)).toBe("auth.verifyChallenge");
-      expect(functionFor(t, cfg.PreSignUp)).toBe("auth.reserveAppleAddress");
-      expect(functionFor(t, cfg.CustomMessage)).toBe("auth.protectAppleEmail");
-      // Email OTP's password scrambler stays.
-      expect(functionFor(t, cfg.PreAuthentication)).toBe("index.handler");
-    }
-  });
-
-  it("serves appleStart on a public Function URL that knows its pool", () => {
-    for (const t of [dev.accounts, prod.accounts]) {
-      const fns = t.findResources("AWS::Lambda::Function", { Properties: { Handler: "start.handler" } });
-      const [id] = Object.keys(fns);
-      expect(Object.keys(fns)).toHaveLength(1);
-      const poolId = Object.keys(t.findResources("AWS::Cognito::UserPool"))[0];
-      t.hasResourceProperties("AWS::Lambda::Function", {
-        Handler: "start.handler",
-        Runtime: "nodejs22.x",
-        Environment: { Variables: { USER_POOL_ID: { Ref: poolId } } },
-      });
-      t.hasResourceProperties("AWS::Lambda::Url", { AuthType: "NONE", TargetFunctionArn: { "Fn::GetAtt": [id, "Arn"] } });
-      t.hasOutput("AppleStartUrl", { Value: Match.objectLike({ "Fn::GetAtt": [Match.stringLikeRegexp("^AppleStartFunctionUrl"), "FunctionUrl"] }) });
-    }
-  });
-
-  it("keeps the original email until a new one is verified", () => {
-    for (const t of [dev.accounts, prod.accounts]) {
-      t.hasResourceProperties("AWS::Cognito::UserPool", { UserAttributeUpdateSettings: { AttributesRequireVerificationBeforeUpdate: ["email"] } });
-    }
-  });
-
-  it("adds no hosted-UI Apple identity provider", () => {
-    for (const t of [dev.accounts, prod.accounts]) t.resourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
   });
 });
 
@@ -244,8 +99,7 @@ describe("mail", () => {
 });
 
 describe("account sync", () => {
-  it("authorizes the studio pool and confessional client on both stages, keeping the old dev pool only on dev", () => {
-    const devPool = Object.keys(dev.accounts.findResources("AWS::Cognito::UserPool"))[0];
+  it("authorizes only the studio pool and confessional client, on both stages", () => {
     dev.accounts.hasResourceProperties("AWS::AppSync::GraphQLApi", {
       AuthenticationType: "AMAZON_COGNITO_USER_POOLS",
       UserPoolConfig: {
@@ -253,12 +107,7 @@ describe("account sync", () => {
         AppIdClientRegex: "^7j0hcan1l99f805snqr73eci21$",
         DefaultAction: "ALLOW",
       },
-      AdditionalAuthenticationProviders: [
-        {
-          AuthenticationType: "AMAZON_COGNITO_USER_POOLS",
-          UserPoolConfig: Match.objectLike({ UserPoolId: { Ref: devPool } }),
-        },
-      ],
+      AdditionalAuthenticationProviders: Match.absent(),
     });
 
     prod.accounts.hasResourceProperties("AWS::AppSync::GraphQLApi", {

@@ -78,7 +78,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
 | DomainKit | `cd ios/DomainKit && swift test` (668 tests: 456 Swift Testing + 212 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation build` (the flag: amplify-swift 2.64.0's smithy-swift build plugin, TKL-965) | 15+ min cold (AWS SDK), ~1 min warm |
-| infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 109 tests) | ~6 s |
+| infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 55 tests) | ~6 s |
 | iOS UI (loop events) | `cd ios/App && xcodegen generate && xcodebuild test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd -only-testing:ConfessionalChristianityUITests` (not a Verify check; sends real events) | ~3 min |
 
 ### Lord's Day loop analytics (TKL-947)
@@ -151,26 +151,26 @@ Never commit in the main checkout: it often holds Maxwell's uncommitted work on 
 - Content changes (`content/`) reach the app only through `npm run ios:sync-content` and a new build (TKL-683 would decouple that).
 
 ## Accounts (`infra/`)
-Cognito user pools, sign-in by a code emailed to the person (`USER_AUTH` + `EMAIL_OTP`; codes are 8 digits, sign-up
-codes 6). No passwords: the `NoPassword` trigger scrambles any password on confirmation and before each sign-in,
-so clients must send `PREFERRED_CHALLENGE=EMAIL_OTP`; after a pool change run `AWS_PROFILE=aicoach-dev
-infra/scripts/password-probe.sh` (dev, prints `PASS`). CDK app in `infra/`, account `397614038040`, profile `aicoach-dev`, us-east-1. Four stacks:
-`ConfessionalChristianityMail-{dev,prod}` (the SES sending domain) and `ConfessionalChristianity-{dev,prod}` (pool + public
-iOS client). Stage from `-c stage=…` (default dev). Nothing is created in the console. Details: `infra/README.md`.
+Sign-in is the studio pool's (`StudioIdentity-{stage}` in `~/dev/studio-platform`, `confessional` client): email code
+(`USER_AUTH` + `EMAIL_OTP`; sign-in codes 8 digits, sign-up codes 6), Apple and Google. Since TKL-965 this repo has no
+user pool of its own. CDK app in `infra/`, account `397614038040`, profile `aicoach-dev`, us-east-1. Four stacks:
+`ConfessionalChristianityMail-{dev,prod}` (the SES sending domain, used by the studio pool) and `ConfessionalChristianity-{dev,prod}`
+(account sync only). Stage from `-c stage=…` (default dev). Nothing is created in the console. Details: `infra/README.md`.
 - From `infra/` on a worktree of `origin/main`: `npm test`, then `npx cdk diff --all --profile aicoach-dev -c stage=prod`,
   read it, then `npx cdk deploy --all --profile aicoach-dev -c stage=prod` (dev: drop `-c stage=prod`).
-- **Stop** if the diff replaces or removes the user pool, its app client or the prod SES identity: the prod pool is `RETAIN`
-  with deletion protection, and replacing it loses every account.
-- A new mail domain must show `SUCCESS` in `aws sesv2 get-email-identity` before its pool stack deploys.
+- **Stop** if the diff replaces or removes the sync table or the prod SES identity (both `RETAIN`).
+- The old `ConfessionalChristianity-prod` pool (`us-east-1_ZB4P9A9o2`, 0 users, `RETAIN` + deletion protection) is still in the
+  prod stack until its next deploy, which **orphans** it (CloudFormation keeps it, out of the stack); deleting it is Maxwell's.
+  The dev pool was destroyed on 2026-12-04 (TKL-965).
 - After a deploy: `AWS_PROFILE=aicoach-dev npm run outputs [dev|prod]` rewrites `ios/App/Resources/amplify_outputs.{stage}.json`
-  (commit it) and prints `COGNITO_USER_POOL_ID` / `COGNITO_CLIENT_ID` for the server. The IDs aren't secrets.
-- Dev: pool `us-east-1_Tbhzx2V7a`, client `1qibu96101fa0n6iaiuqmpklq1`, mail from `cc-dev-mail.barbrabell.com`. Codes sent to
+  and `studio_auth.{stage}.json` (commit them). The IDs aren't secrets.
+- Dev: studio pool `Studio-dev` (`us-east-1_7As1IQnUY`, `confessional` client `7j0hcan1l99f805snqr73eci21`), mail from `cc-dev-mail.barbrabell.com`. Codes sent to
   `otp-test@cc-dev-mail.barbrabell.com` land in S3: `AWS_PROFILE=aicoach-dev infra/scripts/inbox-code.sh <since-epoch>` prints
   the newest. Never send codes to made-up outside addresses (bounces hurt the sender). SES has production access (checked 2026-12-03).
 - Prod: runs on the studio pool `Studio-prod` (`us-east-1_80qmmpRpD`, `confessional` client `138ua04t4vtitttt5uaq72iji2`, managed in `~/dev/studio-platform`, TKL-1039/TKL-1040/TKL-1041). Sends as `Confessional Christianity <no-reply@confessionalchristianity.com>` through the existing verified SES identity from `ConfessionalChristianityMail-prod` (DNS on Vercel). Regenerate `ios/App/Resources/amplify_outputs.prod.json` via `AWS_PROFILE=aicoach-dev npm run outputs prod` in `infra/` (combines `StudioIdentity-prod` auth with `ConfessionalChristianity-prod`'s `AccountSyncUrl`, TKL-1071).
 - **Website (`/account`, TKL-1043):** signs in against the same studio `confessional` client (prod: pool `us-east-1_80qmmpRpD`, client `138ua04t4vtitttt5uaq72iji2`; studio dev: pool `us-east-1_7As1IQnUY`, client `7j0hcan1l99f805snqr73eci21`) via a small zero-dependency Cognito JSON-RPC fetch client (`src/lib/account/`). Public env vars: `NEXT_PUBLIC_COGNITO_USER_POOL_ID` and `NEXT_PUBLIC_COGNITO_CLIENT_ID` (unset → "Accounts are coming soon."). Server-side token verification (`/api/lords-day/cards`, `/api/account/me`) uses `@studio/auth` (`packages/studio-auth/`, vendored from `studio-platform/packages/auth`), reading `STUDIO_USER_POOL_ID` / `STUDIO_CLIENT_ID` with fallback to `COGNITO_USER_POOL_ID` / `COGNITO_CLIENT_ID`.
 - **Canonical email (TKL-1239):** one Gmail mailbox is one account. Both sign-in forms send the studio pool's canonical address (Gmail: no dots, nothing after `+`, at `gmail.com`; other domains only trimmed and lowercased): web `normalizeEmail` via `@studio/auth/email` (vendored), iOS `EmailAddress.normalized` (a Swift copy of studio-platform's `StudioEmail.canonical`). Both are tested against `test/fixtures/canonical-email.json`, copied from studio-platform `testdata/canonical-email.json`. The pool refuses any other Gmail form at sign-up ("Sign in with <canonical> …").
-- Account sync uses DynamoDB behind Cognito-authorized AppSync (TKL-891, TKL-1071), authorizing tokens from the studio pool's `confessional` client (dev also keeps `ConfessionalChristianity-dev` as an extra authorizer until TKL-965). Account deletion invokes `ConfessionalChristianity-sync-delete-{stage}` from `StudioIdentity-{stage}`'s `DeleteAccount` Lambda (`infra/SYNC.md`).
+- Account sync uses DynamoDB behind Cognito-authorized AppSync (TKL-891, TKL-1071), authorizing tokens from the studio pool's `confessional` client. Account deletion invokes `ConfessionalChristianity-sync-delete-{stage}` from `StudioIdentity-{stage}`'s `DeleteAccount` Lambda (`infra/SYNC.md`).
 - **The app (TKL-965):** signs in through studio-platform's StudioKit (`StudioAuth`), vendored at `ios/StudioKit` with a
   `VENDORED.json` hash manifest (`scripts/ios/studiokit-vendor.test.mjs` fails on a hand edit; re-vendor with
   `node scripts/ios/studiokit-vendor.mjs [~/dev/studio-platform]`). amplify-swift `exactVersion: 2.64.0` (StudioKit's pin).
