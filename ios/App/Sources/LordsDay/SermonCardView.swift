@@ -367,7 +367,7 @@ struct SermonCardView<Footer: View>: View {
             } else {
                 // No text yet (offline, or a reference that doesn't parse): the reference carries the card.
                 words(card.reference ?? "")
-                Text(card.verseOsis == nil ? "Open it in your Bible." : "The verse appears when you're online.")
+                Text(VerseCardCopy.missingText(osis: card.verseOsis))
                     .font(.system(size: 13)).foregroundStyle(muted).padding(.top, 14)
             }
         }

@@ -130,6 +130,19 @@ public struct ReviewCard: Codable, Equatable, Identifiable, Sendable {
     /// A kept key point or quote needs words.
     public var isComplete: Bool { kind == .verse ? normalizedNoteField(verseRef) != nil : normalizedNoteField(words) != nil }
 
+    /// A verse card's OSIS id, resolved exactly as the kept card resolves it (TKL-1235), so review
+    /// looks up and fetches the same text the reel and widget show. Nil for other cards and for
+    /// a reference that doesn't parse.
+    public var verseOsis: String? {
+        guard kind == .verse, let ref = normalizedNoteField(verseRef) else { return nil }
+        return LordsDayFeed.osis(for: ref)
+    }
+
+    /// A verse card's citation as the kept card shows it: "Psalms 71:19" for an OSIS id, else as written.
+    public var verseReference: String? {
+        JournalCard(kind: kind, body: "", reference: kind == .verse ? verseRef : nil).readableReference
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id, page, order, kind, words, verseRef, attribution, decision, editedByUser, redrafted, sourceKey
     }

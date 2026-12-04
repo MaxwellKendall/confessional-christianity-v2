@@ -120,3 +120,11 @@ public struct VerseCardTextState: Equatable, Sendable {
         return t
     }
 }
+
+/// What a verse card says under its reference when it has no text to show (TKL-1235):
+/// a reference that doesn't parse can't be fetched; one that does appears once online.
+public enum VerseCardCopy {
+    public static func missingText(osis: String?) -> String {
+        osis == nil ? "Open it in your Bible." : "The verse appears when you're online."
+    }
+}

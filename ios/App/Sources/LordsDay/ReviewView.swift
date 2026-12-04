@@ -710,8 +710,17 @@ private struct ReviewCardView: View {
     let onSaveEdit: () -> Void
     let onPickVerse: () -> Void
 
-    @State private var verseText: String?
+    @State private var verseTextState = VerseCardTextState(osis: nil)
     @FocusState private var editFocused: Bool
+
+    /// Saved or bundled text first, as the kept card reads it (TKL-1235); the sample stays on the bundle.
+    private func localVerseText(for osis: String) -> String? {
+        fetchesVerseLive ? storedOrBundledVerseText(for: osis) : bundledEsvText(for: osis)
+    }
+
+    private var verseText: String? {
+        verseTextState.text(for: card.verseOsis, lookup: localVerseText(for:))
+    }
 
     private var field: Color { Color(hex: palette.field) }
     private var ink: Color { Color(hex: palette.ink) }
@@ -736,12 +745,14 @@ private struct ReviewCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous))
         .opacity(card.isRemoved ? 0.45 : 1)
         .animation(.easeOut(duration: 0.2), value: card.decision)
-        .task(id: card.verseRef) {
-            verseText = nil
-            guard card.kind == .verse, let ref = card.verseRef, let osis = osis(ref) else { return }
-            if let bundled = bundledEsvText(for: osis), !bundled.isEmpty { verseText = bundled; return }
-            guard fetchesVerseLive else { return }
-            verseText = await EsvClient.shared.text(for: osis)
+        .task(id: card.verseOsis) {
+            // The same OSIS the kept card resolves, then saved text, then a live fetch (TKL-1235).
+            verseTextState.sync(to: card.verseOsis, lookup: localVerseText(for:))
+            guard verseTextState.text == nil, let osis = card.verseOsis, fetchesVerseLive else { return }
+            let fetched = await EsvClient.shared.text(for: osis)
+            guard !Task.isCancelled else { return }
+            verseTextState.applyFetched(fetched, for: osis)
+            if let fetched { KeptVerseTexts.save(fetched, for: osis) }
         }
         .onChange(of: isEditing) { _, active in
             if active {
@@ -829,11 +840,15 @@ private struct ReviewCardView: View {
                 .lineSpacing(4)
                 .opacity(card.text.isEmpty ? 0.6 : 1)
         case .verse:
-            let reference = card.verseRef.map { ref in osis(ref).map(parseOsisBibleReference) ?? ref } ?? ""
-            if let verseText = verseText?.trimmingCharacters(in: .whitespacesAndNewlines), !verseText.isEmpty {
-                Text(verseText)
-                    .font(.ccBody(19))
+            // Drawn as SermonCardView draws a kept verse (TKL-1235): the text with its lead in the
+            // accent, the reference beneath in accent small caps; without text, the reference and why.
+            let reference = card.verseReference ?? ""
+            if let verseText {
+                let parts = verseLead(verseText)
+                (Text(parts.lead.isEmpty ? "" : parts.lead + " ").font(.ccDisplay(19 * 0.92)).foregroundColor(accent)
+                    + Text(parts.rest).font(.ccBody(19)))
                     .lineSpacing(4)
+                    .accessibilityIdentifier("review.verse.text")
                 Text(reference)
                     .font(.ccDisplay(11.5))
                     .tracking(11.5 * 0.16)
@@ -842,6 +857,11 @@ private struct ReviewCardView: View {
                     .padding(.top, 12)
             } else {
                 Text(reference).font(.ccBody(24))
+                Text(VerseCardCopy.missingText(osis: card.verseOsis))
+                    .font(.system(size: 13))
+                    .foregroundStyle(muted)
+                    .padding(.top, 12)
+                    .accessibilityIdentifier("review.verse.missing")
             }
         }
     }
@@ -925,9 +945,6 @@ private struct ReviewCardView: View {
         }
     }
 
-    private func osis(_ ref: String) -> String? {
-        ReaderChapter.chapterOSIS(for: ref) != nil ? ref : citationToOsis(ref)
-    }
 }
 
 /// Where the next cards will land while the generator is still reading.
