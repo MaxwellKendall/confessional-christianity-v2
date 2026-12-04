@@ -25,6 +25,6 @@ describe('final onboarding prototype', () => {
     expect(sheet).toContain('auth.verifyCode(code)');
     expect(sheet).not.toContain('auth.verify(email: email');
     expect(sheet).not.toContain('sent to \\(email)');
-    expect(sheet).toMatch(/TextField\("Email", text: \$email\)[\s\S]*?\.disabled\(isSending\)/);
+    expect(sheet).toMatch(/TextField\("Email", text: \$email\)[\s\S]*?\.disabled\(auth\.phase\.isInFlight\)/);
   });
 });

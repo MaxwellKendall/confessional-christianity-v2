@@ -77,7 +77,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 | web unit | `npm test` (vitest, 613 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
 | DomainKit | `cd ios/DomainKit && swift test` (668 tests: 456 Swift Testing + 212 XCTest) | ~15 s |
-| iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd build` | 15+ min cold (AWS SDK), ~1 min warm |
+| iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation build` (the flag: amplify-swift 2.64.0's smithy-swift build plugin, TKL-965) | 15+ min cold (AWS SDK), ~1 min warm |
 | infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 109 tests) | ~6 s |
 | iOS UI (loop events) | `cd ios/App && xcodegen generate && xcodebuild test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -derivedDataPath ../../build/dd -only-testing:ConfessionalChristianityUITests` (not a Verify check; sends real events) | ~3 min |
 
@@ -166,15 +166,23 @@ iOS client). Stage from `-c stage=…` (default dev). Nothing is created in the 
   (commit it) and prints `COGNITO_USER_POOL_ID` / `COGNITO_CLIENT_ID` for the server. The IDs aren't secrets.
 - Dev: pool `us-east-1_Tbhzx2V7a`, client `1qibu96101fa0n6iaiuqmpklq1`, mail from `cc-dev-mail.barbrabell.com`. Codes sent to
   `otp-test@cc-dev-mail.barbrabell.com` land in S3: `AWS_PROFILE=aicoach-dev infra/scripts/inbox-code.sh <since-epoch>` prints
-  the newest. Never send codes to made-up outside addresses (bounces hurt the sender); SES is still in the sandbox.
+  the newest. Never send codes to made-up outside addresses (bounces hurt the sender). SES has production access (checked 2026-12-03).
 - Prod: runs on the studio pool `Studio-prod` (`us-east-1_80qmmpRpD`, `confessional` client `138ua04t4vtitttt5uaq72iji2`, managed in `~/dev/studio-platform`, TKL-1039/TKL-1040/TKL-1041). Sends as `Confessional Christianity <no-reply@confessionalchristianity.com>` through the existing verified SES identity from `ConfessionalChristianityMail-prod` (DNS on Vercel). Regenerate `ios/App/Resources/amplify_outputs.prod.json` via `AWS_PROFILE=aicoach-dev npm run outputs prod` in `infra/` (combines `StudioIdentity-prod` auth with `ConfessionalChristianity-prod`'s `AccountSyncUrl`, TKL-1071).
 - **Website (`/account`, TKL-1043):** signs in against the same studio `confessional` client (prod: pool `us-east-1_80qmmpRpD`, client `138ua04t4vtitttt5uaq72iji2`; studio dev: pool `us-east-1_7As1IQnUY`, client `7j0hcan1l99f805snqr73eci21`) via a small zero-dependency Cognito JSON-RPC fetch client (`src/lib/account/`). Public env vars: `NEXT_PUBLIC_COGNITO_USER_POOL_ID` and `NEXT_PUBLIC_COGNITO_CLIENT_ID` (unset → "Accounts are coming soon."). Server-side token verification (`/api/lords-day/cards`, `/api/account/me`) uses `@studio/auth` (`packages/studio-auth/`, vendored from `studio-platform/packages/auth`), reading `STUDIO_USER_POOL_ID` / `STUDIO_CLIENT_ID` with fallback to `COGNITO_USER_POOL_ID` / `COGNITO_CLIENT_ID`.
 - **Canonical email (TKL-1239):** one Gmail mailbox is one account. Both sign-in forms send the studio pool's canonical address (Gmail: no dots, nothing after `+`, at `gmail.com`; other domains only trimmed and lowercased): web `normalizeEmail` via `@studio/auth/email` (vendored), iOS `EmailAddress.normalized` (a Swift copy of studio-platform's `StudioEmail.canonical`). Both are tested against `test/fixtures/canonical-email.json`, copied from studio-platform `testdata/canonical-email.json`. The pool refuses any other Gmail form at sign-up ("Sign in with <canonical> …").
 - Account sync uses DynamoDB behind Cognito-authorized AppSync (TKL-891, TKL-1071), authorizing tokens from the studio pool's `confessional` client (dev also keeps `ConfessionalChristianity-dev` as an extra authorizer until TKL-965). Account deletion invokes `ConfessionalChristianity-sync-delete-{stage}` from `StudioIdentity-{stage}`'s `DeleteAccount` Lambda (`infra/SYNC.md`).
-- **The app (TKL-928, TKL-1041):** amplify-swift `exactVersion: 2.62.0` (Amplify + AWSCognitoAuthPlugin); `AuthService` signs up first
-  (passwordless, 6-digit code, then auto sign-in) and falls back to sign-in (8-digit `EMAIL_OTP` code) on `usernameExists`,
-  because the pool hides unknown users from sign-in but not from sign-up. Debug bundles `amplify_outputs.dev.json` (`ConfessionalChristianity-dev`, until TKL-965), Release
-  `amplify_outputs.prod.json` (`Studio-prod`); without a valid file the app is a guest, Settings has no Account section, and `device-install` refuses. A cold iOS
+- **The app (TKL-965):** signs in through studio-platform's StudioKit (`StudioAuth`), vendored at `ios/StudioKit` with a
+  `VENDORED.json` hash manifest (`scripts/ios/studiokit-vendor.test.mjs` fails on a hand edit; re-vendor with
+  `node scripts/ios/studiokit-vendor.mjs [~/dev/studio-platform]`). amplify-swift `exactVersion: 2.64.0` (StudioKit's pin).
+  `AuthService` drives `AmplifyBackend`: email code (sign-up first, 6-digit; existing accounts 8-digit), native Sign in
+  with Apple (custom auth through the studio's appleStart, which keeps Apple's refresh token so deletion can revoke it),
+  Google on the hosted page (`confessional://auth`), and Settings → Delete Account (the studio deletion endpoint, then
+  local sign-out and clear). Debug bundles `amplify_outputs.dev.json` + `studio_auth.dev.json` (`Studio-dev`), Release the
+  `.prod` pair (`Studio-prod`); `cd infra && AWS_PROFILE=aicoach-dev npm run outputs <dev|prod>` writes both. Without a
+  valid amplify file the app is a guest, Settings has no Account section, and `device-install` refuses. Deletion screenshots
+  without taps: `-OpenSheet settings -OpenDeleteAccount YES` (signed in) opens the confirmation; add
+  `-DeleteAccountAutoConfirm YES` to delete, with `-DeleteAccountStub fail|unauthorized` to force an error instead.
+  Apple and Google can't be finished headless (no Apple ID or Google account on the simulator). A cold iOS
   build compiles the AWS SDK and takes well over 10 minutes.
 
 ## Gotchas
