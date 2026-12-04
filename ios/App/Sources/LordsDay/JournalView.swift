@@ -100,12 +100,16 @@ struct JournalOpenedSermon: Identifiable, Hashable {
 extension EnvironmentValues {
     /// Opens the Lord's Day reel at a sermon picked in the journal (TKL-1085 pass 2).
     @Entry var openJournalReel: (UUID) -> Void = { _ in }
+    /// Opens the reel on the notes page holding a search hit, its words highlighted (TKL-1231).
+    @Entry var openJournalNotes: (UUID, String) -> Void = { _, _ in }
 }
 
 struct JournalView: View {
     var onCapture: () -> Void = {}
     /// Opens the reel at this sermon; the tab presents it over the journal.
     var onOpenReel: (UUID) -> Void = { _ in }
+    /// Opens the reel on the notes page holding `query` in this sermon's notes (TKL-1231).
+    var onOpenNotes: (UUID, String) -> Void = { _, _ in }
     var initialSermon: UUID? = nil
     var initialLens: JournalLens = .time
     var focusesSearch = false
@@ -133,6 +137,7 @@ struct JournalView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.openJournalReel, onOpenReel)
+        .environment(\.openJournalNotes, onOpenNotes)
         .navigationDestination(item: $opened) { sermon in
             if let model {
                 JournalSermonView(
@@ -218,6 +223,11 @@ struct JournalView: View {
         if let spec = d.string(forKey: "JournalOpenReel") {
             let i = spec == "first" ? 0 : (Int(spec) ?? 0)
             if model.hits.indices.contains(i) { onOpenReel(model.hits[i].id) }
+        }
+        // `-JournalOpenNotes first|<n>`: taps that hit as a notes hit opens it (TKL-1231).
+        if let spec = d.string(forKey: "JournalOpenNotes") {
+            let i = spec == "first" ? 0 : (Int(spec) ?? 0)
+            if model.hits.indices.contains(i) { onOpenNotes(model.hits[i].id, model.query) }
         }
     }
     #endif
@@ -827,11 +837,19 @@ private struct JournalCover: View {
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openJournalReel) private var openReel
+    @Environment(\.openJournalNotes) private var openNotes
+
+    /// A hit in the notes opens the reel on the notes page that holds it (TKL-1231).
+    private var inNotes: Bool { hit.snippet?.inNotes == true }
+
+    private func read() {
+        if inNotes { openNotes(hit.id, query) } else { openReel(hit.id) }
+    }
 
     var body: some View {
         let entry = hit.entry
         let palette = LordsDayFeed.palette(entry.cards.first?.palette(at: 0) ?? LordsDayFeed.rotation[0], dark: scheme == .dark)
-        Button(action: action) {
+        Button(action: inNotes ? read : action) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(entry.serviceDate.journalDate).font(.ccDisplay(9.5)).tracking(1.1).textCase(.uppercase).foregroundStyle(Color.ccInk3)
@@ -845,6 +863,11 @@ private struct JournalCover: View {
                 }
                 if let snippet = hit.snippet {
                     Text(snippetText(snippet)).font(.ccBody(12)).foregroundStyle(Color.ccInk2).lineLimit(3)
+                    if snippet.inNotes {
+                        Text("In your notes").font(.system(size: 10.5)).tracking(10.5 * 0.08).textCase(.uppercase)
+                            .foregroundStyle(Color.ccGilt).padding(.top, 2)
+                            .accessibilityIdentifier("journal.cover.inNotes")
+                    }
                 }
                 Spacer(minLength: 0)
                 Text("\(entry.cards.count) card\(entry.cards.count == 1 ? "" : "s")").font(.system(size: 10.5)).foregroundStyle(Color.ccInk3)
@@ -861,7 +884,7 @@ private struct JournalCover: View {
         .accessibilityIdentifier("journal.cover")
         .overlay(alignment: .bottomTrailing) {
             // Read this sermon as cards without a second hop (TKL-1085 pass 2).
-            Button { openReel(hit.id) } label: {
+            Button(action: read) {
                 HStack(spacing: 3) {
                     Image(systemName: "rectangle.stack").font(.system(size: 10, weight: .semibold))
                     Text("Read").font(.system(size: 11.5, weight: .semibold))

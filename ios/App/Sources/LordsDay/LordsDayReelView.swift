@@ -19,6 +19,8 @@ struct LordsDayReelView: View {
     var resurfaced: ReelPosition?
     /// This week's card, for the top bar's "This week" when the reel opened on an earlier sermon.
     var thisWeek: ReelPosition?
+    /// A notes page opened from a journal search, with the search's words to highlight (TKL-1231).
+    var notesHighlight: ReelNotesHighlight?
     var allowsNetwork = true
     /// Each kept card offers Edit, Redraft and Remove (TKL-1114); off for fixtures not on the app's store.
     var editsCards = false
@@ -56,7 +58,7 @@ struct LordsDayReelView: View {
     @State private var safeInsets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
 
     init(reel: LordsDayReel, start: ReelPosition, resurfaced: ReelPosition? = nil, thisWeek: ReelPosition? = nil,
-         allowsNetwork: Bool = true, editsCards: Bool = false, generator: CardsGenerator? = nil,
+         notesHighlight: ReelNotesHighlight? = nil, allowsNetwork: Bool = true, editsCards: Bool = false, generator: CardsGenerator? = nil,
          onPage: @escaping (ReelSermon, Int) -> Void = { _, _ in },
          onChanged: @escaping () -> Void = {},
          onDeleted: @escaping (UUID) -> Void = { _ in },
@@ -65,6 +67,7 @@ struct LordsDayReelView: View {
         self.start = start
         self.resurfaced = resurfaced
         self.thisWeek = thisWeek
+        self.notesHighlight = notesHighlight
         self.allowsNetwork = allowsNetwork
         self.editsCards = editsCards
         self.generator = generator
@@ -360,7 +363,8 @@ struct LordsDayReelView: View {
                 }
             } : nil,
             onDeleteSermon: { requestDeletion(sermon) },
-            cardActions: cardActions(sermon, page: pos.page)
+            cardActions: cardActions(sermon, page: pos.page),
+            notesHighlight: notesHighlight.flatMap { $0.sermon == sermon.id && $0.page == pos.page ? $0.query : nil }
         )
         // Keep room for the top bar and home indicator while the card fills the width.
         .padding(.top, safeInsets.top + 58)
@@ -496,6 +500,13 @@ struct LordsDayReelView: View {
     }
 }
 
+/// A journal search's words on the notes page that holds them (TKL-1231), found by sermon id so a rebuilt reel keeps it.
+struct ReelNotesHighlight: Equatable {
+    let sermon: UUID
+    let page: Int
+    let query: String
+}
+
 /// Keeps the pager on the scrubbed card while the rail is dragged.
 private struct ScrubScroller: View {
     let target: Int?
@@ -523,14 +534,17 @@ struct ReelDotRail: View {
     static let on: CGFloat = 20
     static let near: CGFloat = 4
     static let gap: CGFloat = 3
+    /// A notes page's mark: a small bar, so the rail shows where the cards end (TKL-1231).
+    static let bar: CGFloat = 11
 
     var body: some View {
         VStack(spacing: Self.spacing) {
             if rail.hasPrevious { nearMarks; Color.clear.frame(width: 1, height: Self.gap) }
-            ForEach(Array(zip(rail.window, rail.windowDots)), id: \.0) { _, kind in
-                RoundedRectangle(cornerRadius: 3)
+            ForEach(Array(zip(rail.window, rail.windowDots)), id: \.0) { index, kind in
+                let notes = rail.isNotesPage(index)
+                RoundedRectangle(cornerRadius: notes && kind != .current ? 2 : 3)
                     .fill(kind == .current ? Color.ccGilt : ink.opacity(kind == .more ? 0.36 : 0.55))
-                    .frame(width: Self.dot, height: kind == .current ? Self.on : Self.dot)
+                    .frame(width: Self.dot, height: Self.height(kind, notes: notes))
                     .scaleEffect(kind == .more ? 0.65 : 1)
             }
             Color.clear.frame(width: 1, height: Self.gap)
@@ -550,12 +564,16 @@ struct ReelDotRail: View {
         }
     }
 
+    static func height(_ kind: ReelRail.Dot, notes: Bool) -> CGFloat {
+        kind == .current ? on : notes ? bar : dot
+    }
+
     /// The current dot's centre relative to the rail's centre, for the bubble.
     static func offset(of rail: ReelRail) -> CGFloat {
         var items: [CGFloat] = []
         if rail.hasPrevious { items += [near * 2 + spacing, gap] }
         let first = items.count
-        items += rail.windowDots.map { $0 == .current ? on : dot }
+        items += zip(rail.window, rail.windowDots).map { height($1, notes: rail.isNotesPage($0)) }
         items += [gap]
         if rail.hasNext { items += [near * 2 + spacing] }
         let total = items.reduce(0, +) + spacing * CGFloat(max(items.count - 1, 0))

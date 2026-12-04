@@ -59,7 +59,7 @@ struct LordsDayTabView: View {
                     JournalView(onCapture: {
                         path = NavigationPath()
                         startCapture()
-                    }, onOpenReel: openReel(sermon:), initialSermon: route.sermonID,
+                    }, onOpenReel: openReel(sermon:), onOpenNotes: openNotes(sermon:query:), initialSermon: route.sermonID,
                        initialLens: route == .scripture ? .scripture : .time, focusesSearch: route == .search,
                        onDeleted: sermonDeleted)
                 }
@@ -96,7 +96,7 @@ struct LordsDayTabView: View {
         }
         .fullScreenCover(item: $reelStart, onDismiss: refresh) { opening in
             LordsDayReelView(reel: reel, start: opening.position, resurfaced: opening.resurfaced, thisWeek: opening.thisWeek,
-                             allowsNetwork: scenePhase == .active,
+                             notesHighlight: opening.notesHighlight, allowsNetwork: scenePhase == .active,
                              editsCards: true, generator: makeGenerator(),
                              onPage: remember, onChanged: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
         }
@@ -327,6 +327,16 @@ struct LordsDayTabView: View {
         reelStart = ReelOpening(position: position)
     }
 
+    /// A journal hit in the notes (TKL-1231): the reel on the notes page holding it, its words highlighted;
+    /// where the sermon was last read when no notes page holds it.
+    private func openNotes(sermon id: UUID, query: String) {
+        refresh()
+        guard let index = reel.index(of: id) else { return }
+        guard let page = reel.sermons[index].notesPageIndex(holding: query) else { return openReel(sermon: id) }
+        reelStart = ReelOpening(position: ReelPosition(sermon: index, page: page),
+                                notesHighlight: ReelNotesHighlight(sermon: id, page: page, query: query))
+    }
+
     private func remember(_ sermon: ReelSermon, _ page: Int) {
         memory.remember(page: page, for: sermon.id)
         UserDefaults.standard.set(memory.stored, forKey: Self.memoryKey)
@@ -465,6 +475,8 @@ private struct ReelOpening: Identifiable {
     var resurfaced: ReelPosition?
     /// Where "This week" in the top bar goes back to.
     var thisWeek: ReelPosition?
+    /// A journal search's words on the notes page opened from it (TKL-1231).
+    var notesHighlight: ReelNotesHighlight?
 }
 
 private struct PendingReviewItem: Identifiable, Equatable {

@@ -61,6 +61,8 @@ struct ConfessionalChristianityApp: App {
                     LordsDayBatchFixture(scene: scene)
                 } else if let scene = UserDefaults.standard.string(forKey: "LordsDayReviewFixture") {
                     LordsDayReviewFixture(scene: scene)
+                } else if let scene = UserDefaults.standard.string(forKey: "LordsDayNotesFixture") {
+                    SermonNotesFixture(scene: scene)
                 } else if let scene = UserDefaults.standard.string(forKey: "LordsDayLandingFixture") {
                     LordsDayLandingFixture(scene: scene)
                 } else if let page = UserDefaults.standard.string(forKey: "WidgetGallery") {

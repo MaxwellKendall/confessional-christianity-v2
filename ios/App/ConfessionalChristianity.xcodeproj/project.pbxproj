@@ -91,6 +91,7 @@
 		AEE99A080D3E2A0466FC17D6 /* VersePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF90EFD2FCB8FC6A14A57EEA /* VersePickerView.swift */; };
 		B3F5CF1C182FCFD4301934FC /* TabIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D5508EB376718085AA71A6 /* TabIcons.swift */; };
 		B47AC25335237324631051A6 /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CB00260AC3C7D9B2C799DB8 /* ReviewView.swift */; };
+		B79186EA6FFBA0D52CA0A04F /* SermonNotesFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18946A3AA65DA9AA3E90EF40 /* SermonNotesFixture.swift */; };
 		B97CE4E17FAB9A8257350F08 /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0DEE3A1FB42239248ABA0E9F /* Cinzel-Regular.ttf */; };
 		C1E4EAF8F6E8528DE63DA7EB /* LibraryEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09DC9BA05478BE3F8C6ABE62 /* LibraryEntryView.swift */; };
 		C28489EE9B71F81F51910317 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 245AE89B18EF74ECA2A2C5B1 /* Assets.xcassets */; };
@@ -169,6 +170,7 @@
 		0FB6B38BB185E74EA8806A80 /* JournalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalView.swift; sourceTree = "<group>"; };
 		1092716DFCAAFBFA67FC835E /* SignInSheetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInSheetUITests.swift; sourceTree = "<group>"; };
 		1355BBE9BF8900B5FE2A2F86 /* SearchRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchRoute.swift; sourceTree = "<group>"; };
+		18946A3AA65DA9AA3E90EF40 /* SermonNotesFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SermonNotesFixture.swift; sourceTree = "<group>"; };
 		18C002AEB0FB5E9D3623E1D3 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		1D6E1D4EA964420332496491 /* LordsDayReelReaderReturnUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayReelReaderReturnUITests.swift; sourceTree = "<group>"; };
 		1E4F21677D5DDA91B43ED697 /* ChildEditGatewayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildEditGatewayUITests.swift; sourceTree = "<group>"; };
@@ -476,6 +478,7 @@
 				7CB00260AC3C7D9B2C799DB8 /* ReviewView.swift */,
 				CB84AC98193447820C31550B /* SampleSermonWeek.swift */,
 				F2C0E1A34CAA850FC9DAEC57 /* SermonCardView.swift */,
+				18946A3AA65DA9AA3E90EF40 /* SermonNotesFixture.swift */,
 				EF90EFD2FCB8FC6A14A57EEA /* VersePickerView.swift */,
 			);
 			path = LordsDay;
@@ -844,6 +847,7 @@
 				FF630E068B55F6BCC10ECE07 /* SearchRoute.swift in Sources */,
 				D5A5B50AC7558D9BF4B4A6E7 /* SearchView.swift in Sources */,
 				14F7975F68D4AEC8E0E0AD6A /* SermonCardView.swift in Sources */,
+				B79186EA6FFBA0D52CA0A04F /* SermonNotesFixture.swift in Sources */,
 				7C611E39E3B058BE6D93D933 /* SessionView.swift in Sources */,
 				201B7050D78A373293882C3A /* SettingsView.swift in Sources */,
 				96666B68ECEA01AD41BDD953 /* SignInSheet.swift in Sources */,

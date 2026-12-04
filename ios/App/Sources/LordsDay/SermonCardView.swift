@@ -44,6 +44,8 @@ struct SermonCover {
 enum SermonPage {
     case cover(SermonCover)
     case card(LordsDayFeedCard)
+    /// A notes page after the cards (TKL-1231): the notes as read, or as typed.
+    case notes(SermonNotesPage)
 }
 
 struct SermonCardView<Footer: View>: View {
@@ -72,6 +74,11 @@ struct SermonCardView<Footer: View>: View {
     var from: SermonFromLine?
     /// "The whole sermon": a resurfaced line's way to its sermon's cover.
     var onWholeSermon: (() -> Void)?
+    /// A journal search's words, highlighted on a notes page opened from it (TKL-1231).
+    var notesHighlight: String?
+    /// Tapping a `[?]` explains it for a moment.
+    @State private var unclearTip = false
+    @State private var unclearTipHide: Task<Void, Never>?
     @State private var verseTextState: VerseCardTextState
     @State private var shareImage: SermonShareImage?
     @Environment(\.colorScheme) private var colorScheme
@@ -130,6 +137,7 @@ struct SermonCardView<Footer: View>: View {
         .overlay(alignment: .topTrailing) {
             if isSample && !showsBinding { sampleTag.padding(.top, 12).padding(.trailing, 14) }
         }
+        .overlay(alignment: .bottom) { unclearTipView }
         .clipShape(RoundedRectangle(cornerRadius: ChapelRadius.card, style: .continuous))
         .task(id: VerseRequest(osis: card?.verseOsis, active: allowsNetwork)) {
             verseTextState.sync(to: card?.verseOsis, lookup: localVerseText(for:))
@@ -218,6 +226,112 @@ struct SermonCardView<Footer: View>: View {
                     }
                 }
             }
+        case .notes(let notes):
+            notesBody(notes)
+        }
+    }
+
+    // MARK: notes pages (TKL-1231, design TKL-1230)
+
+    private func notesBody(_ notes: SermonNotesPage) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Rectangle().fill(accent).frame(width: 22, height: 1)
+                Text(notes.label).font(.ccDisplay(11)).tracking(11 * 0.2).textCase(.uppercase).foregroundStyle(accent)
+            }
+            .accessibilityIdentifier("lordsDay.notes.label")
+            Text(notes.subLine).font(.system(size: 12.5)).foregroundStyle(muted).lineSpacing(2)
+                .padding(.top, 8).padding(.bottom, 14)
+                .accessibilityIdentifier("lordsDay.notes.sub")
+            // A long page scrolls inside its card; one that fits leaves the swipe to the reel.
+            ScrollView(.vertical, showsIndicators: false) {
+                Text(notesText(notes))
+                    .font(.ccBody(17))
+                    .lineSpacing(17 * 0.55 - 6)
+                    .tint(accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 28)
+                    .accessibilityIdentifier("lordsDay.notes.text")
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .environment(\.openURL, OpenURLAction { url in
+                if url == Self.unclearURL { showUnclearTip() }
+                return .handled
+            })
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    static var unclearURL: URL { URL(string: "confessionalchristianity://notes/unclear")! }
+
+    /// The page as written: `[?]` a dotted gap with "?" in the accent, a search's words highlighted.
+    private func notesText(_ notes: SermonNotesPage) -> AttributedString {
+        var out = AttributedString()
+        for run in notes.runs(highlighting: notesHighlight) {
+            switch run {
+            case .text(let text):
+                out += AttributedString(text)
+            case .match(let text):
+                var match = AttributedString(text)
+                match.backgroundColor = accent.opacity(0.22)
+                out += match
+            case .unclear:
+                var gap = unclearGap(size: 13)
+                gap.link = Self.unclearURL
+                out += gap
+            }
+        }
+        return out
+    }
+
+    /// `[?]`: a dotted gap with "?" in the accent, never a guess.
+    private func unclearGap(size: CGFloat) -> AttributedString {
+        var gap = AttributedString("\u{2003}?\u{2003}")
+        gap.font = .ccDisplay(size)
+        gap.foregroundColor = accent
+        gap.underlineStyle = Text.LineStyle(pattern: .dot, color: accent)
+        return gap
+    }
+
+    private func showUnclearTip() {
+        unclearTipHide?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { unclearTip = true }
+        unclearTipHide = Task {
+            try? await Task.sleep(for: .milliseconds(2600))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { unclearTip = false }
+        }
+    }
+
+    @ViewBuilder private var unclearTipView: some View {
+        if unclearTip {
+            Text(SermonNotes.unclearExplanation)
+                .font(.system(size: 13)).lineSpacing(2)
+                .foregroundStyle(field)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ink, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.horizontal, 22).padding(.bottom, 70)
+                .transition(.opacity.combined(with: .offset(y: 6)))
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("lordsDay.notes.tip")
+        }
+    }
+
+    /// The footer's legend for `[?]`, or where the photos are.
+    @ViewBuilder private func notesFooter(_ notes: SermonNotesPage) -> some View {
+        if notes.hasUnclearWord, let line = notes.footerNote {
+            HStack(spacing: 6) {
+                Text(unclearGap(size: 12))
+                Text(line).font(.system(size: 12)).foregroundStyle(muted)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("lordsDay.notes.legend")
+        } else if let line = notes.footerNote {
+            Text(line).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.8)
+                .accessibilityIdentifier("lordsDay.notes.footer")
         }
     }
 
@@ -278,6 +392,7 @@ struct SermonCardView<Footer: View>: View {
                     .accessibilityIdentifier("lordsDay.resurfaced.wholeSermon")
             }
             if let hint { Text(hint).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.8) }
+            if case .notes(let notes) = page { notesFooter(notes) }
             Spacer(minLength: 0)
             if let footerOverride, !(footerOverride is EmptyView) {
                 footerOverride
@@ -331,6 +446,8 @@ struct SermonCardView<Footer: View>: View {
             }
         }
         .padding(EdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 12))
+        // A notes page has no pills: keep the footer the height of a card's.
+        .frame(minHeight: 56)
     }
 
     func pill(_ title: String, systemImage: String) -> some View {
@@ -388,11 +505,12 @@ extension SermonCardView where Footer == EmptyView {
     /// passage and "N OF M" (TKL-1154).
     init(sermon: ReelSermon, page: Int, large: Bool = false, resurfaced: Bool = false, showsBinding: Bool = true,
          onWholeSermon: (() -> Void)? = nil, hint: String? = nil, allowsNetwork: Bool = false,
-         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil) {
+         onEditDetails: (() -> Void)? = nil, onDeleteSermon: (() -> Void)? = nil, cardActions: KeptCardActions? = nil,
+         notesHighlight: String? = nil) {
         let card = sermon.card(atPage: page)
         let resurfaced = resurfaced && card != nil
         self.init(
-            page: card.map(SermonPage.card) ?? .cover(SermonCover(sermon: sermon)),
+            page: card.map(SermonPage.card) ?? sermon.notesPage(atPage: page).map(SermonPage.notes) ?? .cover(SermonCover(sermon: sermon)),
             binding: SermonCardBinding(title: page == 0 ? nil : sermon.title, meta: sermon.meta, count: sermon.countLabel(atPage: page),
                                        eyebrow: resurfaced ? "FROM AN EARLIER SUNDAY" : nil),
             palette: sermon.palette(atPage: page), large: large, hint: hint, allowsNetwork: allowsNetwork,
@@ -404,6 +522,13 @@ extension SermonCardView where Footer == EmptyView {
         )
         self.showsBinding = showsBinding
         self.isSample = sermon.isSample
+        self.notesHighlight = notesHighlight
+        #if DEBUG
+        // Screenshot hook: `-LordsDayNotesTip YES` shows the [?] explanation on a notes page that has one.
+        if sermon.notesPage(atPage: page)?.hasUnclearWord == true, UserDefaults.standard.bool(forKey: "LordsDayNotesTip") {
+            _unclearTip = State(initialValue: true)
+        }
+        #endif
         if resurfaced {
             // "November 8 · preacher · passage", the preacher left out when unknown.
             let date = sermon.longDate.components(separatedBy: ", ").last ?? sermon.shortDate
@@ -495,3 +620,4 @@ struct SampleTag: View {
             .accessibilityIdentifier("lordsDay.sampleTag")
     }
 }
+
