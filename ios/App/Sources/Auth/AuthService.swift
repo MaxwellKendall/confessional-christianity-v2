@@ -175,6 +175,7 @@ final class AuthService {
         #endif
         await Self.signOutLogging(backend)
         Self.clearCachedEmail()
+        appleEmail.forget()
         machine.handle(.signedOut)
     }
 
@@ -223,15 +224,21 @@ final class AuthService {
                 identityToken: String(decoding: tokenData, as: UTF8.self),
                 nonce: raw,
                 authorizationCode: apple.authorizationCode.map { String(decoding: $0, as: UTF8.self) })
-            await signInWithApple(credential, fullName: apple.fullName)
+            // TKL-1254: Apple's credential carries the address on the first authorization only; its identity token
+            // carries it every time the person shared one.
+            let email = apple.email ?? AppleIdentityToken.email(credential.identityToken)
+            await signInWithApple(credential, fullName: apple.fullName, email: email)
         }
     }
 
     /// Exchanges an Apple credential through the studio's appleStart. Split from `completeApple` for the stub.
-    func signInWithApple(_ credential: AppleCredential, fullName: PersonNameComponents?) async {
+    func signInWithApple(_ credential: AppleCredential, fullName: PersonNameComponents?, email: String?) async {
         #if DEBUG
-        if stubVerifyDelaySeconds != nil {
-            machine.handle(.verified(DomainKit.AuthUser(id: "stub-apple", email: "3f9a@apple-signin.invalid")))
+        if let delay = stubVerifyDelaySeconds {
+            try? await Task.sleep(for: .seconds(delay))
+            appleEmail.forget()
+            appleEmail.keep(email)
+            machine.handle(.verified(withAppleEmail(DomainKit.AuthUser(id: "stub-apple", email: "3f9a@apple-signin.invalid"))))
             return
         }
         #endif
@@ -242,12 +249,23 @@ final class AuthService {
             try await backend.signInWithApple(credential)
             // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
             pendingName.keep(PendingAppleName.formatted(fullName))
+            // And the address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still attaches it.
+            appleEmail.keep(email)
             await savePendingName()
             await finishProviderSignIn()
         } catch {
             machine.handle(.providerFailed(Self.message(for: error)))
         }
     }
+
+    #if DEBUG
+    /// Screenshot hook (TKL-1254): `-SignInStubVerifyDelay 1 -SignInStubApple <address|none>` signs in with a stubbed
+    /// Apple account, as if Apple's sheet had returned that address (`none`: no address), without Apple's sheet.
+    func stubAppleSignIn(email: String?) async {
+        guard stubVerifyDelaySeconds != nil, machine.handle(.startProvider(.apple)) else { return }
+        await signInWithApple(AppleCredential(identityToken: "", nonce: "", authorizationCode: nil), fullName: nil, email: email)
+    }
+    #endif
 
     /// Google through the studio pool's hosted page, which returns to confessional://auth.
     func signInWithGoogle() async {
@@ -318,6 +336,7 @@ final class AuthService {
         onDeleted()
         await Self.signOutLogging(backend)
         Self.clearCachedEmail()
+        appleEmail.forget()
         machine.handle(.accountDeleted)
     }
 
@@ -380,6 +399,10 @@ final class AuthService {
     func accessToken(forceRefresh: Bool = false) async -> String? {
         await restoreTask?.value
         guard isConfigured, machine.phase.isSignedIn else { return nil }
+        #if DEBUG
+        // The stubs never configure Amplify; a stubbed sign-in has no token (sync then just doesn't run).
+        if stubVerifyDelaySeconds != nil { return nil }
+        #endif
         guard let session = try? await Amplify.Auth.fetchAuthSession(options: .init(forceRefresh: forceRefresh)),
               let tokens = session as? AuthCognitoTokensProvider else { return nil }
         return try? tokens.getCognitoTokens().get().accessToken
@@ -400,12 +423,23 @@ final class AuthService {
     }
 
     private func finishProviderSignIn() async {
-        guard let user = await Self.currentUser() else {
+        guard let user = await Self.currentUser().map(withAppleEmail) else {
             machine.handle(.providerFailed("Sign-in didn't finish. Try again."))
             return
         }
         Self.cacheEmail(user.email, for: user.id)
         machine.handle(.verified(user))
+    }
+
+    /// Apple's address, kept on this iPhone against the account's id (TKL-1254). Not cleared by the Hub's signedOut
+    /// event: the sign-out every Apple sign-in starts with could deliver it after this sign-in kept the address.
+    @ObservationIgnored private let appleEmail = AppleAccountEmail(store: DefaultsKeyValueStore())
+
+    /// `user` with Apple's address, attaching one kept by the sign-in that just finished (or by one a relaunch cut
+    /// short) to this account first.
+    private func withAppleEmail(_ user: DomainKit.AuthUser) -> DomainKit.AuthUser {
+        appleEmail.attach(to: user.id)
+        return DomainKit.AuthUser(id: user.id, email: user.email, appleEmail: appleEmail.email(for: user.id))
     }
 
     /// Apple's first-time name, kept on this iPhone until the account's `name` attribute is saved (TKL-1245).
@@ -434,7 +468,7 @@ final class AuthService {
             return
         }
         let email = Self.cachedEmail(for: user.userId) ?? (user.username.contains("@") ? user.username : nil)
-        machine.handle(.restored(DomainKit.AuthUser(id: user.userId, email: email)))
+        machine.handle(.restored(withAppleEmail(DomainKit.AuthUser(id: user.userId, email: email))))
         // A name Apple sent that couldn't be saved at sign-in: try again, off the launch path.
         if pendingName.value != nil { Task { await savePendingName() } }
     }

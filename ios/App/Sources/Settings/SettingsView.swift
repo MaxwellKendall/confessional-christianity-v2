@@ -22,6 +22,8 @@ struct SettingsView: View {
     @State private var showsGuestMerge = false
     @State private var showsAbout = false
     @State private var showsReminders = false
+    /// TKL-1254: "Signed in as …" once a sign-in finishes, so it never just stops loading. Stays while Settings is open.
+    @State private var signInConfirmation: String?
 
     private var store: LocalProgressStore { sync.progressStore(in: modelContext) }
 
@@ -111,6 +113,23 @@ struct SettingsView: View {
         .fullScreenCover(isPresented: $showsGuestMerge) {
             GuestDataMergeHostView(onDone: { showsGuestMerge = false })
         }
+        .onChange(of: auth.phase) { old, new in
+            if let user = SignInConfirmation.user(from: old, to: new) {
+                let line = SignInConfirmation.message(for: user)
+                withAnimation { signInConfirmation = line }
+                AccessibilityNotification.Announcement(line).post()
+            } else if !new.isSignedIn {
+                signInConfirmation = nil
+            }
+        }
+        #if DEBUG
+        // TKL-1254: `-SignInStubVerifyDelay 1 -SignInStubApple <address|none>` signs in with a stubbed Apple account.
+        .task {
+            guard let stub = UserDefaults.standard.string(forKey: "SignInStubApple"), auth.phase == .guest else { return }
+            try? await Task.sleep(for: .seconds(1))
+            await auth.stubAppleSignIn(email: stub == "none" ? nil : stub)
+        }
+        #endif
         .onChange(of: sync.pendingGuestMerge, initial: true) { _, pending in
             if pending == nil {
                 showsGuestMerge = false
@@ -153,6 +172,14 @@ struct SettingsView: View {
     @ViewBuilder
     private var account: some View {
         if let user = auth.user {
+            if let signInConfirmation {
+                Label(signInConfirmation, systemImage: "checkmark.circle.fill")
+                    .font(.ccUI(15))
+                    .foregroundStyle(.ccChapel)
+                    .padding(.bottom, ChapelSpace.s)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("settings.signInConfirmation")
+            }
             list {
                 ChapelListRow(title: "Signed in", detail: user.accountLabel, trailing: .nothing) {
                     Text(String(user.accountLabel.prefix(1)).uppercased())

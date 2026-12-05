@@ -11,7 +11,7 @@ struct GuestDataMergeHostView: View {
     var body: some View {
         if let pending = sync.pendingGuestMerge {
             GuestDataMergeView(
-                email: pending.user.email,
+                email: pending.user.displayEmail,
                 summary: pending.summary,
                 phase: sync.guestMergePhase,
                 onConfirm: { sync.confirmGuestMerge() },

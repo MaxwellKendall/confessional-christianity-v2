@@ -67,18 +67,53 @@ public enum SignInProvider: String, Equatable, Sendable, CaseIterable {
 
 public struct AuthUser: Equatable, Hashable, Sendable {
     public let id: String
+    /// The account's own address in the pool. For a native Apple account it is the studio's reserved
+    /// `<sha256(sub)>@apple-signin.invalid`; deletion (`AccountDeletionPlan`) and sync go by it, never by `appleEmail`.
     public let email: String?
+    /// TKL-1254: the address Apple returned at sign-in (shared, or Hide My Email's private relay), kept on this
+    /// iPhone (`AppleAccountEmail`). Display only; it never signs anyone in.
+    public let appleEmail: String?
 
-    public init(id: String, email: String?) {
+    public init(id: String, email: String?, appleEmail: String? = nil) {
         self.id = id
         self.email = email
+        self.appleEmail = appleEmail
     }
 
-    /// What Settings shows for the account. Apple accounts whose address is hidden get a placeholder
-    /// `<hash>@apple-signin.invalid` from the studio pool; that isn't an address to show anyone.
+    /// True when the account is a native Apple one under the studio's reserved address.
+    public var isReservedAppleAddress: Bool { AccountDeletionPlan.needsApple(email: email) }
+
+    /// The address to show for the account, if there is one to show: the reserved Apple address never is.
+    public var displayEmail: String? {
+        if let email, !email.isEmpty, !isReservedAppleAddress { return email }
+        // An Apple account, or one restored before its own address was read back: Apple's address if there is one.
+        guard let appleEmail, !appleEmail.isEmpty else { return nil }
+        return appleEmail
+    }
+
+    /// What Settings shows for the account: its address, or "Apple ID" for an Apple account whose address Apple
+    /// didn't return on this iPhone.
     public var accountLabel: String {
-        guard let email, !email.isEmpty else { return "Signed in" }
-        return email.hasSuffix("@apple-signin.invalid") ? "Apple ID" : email
+        if let displayEmail { return displayEmail }
+        return isReservedAppleAddress ? "Apple ID" : "Signed in"
+    }
+}
+
+/// TKL-1254: the line that confirms a sign-in worked, shown once the sign-in sheet closes.
+public enum SignInConfirmation {
+    /// The user to confirm when `to` finishes a sign-in the person started (a code, Apple or Google). A session
+    /// restored at launch or refreshed while signed in is not a sign-in, so it gets no confirmation.
+    public static func user(from: AuthPhase, to: AuthPhase) -> AuthUser? {
+        guard let user = to.user else { return nil }
+        switch from {
+        case .verifying, .signingIn, .signingInWithProvider: return user
+        default: return nil
+        }
+    }
+
+    public static func message(for user: AuthUser) -> String {
+        if let email = user.displayEmail { return "Signed in as \(email)" }
+        return user.isReservedAppleAddress ? "Signed in with Apple" : "Signed in"
     }
 }
 
@@ -423,6 +458,69 @@ public struct PendingAppleName: Sendable {
     }
 
     public func saved() { store.set(nil, forKey: Self.key) }
+}
+
+/// TKL-1254: Apple returns a person's address with the first authorization only (and in its identity token's
+/// `email` claim, when they shared one). It is kept here at sign-in, then attached to the account's id once the
+/// sign-in finishes, so a relaunch in between still attaches it. It stays on this iPhone: the account's own address
+/// in the pool is the reserved one, which keeps the canonical-email rule (TKL-1239) and Apple deletion untouched.
+public struct AppleAccountEmail: Sendable {
+    public static let pendingKey = "AuthPendingAppleEmail"
+    public static let userKey = "AuthAppleEmailUserId"
+    public static let emailKey = "AuthAppleEmail"
+    private let store: KeyValueStore
+
+    public init(store: KeyValueStore) { self.store = store }
+
+    /// The address from the sign-in in flight, not yet attached to an account.
+    public var pending: String? { store.string(forKey: Self.pendingKey) }
+
+    /// Keeps Apple's address from this sign-in; none (or the reserved form) leaves what is kept alone.
+    public func keep(_ raw: String?) {
+        guard let email = Self.cleaned(raw) else { return }
+        store.set(email, forKey: Self.pendingKey)
+    }
+
+    /// Moves the kept address to `userId`'s account. Nothing kept leaves that account's address as it was.
+    public func attach(to userId: String) {
+        guard let email = pending else { return }
+        store.set(userId, forKey: Self.userKey)
+        store.set(email, forKey: Self.emailKey)
+        store.set(nil, forKey: Self.pendingKey)
+    }
+
+    public func email(for userId: String) -> String? {
+        guard store.string(forKey: Self.userKey) == userId else { return nil }
+        return store.string(forKey: Self.emailKey)
+    }
+
+    /// Signing out or deleting the account takes the address off this iPhone.
+    public func forget() {
+        store.set(nil, forKey: Self.pendingKey)
+        store.set(nil, forKey: Self.userKey)
+        store.set(nil, forKey: Self.emailKey)
+    }
+
+    static func cleaned(_ raw: String?) -> String? {
+        guard let email = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !email.isEmpty,
+              email.contains("@"), !AccountDeletionPlan.needsApple(email: email) else { return nil }
+        return email
+    }
+}
+
+/// TKL-1254: the `email` claim of Apple's identity token. Apple puts it in every token (not only the first
+/// authorization's credential) once the person shared an address, so a reinstall or a second iPhone still shows it.
+/// The token was just issued to this app by Apple's own sheet and is verified by the studio; this only reads it.
+public enum AppleIdentityToken {
+    public static func email(_ token: String) -> String? {
+        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return nil }
+        var base64 = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+        guard let data = Data(base64Encoded: base64),
+              let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return AppleAccountEmail.cleaned(claims["email"] as? String)
+    }
 }
 
 public enum AccountDeletionCopy {
