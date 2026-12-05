@@ -366,3 +366,32 @@ import Testing
         #expect(machine.phase.pendingEmail == nil)
     }
 }
+
+/// TKL-1226: App Review's demo account answers a fixed code by custom auth;
+/// every other address keeps the emailed code.
+@Suite struct SignInRouteTests {
+    @Test(arguments: [
+        "appreview@confessionalchristianity.com",
+        "  AppReview@ConfessionalChristianity.com \n",
+    ])
+    func reviewAddressUsesTheFixedCode(raw: String) {
+        #expect(SignInRoute.for(email: raw) == .reviewCode)
+    }
+
+    @Test(arguments: [
+        "parent@example.com",
+        "appreview@confessionalchristianity.co",
+        "appreview+1@confessionalchristianity.com",
+        "xappreview@confessionalchristianity.com",
+        "appreview@mail.confessionalchristianity.com",
+        "not an email",
+    ])
+    func everyOtherAddressGetsAnEmailedCode(raw: String) {
+        #expect(SignInRoute.for(email: raw) == .emailCode)
+    }
+
+    @Test func theReviewAccountIsNotASecret() {
+        // The address ships in the app; the code never does (it lives in studio/<stage>/app-review).
+        #expect(SignInRoute.reviewAddress == "appreview@confessionalchristianity.com")
+    }
+}

@@ -36,6 +36,22 @@ public enum OTPCode {
     }
 }
 
+/// How an address signs in (TKL-1226). App Review can't read a demo
+/// account's inbox, so one address answers a fixed 8-digit code by Cognito
+/// custom auth (checked by the studio pool's trigger against a secret, never
+/// shipped in the app); every other address gets an emailed code.
+public enum SignInRoute: Equatable, Sendable {
+    case emailCode
+    case reviewCode
+
+    /// Not a secret: App Store Connect's review notes name it beside the code.
+    public static let reviewAddress = "appreview@confessionalchristianity.com"
+
+    public static func `for`(email raw: String) -> SignInRoute {
+        EmailAddress.normalized(raw) == reviewAddress ? .reviewCode : .emailCode
+    }
+}
+
 /// What the emailed code is for, which decides the call that checks it.
 public enum CodePurpose: Equatable, Sendable {
     /// An existing account: `confirmSignIn` with the 8-digit code.

@@ -11,6 +11,10 @@
 // whether a user exists from sign-in (preventUserExistenceErrors) but not
 // from sign-up.
 //
+// App Review's demo address (DomainKit `SignInRoute`, TKL-1226) skips both:
+// no email, no sign-up; the code it types is a fixed one checked by the
+// studio pool's custom-auth trigger.
+//
 // Amplify persists and refreshes the session in the Keychain; it is restored
 // on launch. A missing or invalid amplify_outputs file leaves the app a guest
 // with no sign-in entry point (`isConfigured`).
@@ -87,6 +91,10 @@ final class AuthService {
         #endif
         // A half-finished sign-in from an earlier attempt blocks a new one.
         _ = await Amplify.Auth.signOut()
+        if SignInRoute.for(email: normalized) == .reviewCode {
+            machine.handle(.codeSent)
+            return
+        }
         do {
             _ = try await Amplify.Auth.signUp(
                 username: normalized,
@@ -149,6 +157,10 @@ final class AuthService {
             return
         }
         #endif
+        if SignInRoute.for(email: normalized) == .reviewCode {
+            await verifyReviewCode(normalized, code: token)
+            return
+        }
         switch purpose {
         case .signIn:
             do {
@@ -218,6 +230,35 @@ final class AuthService {
     }
 
     // MARK: - Private
+
+    /// App Review's demo account (TKL-1226): Cognito custom auth, no email and
+    /// no sign-up. Nothing goes out on "send"; each submitted code starts a
+    /// fresh custom-auth session and answers its one challenge with the code,
+    /// which the studio pool's trigger checks (a failed answer ends that
+    /// session, so a retry needs a new one).
+    private func verifyReviewCode(_ email: String, code: String) async {
+        _ = await Amplify.Auth.signOut()
+        do {
+            let started = try await Amplify.Auth.signIn(
+                username: email,
+                options: .init(pluginOptions: AWSAuthSignInOptions(authFlowType: .customWithoutSRP))
+            )
+            guard case .confirmSignInWithCustomChallenge = started.nextStep else {
+                machine.handle(.verifyFailed("Unexpected sign-in step: \(started.nextStep)"))
+                return
+            }
+        } catch {
+            machine.handle(.verifyFailed(Self.message(for: error)))
+            return
+        }
+        do {
+            let result = try await Amplify.Auth.confirmSignIn(challengeResponse: code)
+            await finishSignIn(result, email: email)
+        } catch {
+            _ = await Amplify.Auth.signOut()
+            machine.handle(.verifyFailed("That code isn't right. Check it and try again."))
+        }
+    }
 
     private static let cachedUserIdKey = "AuthCachedUserId"
     private static let cachedUserEmailKey = "AuthCachedUserEmail"
