@@ -25,6 +25,7 @@
 		1EF79ED90ACDDF6E3CCA99C5 /* LordsDaySkeletonUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4B68D1D371A1DA4EFC1936 /* LordsDaySkeletonUITests.swift */; };
 		201B7050D78A373293882C3A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 323DE6E62344832D8ECF9AD4 /* SettingsView.swift */; };
 		20B9FC16BEA4CF1AB288FF13 /* EditSermonDetailsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2259E4F77065489C79EEE1 /* EditSermonDetailsSheet.swift */; };
+		22236E78A1A0BA9163239A9E /* AuthServiceMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ED23934AECD5D24D20BDB84 /* AuthServiceMessageTests.swift */; };
 		2387F97EBE9E5EC316B6348B /* WidgetGalleryFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CCF228AB6D4A7DF3678F5FE /* WidgetGalleryFixture.swift */; };
 		245590EE79D47D4EDB15C19D /* OnboardingSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32FF271F04742E0BB93E44AE /* OnboardingSignInView.swift */; };
 		25C6A1209F49CF4F47899202 /* NetworkConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F9FEB859D902931C1BE0BDD /* NetworkConnectivity.swift */; };
@@ -143,6 +144,13 @@
 			remoteGlobalIDString = 6E2872A9D525C0FEF00C927E;
 			remoteInfo = ConfessionalChristianity;
 		};
+		9762051E5106C6CA3C2DEA54 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 140EC52DC16D6628D3AE86DC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6E2872A9D525C0FEF00C927E;
+			remoteInfo = ConfessionalChristianity;
+		};
 		AB2995817C3D23E670755CDA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 140EC52DC16D6628D3AE86DC /* Project object */;
@@ -214,6 +222,7 @@
 		58912A495665984DB2EDA36E /* ClauseLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClauseLabel.swift; sourceTree = "<group>"; };
 		594EDB3EB58B121DCAEE36BE /* OnboardingDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingDemos.swift; sourceTree = "<group>"; };
 		5DD733ACA6D72F2D1A6C192B /* ShareCardImageUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCardImageUITests.swift; sourceTree = "<group>"; };
+		5ED23934AECD5D24D20BDB84 /* AuthServiceMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthServiceMessageTests.swift; sourceTree = "<group>"; };
 		65E3C2D6F8DDE98D15A8C2D8 /* LordsDayWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayWidget.swift; sourceTree = "<group>"; };
 		67FA73BDA3C0F54F277F6D36 /* GuestDataMergeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestDataMergeView.swift; sourceTree = "<group>"; };
 		6F0B1A13CFCB4351B4180520 /* LibraryRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryRoute.swift; sourceTree = "<group>"; };
@@ -229,6 +238,7 @@
 		81D5508EB376718085AA71A6 /* TabIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabIcons.swift; sourceTree = "<group>"; };
 		826FFB63796815E34180F9FC /* ReflectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionDetailView.swift; sourceTree = "<group>"; };
 		82F6656D056CA75FE62409F4 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		83DF1B7E81341F3C8649BD33 /* ConfessionalChristianityUnitTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ConfessionalChristianityUnitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		85F5AFB7F423DA9F7CABB375 /* LordsDayWeekUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayWeekUITests.swift; sourceTree = "<group>"; };
 		886862E1728B9511ACF4107D /* LordsDayReelEditDetailsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LordsDayReelEditDetailsUITests.swift; sourceTree = "<group>"; };
 		8CEC5FBB76D7BE63305F7369 /* DocumentTocView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentTocView.swift; sourceTree = "<group>"; };
@@ -333,6 +343,7 @@
 				3B45A31B522B3C69805EA03E /* Sources */,
 				381C2E5B8BD926422E6D33D4 /* Sources */,
 				6EEB81C947584A4448D9787B /* UITests */,
+				1E69BF0C4929F8D8D19ACBC0 /* UnitTests */,
 				7311746DCA348ED1EC41B2C3 /* Frameworks */,
 				67DFFB2641D6FB64A8B93F0C /* Products */,
 			);
@@ -354,6 +365,14 @@
 				9AC1A22AE440A42245983156 /* WebLinks.swift */,
 			);
 			path = Support;
+			sourceTree = "<group>";
+		};
+		1E69BF0C4929F8D8D19ACBC0 /* UnitTests */ = {
+			isa = PBXGroup;
+			children = (
+				5ED23934AECD5D24D20BDB84 /* AuthServiceMessageTests.swift */,
+			);
+			path = UnitTests;
 			sourceTree = "<group>";
 		};
 		381C2E5B8BD926422E6D33D4 /* Sources */ = {
@@ -437,6 +456,7 @@
 			children = (
 				A3BCFC7770E05C3C772E8A0D /* ConfessionalChristianity.app */,
 				D31C411D717AA4D14DAA4648 /* ConfessionalChristianityUITests.xctest */,
+				83DF1B7E81341F3C8649BD33 /* ConfessionalChristianityUnitTests.xctest */,
 				CFC6793E7895E7D3636BA94F /* ConfessionalChristianityWidgetExtension.appex */,
 			);
 			name = Products;
@@ -632,6 +652,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1A48AAD7E639522F1E615811 /* ConfessionalChristianityUnitTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DDBFD4CFCA885E3EF65A7744 /* Build configuration list for PBXNativeTarget "ConfessionalChristianityUnitTests" */;
+			buildPhases = (
+				B55B52F413ADB49C08B76C35 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E7D66BF19B5AE7D39F6D6AF4 /* PBXTargetDependency */,
+			);
+			name = ConfessionalChristianityUnitTests;
+			packageProductDependencies = (
+			);
+			productName = ConfessionalChristianityUnitTests;
+			productReference = 83DF1B7E81341F3C8649BD33 /* ConfessionalChristianityUnitTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		509AC7FB8455E7E32B916226 /* ConfessionalChristianityWidgetExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C712F714AD66351B451EB195 /* Build configuration list for PBXNativeTarget "ConfessionalChristianityWidgetExtension" */;
@@ -704,6 +742,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					1A48AAD7E639522F1E615811 = {
+						DevelopmentTeam = 7GZKY29XJH;
+						ProvisioningStyle = Automatic;
+					};
 					509AC7FB8455E7E32B916226 = {
 						DevelopmentTeam = 7GZKY29XJH;
 						ProvisioningStyle = Automatic;
@@ -740,6 +782,7 @@
 			targets = (
 				6E2872A9D525C0FEF00C927E /* ConfessionalChristianity */,
 				DF1BD48CFA1742C18738C220 /* ConfessionalChristianityUITests */,
+				1A48AAD7E639522F1E615811 /* ConfessionalChristianityUnitTests */,
 				509AC7FB8455E7E32B916226 /* ConfessionalChristianityWidgetExtension */,
 			);
 		};
@@ -902,6 +945,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B55B52F413ADB49C08B76C35 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				22236E78A1A0BA9163239A9E /* AuthServiceMessageTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -914,6 +965,11 @@
 			isa = PBXTargetDependency;
 			target = 6E2872A9D525C0FEF00C927E /* ConfessionalChristianity */;
 			targetProxy = 5AA51E137560BB700DA85EB8 /* PBXContainerItemProxy */;
+		};
+		E7D66BF19B5AE7D39F6D6AF4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6E2872A9D525C0FEF00C927E /* ConfessionalChristianity */;
+			targetProxy = 9762051E5106C6CA3C2DEA54 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1125,6 +1181,26 @@
 			};
 			name = Release;
 		};
+		9C5949FACB4B3F51A1007082 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7GZKY29XJH;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.confessionalchristianity.app.unittests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ConfessionalChristianity.app/ConfessionalChristianity";
+			};
+			name = Release;
+		};
 		A40940A404BBE5FD4BEBB53E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1173,6 +1249,26 @@
 			};
 			name = Release;
 		};
+		F1989EB83651B5406D6B9303 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7GZKY29XJH;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.confessionalchristianity.app.unittests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ConfessionalChristianity.app/ConfessionalChristianity";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1199,6 +1295,15 @@
 			buildConfigurations = (
 				2A6FDAB289CCAFA43082F090 /* Debug */,
 				21AAF6F4D5F3C3C22206C1B2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DDBFD4CFCA885E3EF65A7744 /* Build configuration list for PBXNativeTarget "ConfessionalChristianityUnitTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1989EB83651B5406D6B9303 /* Debug */,
+				9C5949FACB4B3F51A1007082 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

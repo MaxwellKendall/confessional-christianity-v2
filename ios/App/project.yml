@@ -118,6 +118,28 @@ targets:
         DEVELOPMENT_TEAM: 7GZKY29XJH
         CODE_SIGN_STYLE: Automatic
 
+  # TKL-1252: unit tests that need the app's own types (AuthService's error copy). Hosted in the
+  # app; `xcodebuild test -only-testing:ConfessionalChristianityUnitTests` (see CLAUDE.md).
+  ConfessionalChristianityUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: UnitTests
+    dependencies:
+      # Only the host: the packages are linked into the app, and linking them again here breaks
+      # the app's own link (AWSPluginsCore symbols). Their modules are found in the build dir.
+      - target: ConfessionalChristianity
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.confessionalchristianity.app.unittests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        DEVELOPMENT_TEAM: 7GZKY29XJH
+        CODE_SIGN_STYLE: Automatic
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ConfessionalChristianity.app/ConfessionalChristianity
+        BUNDLE_LOADER: $(TEST_HOST)
+
   # A Home Screen widget previewing the visitor's active catechism session
   # (current question, progress) — reads the same App Group-backed SwiftData
   # store as the app (see DomainKit's makeSharedModelContainer), entirely
@@ -183,4 +205,5 @@ schemes:
     test:
       config: Debug
       targets:
+        - ConfessionalChristianityUnitTests
         - ConfessionalChristianityUITests

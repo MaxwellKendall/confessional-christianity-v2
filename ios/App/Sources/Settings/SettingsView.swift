@@ -148,7 +148,10 @@ struct SettingsView: View {
             if phase.isSignedIn && defaults.bool(forKey: "OpenSignOutConfirm") {
                 showsSignOutConfirm = true
             }
-            if phase.isSignedIn && defaults.bool(forKey: "SettingsAutoSignOut") {
+            // Once per launch (TKL-1252), so with `-OpenSignIn YES` and the sign-in driver it shows a sign-out
+            // followed straight away by a second sign-in that stays signed in.
+            if phase.isSignedIn && defaults.bool(forKey: "SettingsAutoSignOut") && !Self.autoSignedOut {
+                Self.autoSignedOut = true
                 confirmSignOut()
             }
             // TKL-965: `-OpenDeleteAccount YES` opens the deletion confirmation; add
@@ -165,6 +168,10 @@ struct SettingsView: View {
         }
         #endif
     }
+
+    #if DEBUG
+    @MainActor private static var autoSignedOut = false
+    #endif
 
     // MARK: sections
 

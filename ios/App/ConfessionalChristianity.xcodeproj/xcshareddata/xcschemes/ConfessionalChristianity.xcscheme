@@ -58,6 +58,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "1A48AAD7E639522F1E615811"
+               BuildableName = "ConfessionalChristianityUnitTests.xctest"
+               BlueprintName = "ConfessionalChristianityUnitTests"
+               ReferencedContainer = "container:ConfessionalChristianity.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "DF1BD48CFA1742C18738C220"
                BuildableName = "ConfessionalChristianityUITests.xctest"
                BlueprintName = "ConfessionalChristianityUITests"

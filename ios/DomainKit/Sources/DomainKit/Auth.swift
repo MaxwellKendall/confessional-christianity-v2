@@ -533,3 +533,37 @@ public enum AccountDeletionCopy {
         """
     public static let confirmButton = "Delete Account"
 }
+
+/// What a sign-in needs from the identity service (TKL-1252). StudioKit's `AmplifyBackend`
+/// conforms in the app, with Apple's credential as `AppleProof`; tests use a fake.
+public protocol FreshSignInBackend: Sendable {
+    associatedtype AppleProof: Sendable
+    /// Ends the local session; throws when the session is still there afterwards (TKL-1255).
+    func signOut() async throws
+    func sendCode(to email: String) async throws
+    func signInWithApple(_ proof: AppleProof) async throws
+    func signInWithGoogle() async throws
+}
+
+/// Every sign-in signs out first (TKL-1252). Amplify refuses a sign-in while it still holds a
+/// user ("There is already a user in signedIn state"), which a sign-out still in flight, a
+/// half-finished earlier attempt or a failed sign-out all leave behind. If the sign-out throws,
+/// no sign-in starts: the error goes to the caller, which shows the stale-session copy.
+public enum FreshSignIn {
+    public enum Request<AppleProof: Sendable>: Sendable {
+        case emailCode(String)
+        case apple(AppleProof)
+        case google
+    }
+
+    public static func start<Backend: FreshSignInBackend>(
+        _ request: Request<Backend.AppleProof>, on backend: Backend
+    ) async throws {
+        try await backend.signOut()
+        switch request {
+        case .emailCode(let email): try await backend.sendCode(to: email)
+        case .apple(let proof): try await backend.signInWithApple(proof)
+        case .google: try await backend.signInWithGoogle()
+        }
+    }
+}

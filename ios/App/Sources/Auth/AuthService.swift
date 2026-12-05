@@ -100,10 +100,9 @@ final class AuthService {
         do {
             // A half-finished sign-in, or a session a failed sign-out left behind, blocks a new one. StudioKit
             // throws when it can't clear it (TKL-1255), so no sign-in starts on top of a live session.
-            try await backend.signOut()
             // StudioAuth signs a new address up (6-digit code) or sends an existing one an 8-digit code;
             // it doesn't say which, so the code form asks for "the code" (OTPCode takes either length).
-            try await backend.sendCode(to: normalized)
+            try await FreshSignIn.start(.emailCode(normalized), on: backend)
             machine.handle(.codeSent)
         } catch {
             machine.handle(.sendFailed(Self.message(for: error)))
@@ -245,8 +244,7 @@ final class AuthService {
         guard let backend else { return }
         do {
             // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252, TKL-1255).
-            try await backend.signOut()
-            try await backend.signInWithApple(credential)
+            try await FreshSignIn.start(.apple(credential), on: backend)
             // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
             pendingName.keep(PendingAppleName.formatted(fullName))
             // And the address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still attaches it.
@@ -279,8 +277,7 @@ final class AuthService {
         guard let backend else { return }
         do {
             // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252, TKL-1255).
-            try await backend.signOut()
-            try await backend.signInWithGoogle()
+            try await FreshSignIn.start(.google, on: backend)
             await finishProviderSignIn()
         } catch let error as AuthError where Self.isCancel(error) {
             machine.handle(.providerCancelled)
@@ -553,8 +550,9 @@ final class AuthService {
     /// What the sheet says. The SDK's own words are never shown (TKL-1252): an unclassified
     /// `AuthError` used to fall through to `errorDescription`, which is how "There is already a
     /// user in signedIn state. SignOut the user first before calling signIn" reached a reader.
-    /// `StudioAuthError`'s messages are the studio's own copy, so they stay.
-    private static func message(for error: Error) -> String {
+    /// `StudioAuthError`'s messages are the studio's own copy, so they stay. Internal for
+    /// `AuthServiceMessageTests`.
+    static func message(for error: Error) -> String {
         if let error = error as? AuthError { return AuthCopy.message(for: failureKind(error)) }
         // A session that wouldn't sign out before a sign-in (TKL-1255) reads as any other stale session.
         if let error = error as? StudioAuthError, error == .signOutFailed { return AuthCopy.message(for: .staleSession) }
@@ -562,7 +560,7 @@ final class AuthService {
         return AuthCopy.message(for: .other)
     }
 
-    private static func failureKind(_ error: AuthError) -> AuthFailureKind {
+    static func failureKind(_ error: AuthError) -> AuthFailureKind {
         switch cognitoError(error) {
         case .codeMismatch: return .wrongCode
         case .codeExpired: return .expiredCode
@@ -571,4 +569,10 @@ final class AuthService {
         if case .invalidState = error { return .staleSession }
         return .other
     }
+}
+
+/// Every sign-in signs out first through DomainKit's `FreshSignIn` (TKL-1252); StudioKit's backend already has
+/// the four calls it needs.
+extension AmplifyBackend: @retroactive FreshSignInBackend {
+    public typealias AppleProof = AppleCredential
 }
