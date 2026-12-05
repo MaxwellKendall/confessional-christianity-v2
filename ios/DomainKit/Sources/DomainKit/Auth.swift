@@ -8,6 +8,7 @@
 // length); a first-time email gets a 6-digit sign-up confirmation code, and
 // once it is confirmed the app signs in automatically (`.signingIn`).
 import Foundation
+import CryptoKit
 
 public enum EmailAddress {
     /// The studio pool's canonical form of the address if it looks deliverable, else nil:
@@ -461,32 +462,56 @@ public struct PendingAppleName: Sendable {
 }
 
 /// TKL-1254: Apple returns a person's address with the first authorization only (and in its identity token's
-/// `email` claim, when they shared one). It is kept here at sign-in, then attached to the account's id once the
-/// sign-in finishes, so a relaunch in between still attaches it. It stays on this iPhone: the account's own address
-/// in the pool is the reserved one, which keeps the canonical-email rule (TKL-1239) and Apple deletion untouched.
+/// `email` claim, when they shared one). It is kept here at sign-in, bound to the Apple account it came from (the
+/// studio's reserved address for that Apple subject), then attached to the account's id once the sign-in finishes,
+/// so a relaunch in between still attaches it. It is attached only to that same account: a failed lookup followed
+/// by a different Apple ID, or a relaunch into another account, never shows one person's address under another's
+/// account ([verify] finding 2). It stays on this iPhone: the account's own address in the pool is the reserved one,
+/// which keeps the canonical-email rule (TKL-1239) and Apple deletion untouched.
 public struct AppleAccountEmail: Sendable {
     public static let pendingKey = "AuthPendingAppleEmail"
+    public static let pendingAccountKey = "AuthPendingAppleEmailAccount"
     public static let userKey = "AuthAppleEmailUserId"
     public static let emailKey = "AuthAppleEmail"
     private let store: KeyValueStore
 
     public init(store: KeyValueStore) { self.store = store }
 
+    /// The studio pool's address for the Apple account with this subject: lowercase hex sha256 of the subject at
+    /// `apple-signin.invalid` (studio-platform `infra/lambda/apple/provision.mjs`, `appleAddress`).
+    public static func reservedAddress(appleSubject: String) -> String {
+        let digest = SHA256.hash(data: Data(appleSubject.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined() + "@apple-signin.invalid"
+    }
+
     /// The address from the sign-in in flight, not yet attached to an account.
     public var pending: String? { store.string(forKey: Self.pendingKey) }
 
-    /// Keeps Apple's address from this sign-in; none (or the reserved form) leaves what is kept alone.
-    public func keep(_ raw: String?) {
-        guard let email = Self.cleaned(raw) else { return }
+    /// Starts this Apple sign-in's pending address: Apple's address for the reserved `account` it signs in to.
+    /// Every Apple sign-in replaces what an earlier one left pending, so no address (or no account) leaves none.
+    /// An address already attached to an account is left alone.
+    public func keep(_ raw: String?, account: String?) {
+        let account = account?.lowercased()
+        guard let email = Self.cleaned(raw), let account, AccountDeletionPlan.needsApple(email: account) else {
+            store.set(nil, forKey: Self.pendingKey)
+            store.set(nil, forKey: Self.pendingAccountKey)
+            return
+        }
         store.set(email, forKey: Self.pendingKey)
+        store.set(account, forKey: Self.pendingAccountKey)
     }
 
-    /// Moves the kept address to `userId`'s account. Nothing kept leaves that account's address as it was.
-    public func attach(to userId: String) {
-        guard let email = pending else { return }
-        store.set(userId, forKey: Self.userKey)
-        store.set(email, forKey: Self.emailKey)
+    /// Moves the pending address to `userId`'s account when that account is the one it was kept for
+    /// (`accountEmail`, the account's own address). Another account drops it; an unknown address (a session restored
+    /// before its address was cached) leaves it pending. Nothing pending leaves that account's address as it was.
+    public func attach(to userId: String, accountEmail: String?) {
+        guard let email = pending, let accountEmail, !accountEmail.isEmpty else { return }
+        if accountEmail.lowercased() == store.string(forKey: Self.pendingAccountKey) {
+            store.set(userId, forKey: Self.userKey)
+            store.set(email, forKey: Self.emailKey)
+        }
         store.set(nil, forKey: Self.pendingKey)
+        store.set(nil, forKey: Self.pendingAccountKey)
     }
 
     public func email(for userId: String) -> String? {
@@ -497,6 +522,7 @@ public struct AppleAccountEmail: Sendable {
     /// Signing out or deleting the account takes the address off this iPhone.
     public func forget() {
         store.set(nil, forKey: Self.pendingKey)
+        store.set(nil, forKey: Self.pendingAccountKey)
         store.set(nil, forKey: Self.userKey)
         store.set(nil, forKey: Self.emailKey)
     }
@@ -513,13 +539,22 @@ public struct AppleAccountEmail: Sendable {
 /// The token was just issued to this app by Apple's own sheet and is verified by the studio; this only reads it.
 public enum AppleIdentityToken {
     public static func email(_ token: String) -> String? {
+        AppleAccountEmail.cleaned(claims(token)?["email"] as? String)
+    }
+
+    /// The `sub` claim: Apple's stable id for the person, which the studio's reserved address is derived from.
+    public static func subject(_ token: String) -> String? {
+        guard let sub = claims(token)?["sub"] as? String, !sub.isEmpty else { return nil }
+        return sub
+    }
+
+    private static func claims(_ token: String) -> [String: Any]? {
         let parts = token.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3 else { return nil }
         var base64 = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-        guard let data = Data(base64Encoded: base64),
-              let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return AppleAccountEmail.cleaned(claims["email"] as? String)
+        guard let data = Data(base64Encoded: base64) else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 }
 

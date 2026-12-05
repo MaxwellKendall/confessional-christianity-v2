@@ -90,7 +90,7 @@ struct BatchImportView: View {
         }
         .onChange(of: auth.phase.isSignedIn) { _, signedIn in
             if signedIn && model.stop == .signedOut {
-                showsSignIn = false
+                // The sign-in sheet closes itself after saying who is signed in (TKL-1254).
                 model.resumeReading(online: true, signedIn: true)
             }
         }

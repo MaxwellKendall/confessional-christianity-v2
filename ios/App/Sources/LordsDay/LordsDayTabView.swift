@@ -34,6 +34,7 @@ struct LordsDayTabView: View {
     /// Drafting cards needs an account: a signed-out capture asks to sign in first,
     /// then opens the camera (or typing) it was asked for.
     @State private var captureAfterSignIn: Bool?
+    @State private var showsCaptureSignIn = false
     @State private var status = CaptureStatus()
     @State private var reel = LordsDayReel(testSermonPageCounts: [])
     @State private var review: ReviewModel?
@@ -109,16 +110,18 @@ struct LordsDayTabView: View {
                              editsCards: true, generator: makeGenerator(),
                              onPage: remember, onChanged: refresh, onDeleted: sermonDeleted, onClose: { reelStart = nil })
         }
-        .sheet(isPresented: Binding(get: { captureAfterSignIn != nil }, set: { if !$0 { captureAfterSignIn = nil } }),
-               onDismiss: { auth.cancelCode() }) {
+        .sheet(isPresented: $showsCaptureSignIn, onDismiss: {
+            auth.cancelCode()
+            // The sheet closes itself once it has said who is signed in (TKL-1254); then the capture opens.
+            guard let typing = captureAfterSignIn else { return }
+            captureAfterSignIn = nil
+            guard auth.phase.isSignedIn else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { startCapture(typing: typing) }
+        }) {
             SignInSheet()
         }
         .onChange(of: auth.phase.isSignedIn) { _, signedIn in
             if signedIn { resumeParkedBatch(online: !offline) }
-            guard signedIn, let typing = captureAfterSignIn else { return }
-            captureAfterSignIn = nil
-            // Let the sign-in sheet finish closing before the capture covers the tab.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { startCapture(typing: typing) }
         }
         .sheet(item: $editingSermonNote) { note in
             EditSermonDetailsSheet(initial: SermonDetailsEdit(note: note)) { edit in
@@ -277,6 +280,7 @@ struct LordsDayTabView: View {
     private func startCapture(typing: Bool = false) {
         if auth.isConfigured && !auth.phase.isSignedIn && !OnlineReplayGenerator.isOn {
             captureAfterSignIn = typing
+            showsCaptureSignIn = true
             return
         }
         let model = CaptureModel(context: context, storeProvider: makeStoreProvider())

@@ -104,7 +104,7 @@ struct ReviewView: View {
         }
         .onChange(of: auth.phase.isSignedIn) { _, signedIn in
             if signedIn && model.failure == .accountNeeded {
-                showsSignIn = false
+                // The sign-in sheet closes itself after saying who is signed in (TKL-1254).
                 model.retry()
             }
         }

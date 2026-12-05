@@ -42,12 +42,21 @@ import Testing
         #expect(AccountDeletionPlan.needsApple(email: AuthUser(id: "sub-1", email: reserved, appleEmail: "a@b.com").email))
     }
 
+    // The reserved address of the Apple account whose subject is "001": sha256("001") in lowercase hex.
+    private let account001 = "7a3e6b16cb75f48fb897eff3ae732f3154f6d203b53f33660f01b4c3b6bc2df9@apple-signin.invalid"
+    private let account002 = AppleAccountEmail.reservedAddress(appleSubject: "002")
+
+    @Test func theReservedAddressIsTheStudiosSha256OfApplesSubject() {
+        // studio-platform infra/lambda/apple/provision.mjs: appleAddress = sha256(sub) hex + "@apple-signin.invalid".
+        #expect(AppleAccountEmail.reservedAddress(appleSubject: "001") == account001)
+    }
+
     @Test func keptAtSignInThenAttachedToTheAccount() {
         let store = Memory()
         let kept = AppleAccountEmail(store: store)
-        kept.keep(" Anna@Example.com ")
+        kept.keep(" Anna@Example.com ", account: account001)
         #expect(kept.pending == "anna@example.com")
-        kept.attach(to: "sub-1")
+        kept.attach(to: "sub-1", accountEmail: account001)
         #expect(kept.pending == nil)
         #expect(kept.email(for: "sub-1") == "anna@example.com")
         #expect(kept.email(for: "sub-2") == nil)
@@ -55,32 +64,75 @@ import Testing
 
     @Test func survivesARelaunchBeforeItIsAttached() {
         let store = Memory()
-        AppleAccountEmail(store: store).keep("x7k2p9q4mn@privaterelay.appleid.com")
+        AppleAccountEmail(store: store).keep("x7k2p9q4mn@privaterelay.appleid.com", account: account001)
         // Relaunch: a new instance over the same store finds it and attaches it to the restored account.
         let relaunched = AppleAccountEmail(store: store)
         #expect(relaunched.pending == "x7k2p9q4mn@privaterelay.appleid.com")
-        relaunched.attach(to: "sub-1")
+        relaunched.attach(to: "sub-1", accountEmail: account001.uppercased())
         #expect(AppleAccountEmail(store: store).email(for: "sub-1") == "x7k2p9q4mn@privaterelay.appleid.com")
+    }
+
+    @Test func aRelaunchWithoutTheAccountsAddressWaitsForIt() {
+        let store = Memory()
+        let kept = AppleAccountEmail(store: store)
+        kept.keep("anna@example.com", account: account001)
+        kept.attach(to: "sub-1", accountEmail: nil)
+        #expect(kept.email(for: "sub-1") == nil)
+        kept.attach(to: "sub-1", accountEmail: account001)
+        #expect(kept.email(for: "sub-1") == "anna@example.com")
+    }
+
+    // [verify] TKL-1254 finding 2: a lookup fails after Apple account 001's sign-in kept its address; the retry is a
+    // different Apple account (002) and Apple returns no address. 001's address must never reach 002.
+    @Test func aRetryWithADifferentAppleAccountNeverGetsTheFirstOnesAddress() {
+        let store = Memory()
+        let kept = AppleAccountEmail(store: store)
+        kept.keep("anna@example.com", account: account001)
+        // The account lookup failed: nothing attached. Then a different Apple account signs in, with no address.
+        kept.keep(nil, account: account002)
+        #expect(kept.pending == nil)
+        kept.attach(to: "sub-2", accountEmail: account002)
+        #expect(kept.email(for: "sub-2") == nil)
+    }
+
+    @Test func aPendingAddressIsNeverAttachedToAnotherAccount() {
+        let store = Memory()
+        let kept = AppleAccountEmail(store: store)
+        kept.keep("anna@example.com", account: account001)
+        // A relaunch restores a different account (another Apple ID, or an email-code account).
+        kept.attach(to: "sub-2", accountEmail: account002)
+        #expect(kept.email(for: "sub-2") == nil)
+        kept.attach(to: "sub-3", accountEmail: "parent@example.com")
+        #expect(kept.email(for: "sub-3") == nil)
+        // And it is dropped, so account 001 shows "Apple ID" until its next sign-in reads Apple's address again.
+        #expect(kept.pending == nil)
+    }
+
+    @Test func anAddressWithoutAnAccountIsNotKept() {
+        let kept = AppleAccountEmail(store: Memory())
+        kept.keep("anna@example.com", account: nil)
+        kept.keep("anna@example.com", account: "parent@example.com")
+        #expect(kept.pending == nil)
     }
 
     @Test func aSignInWithoutAnAddressKeepsTheOneAlreadyAttached() {
         let store = Memory()
         let kept = AppleAccountEmail(store: store)
-        kept.keep("anna@example.com")
-        kept.attach(to: "sub-1")
-        kept.keep(nil)
-        kept.keep("")
-        kept.keep(reserved)
-        kept.attach(to: "sub-1")
+        kept.keep("anna@example.com", account: account001)
+        kept.attach(to: "sub-1", accountEmail: account001)
+        kept.keep(nil, account: account001)
+        kept.keep("", account: account001)
+        kept.keep(reserved, account: account001)
+        kept.attach(to: "sub-1", accountEmail: account001)
         #expect(kept.email(for: "sub-1") == "anna@example.com")
     }
 
     @Test func forgetClearsBoth() {
         let store = Memory()
         let kept = AppleAccountEmail(store: store)
-        kept.keep("anna@example.com")
-        kept.attach(to: "sub-1")
-        kept.keep("b@example.com")
+        kept.keep("anna@example.com", account: account001)
+        kept.attach(to: "sub-1", accountEmail: account001)
+        kept.keep("b@example.com", account: account001)
         kept.forget()
         #expect(kept.pending == nil)
         #expect(kept.email(for: "sub-1") == nil)
@@ -102,6 +154,13 @@ import Testing
         #expect(AppleIdentityToken.email(token(["sub": "001", "email": ""])) == nil)
         #expect(AppleIdentityToken.email("not-a-jwt") == nil)
         #expect(AppleIdentityToken.email("a.%%%.c") == nil)
+    }
+
+    @Test func readsTheSubjectFromApplesIdentityToken() {
+        #expect(AppleIdentityToken.subject(token(["sub": "001.abc.123", "email": "a@b.com"])) == "001.abc.123")
+        #expect(AppleIdentityToken.subject(token(["email": "a@b.com"])) == nil)
+        #expect(AppleIdentityToken.subject(token(["sub": ""])) == nil)
+        #expect(AppleIdentityToken.subject("") == nil)
     }
 }
 

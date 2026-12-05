@@ -236,7 +236,7 @@ final class AuthService {
         if let delay = stubVerifyDelaySeconds {
             try? await Task.sleep(for: .seconds(delay))
             appleEmail.forget()
-            appleEmail.keep(email)
+            appleEmail.keep(email, account: "3f9a@apple-signin.invalid")
             machine.handle(.verified(withAppleEmail(DomainKit.AuthUser(id: "stub-apple", email: "3f9a@apple-signin.invalid"))))
             return
         }
@@ -247,8 +247,10 @@ final class AuthService {
             try await FreshSignIn.start(.apple(credential), on: backend)
             // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
             pendingName.keep(PendingAppleName.formatted(fullName))
-            // And the address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still attaches it.
-            appleEmail.keep(email)
+            // And the address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still attaches it,
+            // bound to this Apple ID's reserved account so it can never attach to another account.
+            appleEmail.keep(email, account: AppleIdentityToken.subject(credential.identityToken)
+                .map(AppleAccountEmail.reservedAddress(appleSubject:)))
             await savePendingName()
             await finishProviderSignIn()
         } catch {
@@ -435,7 +437,7 @@ final class AuthService {
     /// `user` with Apple's address, attaching one kept by the sign-in that just finished (or by one a relaunch cut
     /// short) to this account first.
     private func withAppleEmail(_ user: DomainKit.AuthUser) -> DomainKit.AuthUser {
-        appleEmail.attach(to: user.id)
+        appleEmail.attach(to: user.id, accountEmail: user.email)
         return DomainKit.AuthUser(id: user.id, email: user.email, appleEmail: appleEmail.email(for: user.id))
     }
 
@@ -490,7 +492,10 @@ final class AuthService {
     private static func currentUser(fallbackEmail: String? = nil) async -> DomainKit.AuthUser? {
         guard let user = try? await Amplify.Auth.getCurrentUser() else { return nil }
         let attributes = (try? await Amplify.Auth.fetchUserAttributes()) ?? []
+        // The pool's username is the account's address, so it stands in when the attributes can't be read
+        // (TKL-1254: Apple's kept address attaches only to the account it was kept for).
         let email = attributes.first { $0.key == .email }?.value ?? fallbackEmail
+            ?? (user.username.contains("@") ? user.username : nil)
         return DomainKit.AuthUser(id: user.userId, email: email)
     }
 
