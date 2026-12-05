@@ -194,12 +194,14 @@ public struct BatchPageRead: Codable, Equatable, Sendable {
     public var extractedText: String?
     public var generationId: String?
     public var sermon: SermonDetails?
+    /// WCF chapter tags and fair copy for this page (TKL-1058).
+    public var journal: PageJournal? = nil
     /// The page's cards, `page` 0; renumbered when the page joins a note.
     public var cards: [DraftCardPayload]
     /// The call couldn't read this page; its sermon's review offers to try again.
     public var failed: Bool
 
-    public static let failure = BatchPageRead(extractedText: nil, generationId: nil, sermon: nil, cards: [], failed: true)
+    public static let failure = BatchPageRead(extractedText: nil, generationId: nil, sermon: nil, journal: nil, cards: [], failed: true)
 }
 
 public struct BatchPage: Codable, Equatable, Identifiable, Sendable {
@@ -244,6 +246,11 @@ public struct BatchChunkReader: Sendable {
             var read = reads[i] ?? BatchPageRead(extractedText: nil, generationId: nil, sermon: nil, cards: [], failed: false)
             read.sermon = details
             reads[i] = read
+        case .journal(let i, let journal):
+            guard !journal.isEmpty, (0..<chunk.count).contains(i) else { return }
+            var read = reads[i] ?? BatchPageRead(extractedText: nil, generationId: nil, sermon: nil, cards: [], failed: false)
+            read.journal = journal
+            reads[i] = read
         case .card(var card):
             let i = card.page
             guard (0..<chunk.count).contains(i) else { return }
@@ -253,7 +260,7 @@ public struct BatchChunkReader: Sendable {
             reads[i] = read
         case .pageFailed(let i), .pageReplayUnavailable(let i):
             failed.insert(i)
-        case .done(let failedPages):
+        case .done(let failedPages, _):
             failed.formUnion(failedPages)
             isDone = true
         }
@@ -499,6 +506,7 @@ public final class BatchImportDraft {
             }
             review.apply(.page(i, cardCount: read.cards.count, extractedText: read.extractedText, generationId: read.generationId))
             if let sermon = read.sermon { review.apply(.sermon(i, sermon)) }
+            if let journal = read.journal { review.apply(.journal(i, journal)) }
             for var card in read.cards {
                 card.page = i
                 review.apply(.card(card))

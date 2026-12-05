@@ -1,10 +1,18 @@
-// One sermon in the journal (TKL-944): the summary face (date, passage,
-// title, key lines from its kept cards) with the week's cards in a strip.
-// Previous and next walk the list as filtered when it was opened, so you never
-// lose your place. Read-only; the fair copy face is TKL-1058.
+// One sermon in the journal (TKL-944, pass 2 TKL-1058): the summary face
+// (date, passage, title, key lines, WCF topic tags, cited references, card strip)
+// and the swiped Fair copy face (the handwritten notes set in type, or an
+// unavailable state for Lord's Days kept before pass 2). Previous and next walk
+// the list as filtered when it was opened, so you never lose your place.
 import SwiftUI
 import SwiftData
 import DomainKit
+
+enum JournalSermonFace: String, CaseIterable {
+    case summary
+    case fairCopy
+
+    var label: String { self == .summary ? "Summary card" : "Fair copy" }
+}
 
 struct JournalSermonView: View {
     let journal: LordsDayJournal
@@ -13,16 +21,54 @@ struct JournalSermonView: View {
     let whereLabel: String
     let query: String
     @State var current: UUID
+    var initialFace: JournalSermonFace = .summary
+    /// DEBUG hook to preview the unavailable state for pre-pass-2 sermons.
+    var hideFairCopyForPreview = false
     /// Opens the reel at this sermon (TKL-1085 pass 2).
     var onOpenReel: (UUID) -> Void = { _ in }
+    /// Opens the reel on the notes page for this sermon (TKL-1231).
+    var onOpenNotes: (UUID, String) -> Void = { _, _ in }
+    /// Closes the sermon and filters the journal to that WCF chapter (TKL-1058).
+    var onSelectTopic: (Int) -> Void = { _ in }
     var onDetailsUpdated: () -> Void = {}
     var onDeleted: (UUID) -> Void = { _ in }
+
+    @State private var face: JournalSermonFace
     @State private var deletion: SermonDeletion?
     @State private var editingNote: LordsDayNote?
     @Environment(\.modelContext) private var context
     @Environment(SyncService.self) private var sync
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+
+    init(
+        journal: LordsDayJournal,
+        list: [UUID],
+        whereLabel: String,
+        query: String,
+        current: UUID,
+        initialFace: JournalSermonFace = .summary,
+        hideFairCopyForPreview: Bool = false,
+        onOpenReel: @escaping (UUID) -> Void = { _ in },
+        onOpenNotes: @escaping (UUID, String) -> Void = { _, _ in },
+        onSelectTopic: @escaping (Int) -> Void = { _ in },
+        onDetailsUpdated: @escaping () -> Void = {},
+        onDeleted: @escaping (UUID) -> Void = { _ in }
+    ) {
+        self.journal = journal
+        self.list = list
+        self.whereLabel = whereLabel
+        self.query = query
+        _current = State(initialValue: current)
+        self.initialFace = initialFace
+        self.hideFairCopyForPreview = hideFairCopyForPreview
+        self.onOpenReel = onOpenReel
+        self.onOpenNotes = onOpenNotes
+        self.onSelectTopic = onSelectTopic
+        self.onDetailsUpdated = onDetailsUpdated
+        self.onDeleted = onDeleted
+        _face = State(initialValue: initialFace)
+    }
 
     private var entries: [JournalEntry] { list.compactMap(journal.entry(id:)) }
 
@@ -31,13 +77,27 @@ struct JournalSermonView: View {
         let index = entries.firstIndex { $0.id == current } ?? 0
         VStack(spacing: 0) {
             topBar(position: index + 1, of: entries.count, entry: entries.indices.contains(index) ? entries[index] : nil)
+            faceSwitcher
             if entries.indices.contains(index) {
-                ScrollView {
-                    page(entries[index])
-                        .padding(.horizontal, ChapelSpace.gutter)
-                        .padding(.top, 8)
-                        .padding(.bottom, 24)
+                let entry = entries[index]
+                TabView(selection: $face) {
+                    ScrollView {
+                        summaryPage(entry)
+                            .padding(.horizontal, ChapelSpace.gutter)
+                            .padding(.top, 10)
+                            .padding(.bottom, 24)
+                    }
+                    .tag(JournalSermonFace.summary)
+
+                    ScrollView {
+                        fairCopyPage(entry)
+                            .padding(.horizontal, ChapelSpace.gutter)
+                            .padding(.top, 10)
+                            .padding(.bottom, 24)
+                    }
+                    .tag(JournalSermonFace.fairCopy)
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
                 .id(current)
                 bottomBar(entries: entries, index: index)
             }
@@ -55,6 +115,35 @@ struct JournalSermonView: View {
                 onDetailsUpdated()
             }
         }
+    }
+
+    private var faceSwitcher: some View {
+        HStack(spacing: 0) {
+            ForEach(JournalSermonFace.allCases, id: \.self) { option in
+                Button {
+                    withAnimation(.snappy) { face = option }
+                } label: {
+                    Text(option.label)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(face == option ? Color.ccInk : Color.ccInk2)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .background {
+                            if face == option {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color.ccSurface)
+                                    .shadow(color: .ccShadow, radius: 1.5, y: 1)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("journal.sermon.face.\(option.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(Color.ccFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, ChapelSpace.gutter)
+        .padding(.bottom, 2)
     }
 
     private func topBar(position: Int, of count: Int, entry: JournalEntry?) -> some View {
@@ -82,7 +171,7 @@ struct JournalSermonView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.ccChapel)
             }
-            .frame(minWidth: 70, alignment: .trailing)
+            .frame(minWidth: 44, alignment: .trailing)
             .accessibilityLabel("Edit sermon details")
             .accessibilityIdentifier("journal.sermon.editDetails")
             if let entry {
@@ -106,7 +195,9 @@ struct JournalSermonView: View {
         .padding(.bottom, 8)
     }
 
-    @ViewBuilder private func page(_ entry: JournalEntry) -> some View {
+    // MARK: Face 0 — Summary card
+
+    @ViewBuilder private func summaryPage(_ entry: JournalEntry) -> some View {
         summary(entry)
         Button { onOpenReel(entry.id) } label: {
             HStack(spacing: 7) {
@@ -195,10 +286,17 @@ struct JournalSermonView: View {
                 .background(Color.ccFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .padding(.top, 14)
             }
+            if !entry.topics.isEmpty {
+                TopicTagFlow(chapters: entry.topics) { chapter in
+                    dismiss()
+                    onSelectTopic(chapter)
+                }
+                .padding(.top, 12)
+            }
             if !entry.references.isEmpty {
                 Text(entry.references.joined(separator: " · "))
                     .font(.system(size: 12.5)).foregroundStyle(Color.ccChapel)
-                    .padding(.top, 12)
+                    .padding(.top, 10)
             }
         }
         .padding(.horizontal, 18).padding(.top, 25).padding(.bottom, 20)
@@ -209,6 +307,143 @@ struct JournalSermonView: View {
         .overlay(RoundedRectangle(cornerRadius: ChapelRadius.sheet, style: .continuous).strokeBorder(Color.ccLine))
         .accessibilityIdentifier("journal.sermon.summary")
     }
+
+    // MARK: Face 1 — Fair copy
+
+    @ViewBuilder private func fairCopyPage(_ entry: JournalEntry) -> some View {
+        let copy = hideFairCopyForPreview ? nil : entry.fairCopy
+        let heading = SermonHeading(title: entry.title, passage: entry.passage, preacher: entry.preacher, date: entry.serviceDate.journalDate)
+
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 3) {
+                Text(entry.serviceDate.journalDate).chapelCaps()
+                Text(entry.passage ?? heading.headline)
+                    .font(.ccDisplay(19, semibold: true))
+                    .foregroundStyle(Color.ccInk)
+                    .multilineTextAlignment(.center)
+                if let title = entry.title, title != (entry.passage ?? heading.headline) {
+                    Text(title)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.ccInk2)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 6)
+
+            if let copy {
+                let blocks = FairCopyParser.parse(copy)
+                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                    fairCopyBlock(block)
+                }
+            } else {
+                VStack(alignment: .center, spacing: 10) {
+                    Text("Fair copy unavailable")
+                        .font(.ccDisplay(15, semibold: true))
+                        .foregroundStyle(Color.ccInk)
+                    Text("This Lord's Day was kept before fair copies were added. New notes are set in type automatically when captured.")
+                        .font(.ccBody(14.5))
+                        .lineSpacing(3)
+                        .foregroundStyle(Color.ccInk2)
+                        .multilineTextAlignment(.center)
+                    if entry.transcript != nil {
+                        Button { onOpenNotes(entry.id, query) } label: {
+                            Text("Read your saved notes")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.ccChapel)
+                                .padding(.horizontal, 16)
+                                .frame(height: 38)
+                                .background(Color.ccFill, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 4)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .accessibilityIdentifier("journal.sermon.fairCopy.unavailable")
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.ccSurface, in: RoundedRectangle(cornerRadius: ChapelRadius.sheet, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: ChapelRadius.sheet, style: .continuous).strokeBorder(Color.ccLine))
+        .accessibilityIdentifier("journal.sermon.fairCopy")
+
+        if copy != nil {
+            Text("Set in type from your notes.")
+                .font(.system(size: 12))
+                .foregroundStyle(Color.ccInk3)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 10)
+        }
+    }
+
+    @ViewBuilder private func fairCopyBlock(_ block: FairCopyBlock) -> some View {
+        switch block {
+        case .heading(let text):
+            Text(fairCopyStyled(text))
+                .font(.ccDisplay(15, semibold: true))
+                .tracking(0.6)
+                .foregroundStyle(Color.ccInk)
+                .padding(.top, 8)
+                .fixedSize(horizontal: false, vertical: true)
+        case .quote(let text):
+            let parts = splitQuoteAttribution(text)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(fairCopyStyled(parts.quote))
+                    .font(.ccBody(17))
+                    .lineSpacing(4)
+                    .foregroundStyle(Color.ccInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let cite = parts.attribution {
+                    Text(cite)
+                        .font(.ccDisplay(10))
+                        .tracking(1.2)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Color.ccInk3)
+                }
+            }
+            .padding(.leading, 14)
+            .padding(.vertical, 2)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Color.ccGilt).frame(width: 2)
+            }
+        case .bullet(let text):
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("•").font(.ccBody(16.5)).foregroundStyle(Color.ccGilt)
+                Text(fairCopyStyled(text))
+                    .font(.ccBody(16.5))
+                    .lineSpacing(4.5)
+                    .foregroundStyle(Color.ccInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .paragraph(let text):
+            Text(fairCopyStyled(text))
+                .font(.ccBody(16.5))
+                .lineSpacing(4.5)
+                .foregroundStyle(Color.ccInk)
+                .fixedSize(horizontal: false, vertical: true)
+        case .pageBreak:
+            Rectangle()
+                .fill(Color.ccLine)
+                .frame(height: 1)
+                .padding(.vertical, 6)
+        }
+    }
+
+    private func splitQuoteAttribution(_ text: String) -> (quote: String, attribution: String?) {
+        guard let range = text.range(of: " — ", options: .backwards) else {
+            return (text, nil)
+        }
+        let body = String(text[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let cite = String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+        guard !body.isEmpty, !cite.isEmpty else { return (text, nil) }
+        return (body, cite)
+    }
+
+    // MARK: Bottom nav
 
     private func bottomBar(entries: [JournalEntry], index: Int) -> some View {
         let earlier = entries.indices.contains(index + 1) ? entries[index + 1] : nil
@@ -248,6 +483,99 @@ struct JournalSermonView: View {
             }
         }
         return out
+    }
+
+    private static let referencePattern: NSRegularExpression = {
+        var names = Set<String>(["Psalm", "Jn"])
+        for (abbr, full) in bibleBookByAbbreviation where abbr != "New" {
+            names.insert(full)
+            names.insert(abbr)
+            if let first = abbr.first, first.isNumber {
+                names.insert("\(first) \(abbr.dropFirst())")
+            }
+        }
+        let escaped = names.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        return try! NSRegularExpression(pattern: #"\b(?:"# + escaped + #")\.?\s+\d+(?::\d+(?:[-–]\d+)?(?:,\s*\d+)*)?"#)
+    }()
+
+    /// Styles inline Scripture citations in Chapel green + subtle underline, plus search highlights.
+    private func fairCopyStyled(_ text: String) -> AttributedString {
+        var out = highlighted(text)
+        let nsRange = NSRange(text.startIndex..., in: text)
+        for match in Self.referencePattern.matches(in: text, range: nsRange) {
+            guard let swiftRange = Range(match.range, in: text),
+                  let attrRange = Range(swiftRange, in: out) else { continue }
+            out[attrRange].foregroundColor = Color.ccChapel
+            out[attrRange].underlineStyle = .single
+            out[attrRange].underlineColor = UIColor(Color.ccChapel).withAlphaComponent(0.4)
+        }
+        return out
+    }
+}
+
+/// Wrapping flow of WCF topic pills on the sermon summary card.
+private struct TopicTagFlow: View {
+    let chapters: [Int]
+    let onTap: (Int) -> Void
+
+    var body: some View {
+        TopicFlowLayout(spacing: 6) {
+            ForEach(chapters, id: \.self) { number in
+                if let info = WCFChapter.chapter(number) {
+                    Button { onTap(number) } label: {
+                        Text("WCF \(info.roman) · \(info.shortTitle)")
+                            .font(.ccDisplay(9.5))
+                            .tracking(0.9)
+                            .textCase(.uppercase)
+                            .foregroundStyle(Color.ccInk2)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(Color.ccFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("journal.sermon.topic.\(number)")
+                }
+            }
+        }
+    }
+}
+
+private struct TopicFlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            lineHeight = max(lineHeight, size.height)
+            x += size.width + spacing
+        }
+        return CGSize(width: min(maxWidth, x), height: y + lineHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var lineHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            lineHeight = max(lineHeight, size.height)
+            x += size.width + spacing
+        }
     }
 }
 

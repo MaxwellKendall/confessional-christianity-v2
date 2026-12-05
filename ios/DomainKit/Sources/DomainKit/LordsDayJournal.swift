@@ -72,13 +72,17 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
     public let chapter: Int?
     /// Chapters the week's verse cards cite.
     public let citedChapters: [ChapterKey]
+    /// Westminster Confession of Faith chapter numbers (1...33), most central first (TKL-1058).
+    public let topics: [Int]
+    /// The handwritten notes set in type (`# `, `- `, `> ` lines); nil for older notes (TKL-1058).
+    public let fairCopy: String?
     /// The onboarding's sample sermon (TKL-1167), labelled SAMPLE in the journal.
     public let isSample: Bool
     /// Every stored word, folded for matching.
     let searchText: String
 
     public init(id: UUID, serviceDate: Date, passage: String?, title: String?, preacher: String?, transcript: String?,
-                cards: [JournalCard], isSample: Bool = false, calendar: Calendar = .current) {
+                cards: [JournalCard], topics: [Int] = [], fairCopy: String? = nil, isSample: Bool = false, calendar: Calendar = .current) {
         self.id = id
         self.isSample = isSample
         self.serviceDate = serviceDate
@@ -87,6 +91,8 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
         self.preacher = normalizedNoteField(preacher)
         self.transcript = normalizedNoteField(transcript)
         self.cards = cards
+        self.topics = WCFChapter.sanitize(topics)
+        self.fairCopy = normalizedNoteField(fairCopy)
         let parts = calendar.dateComponents([.year, .month], from: serviceDate)
         year = parts.year ?? 0
         month = parts.month ?? 1
@@ -102,7 +108,10 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
         }
         citedChapters = cited
         let readablePassage = self.passage.flatMap(LordsDayFeed.osis(for:)).map(parseOsisBibleReference)
-        let words: [String?] = [self.passage, readablePassage, self.title, self.preacher, self.transcript]
+        let topicTitles = self.topics.compactMap { WCFChapter.chapter($0)?.title }
+        let fairCopyText = self.fairCopy.map(FairCopyParser.plainText)
+        let words: [String?] = [self.passage, readablePassage, self.title, self.preacher, self.transcript, fairCopyText]
+            + topicTitles
             + cards.flatMap { [$0.body, $0.reference, $0.readableReference, $0.attribution] }
         searchText = words.compactMap { $0 }.map(journalFold).joined(separator: "\n")
     }
@@ -137,7 +146,7 @@ public struct JournalEntry: Identifiable, Equatable, Sendable {
 
     public static func == (a: Self, b: Self) -> Bool {
         a.id == b.id && a.serviceDate == b.serviceDate && a.passage == b.passage && a.title == b.title
-            && a.transcript == b.transcript && a.cards == b.cards
+            && a.transcript == b.transcript && a.cards == b.cards && a.topics == b.topics && a.fairCopy == b.fairCopy
     }
 }
 
@@ -149,16 +158,19 @@ public struct JournalFilter: Equatable, Hashable, Sendable {
     public var book: Int?
     /// Only with a book.
     public var chapter: Int?
+    /// A 1-based Westminster Confession chapter number (1...33).
+    public var topic: Int?
 
-    public init(year: Int? = nil, month: Int? = nil, book: Int? = nil, chapter: Int? = nil) {
-        self.year = year; self.month = month; self.book = book; self.chapter = chapter
+    public init(year: Int? = nil, month: Int? = nil, book: Int? = nil, chapter: Int? = nil, topic: Int? = nil) {
+        self.year = year; self.month = month; self.book = book; self.chapter = chapter; self.topic = topic
     }
 
     public static let monthNames = journalMonths
 
-    public var isEmpty: Bool { year == nil && month == nil && book == nil && chapter == nil }
+    public var isEmpty: Bool { year == nil && month == nil && book == nil && chapter == nil && topic == nil }
     public var hasTime: Bool { year != nil }
     public var hasScripture: Bool { book != nil }
+    public var hasTopic: Bool { topic != nil }
 
     public var timeLabel: String {
         guard let year else { return "All years" }
@@ -170,6 +182,11 @@ public struct JournalFilter: Equatable, Hashable, Sendable {
         return BIBLE_BOOKS[book].name + (chapter.map { " \($0)" } ?? "")
     }
 
+    public var topicLabel: String {
+        guard let topic, let chapter = WCFChapter.chapter(topic) else { return "All topics" }
+        return "\(chapter.roman) · \(chapter.shortTitle)"
+    }
+
     func admits(_ entry: JournalEntry, ignoring lens: JournalLens?) -> Bool {
         if lens != .time {
             if let year, entry.year != year { return false }
@@ -179,13 +196,39 @@ public struct JournalFilter: Equatable, Hashable, Sendable {
             if let book, entry.bookIndex != book { return false }
             if let chapter, entry.chapter != chapter { return false }
         }
+        if lens != .topic {
+            if let topic, !entry.topics.contains(topic) { return false }
+        }
         return true
     }
 }
 
 public enum JournalLens: String, CaseIterable, Sendable {
-    case time, scripture
-    public var label: String { self == .time ? "Time" : "Scripture" }
+    case time, scripture, topic, insights
+    public var label: String {
+        switch self {
+        case .time: "Time"
+        case .scripture: "Scripture"
+        case .topic: "Topic"
+        case .insights: "Insights"
+        }
+    }
+}
+
+public enum JournalTopicSort: String, CaseIterable, Sendable {
+    case count, wcf
+    public var label: String { self == .count ? "Most" : "In order" }
+}
+
+public struct JournalTopicRow: Identifiable, Equatable, Sendable {
+    public let chapter: Int
+    public let roman: String
+    public let title: String
+    public let shortTitle: String
+    public let count: Int
+    /// Counts per year in ascending corpus-year order, for the sparkline.
+    public let yearlyCounts: [Int]
+    public var id: Int { chapter }
 }
 
 /// The words around a search hit in a kept card or the notes transcript.
@@ -254,6 +297,7 @@ public struct LordsDayJournal: Equatable, Sendable {
                 id: note.id, serviceDate: note.serviceDate, passage: note.passageRef, title: note.sermonTitle,
                 preacher: note.preacher, transcript: note.extractedText,
                 cards: cards.map { JournalCard(kind: $0.kind, body: $0.body, reference: $0.verseRef, attribution: $0.attribution, paletteName: $0.palette) },
+                topics: note.topics, fairCopy: note.fairCopy,
                 isSample: note.isSample, calendar: calendar
             )
         }
@@ -280,6 +324,53 @@ public struct LordsDayJournal: Equatable, Sendable {
     }
 
     public var years: [Int] { Array(Set(entries.map(\.year))).sorted(by: >) }
+    /// Corpus years in ascending order, for sparklines and heatmaps.
+    public var ascendingYears: [Int] { Array(Set(entries.map(\.year))).sorted() }
+
+    /// The 33 Westminster Confession chapters with matching counts and yearly sparklines (TKL-1058).
+    public func topicRows(hits: [JournalHit], sort: JournalTopicSort = .count) -> [JournalTopicRow] {
+        let ys = ascendingYears
+        let yearIndex = Dictionary(uniqueKeysWithValues: ys.enumerated().map { ($1, $0) })
+        var totals = Array(repeating: 0, count: WCFChapter.all.count)
+        var byYear = Array(repeating: Array(repeating: 0, count: ys.count), count: WCFChapter.all.count)
+        for hit in hits {
+            let yi = yearIndex[hit.entry.year]
+            for chapter in hit.entry.topics {
+                let idx = chapter - 1
+                guard totals.indices.contains(idx) else { continue }
+                totals[idx] += 1
+                if let yi { byYear[idx][yi] += 1 }
+            }
+        }
+        var rows = WCFChapter.all.enumerated().map { idx, ch in
+            JournalTopicRow(
+                chapter: ch.chapter,
+                roman: ch.roman,
+                title: ch.title,
+                shortTitle: ch.shortTitle,
+                count: totals[idx],
+                yearlyCounts: byYear[idx]
+            )
+        }
+        if sort == .count {
+            rows.sort { ($0.count, -$0.chapter) > ($1.count, -$1.chapter) }
+        }
+        return rows
+    }
+
+    /// Top Scripture chapters preached across `hits`, for the Topic detail view.
+    public func topTexts(in hits: [JournalHit], limit: Int = 5) -> [(label: String, count: Int)] {
+        var counts: [ChapterKey: Int] = [:]
+        for hit in hits {
+            if let b = hit.entry.bookIndex, let c = hit.entry.chapter {
+                counts[ChapterKey(book: b, chapter: c), default: 0] += 1
+            }
+        }
+        return counts
+            .sorted { ($0.value, -$0.key.book, -$0.key.chapter) > ($1.value, -$1.key.book, -$1.key.chapter) }
+            .prefix(limit)
+            .map { ("\(BIBLE_BOOKS[$0.key.book].name) \($0.key.chapter)", $0.value) }
+    }
 
     /// One row per year with kept Lord's Days, newest first, a cell per week.
     public func yearRows(hits: Set<UUID>) -> [JournalYearRow] {
@@ -329,7 +420,10 @@ public struct LordsDayJournal: Equatable, Sendable {
     /// From the kept cards first, then the notes transcript; the cover already
     /// shows the title and passage, so a match there needs no snippet.
     static func snippet(in entry: JournalEntry, words: [String]) -> JournalSnippet? {
-        let sources = entry.cards.filter { $0.kind != .verse }.map { ($0.body, false) } + [entry.transcript].compactMap { $0 }.map { ($0, true) }
+        let fairCopyPlain = entry.fairCopy.map(FairCopyParser.plainText)
+        let sources: [(String, Bool)] = entry.cards.filter { $0.kind != .verse }.map { ($0.body, false) }
+            + [entry.transcript].compactMap { $0 }.map { ($0, true) }
+            + [fairCopyPlain].compactMap { $0 }.map { ($0, false) }
         for word in words {
             for (source, inNotes) in sources {
                 let text = source.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")

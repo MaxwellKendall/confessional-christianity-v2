@@ -64,7 +64,11 @@ struct LordsDayTabView: View {
                     JournalView(onCapture: {
                         path = NavigationPath()
                         startCapture()
-                    }, onOpenReel: openReel(sermon:), onOpenNotes: openNotes(sermon:query:), initialSermon: route.sermonID,
+                    }, onOpenReel: openReel(sermon:), onOpenNotes: openNotes(sermon:query:), onOpenLibraryChapter: { chapter in
+                        if let info = WCFChapter.chapter(chapter) {
+                            path.append(LibraryRoute.entry(slug: "westminster-confession-of-faith", entryId: info.libraryEntryId))
+                        }
+                    }, initialSermon: route.sermonID,
                        initialLens: route == .scripture ? .scripture : .time, focusesSearch: route == .search,
                        onDeleted: sermonDeleted)
                 }

@@ -414,6 +414,20 @@ it("round-trips private Lord's Day notes and cards preserving all fields and enf
     rejected("INVALID_INPUT", thirdOperation),
   ]);
 
+  // TKL-1058: optional topics (comma-separated WCF chapters 1-33) and fair_copy round-trip; bad chapters are rejected.
+  const evenLater = "2026-11-22T07:00:00.000Z";
+  await expect(push(owner,
+    { ...noteChange, id: operation, updated_at: evenLater, payload: JSON.stringify({ ...notePayload, topics: "17,5,8", fair_copy: "# Smyrna\n- Be faithful" }) },
+    { ...noteChange, id: secondOperation, updated_at: evenLater, payload: JSON.stringify({ ...notePayload, topics: "0,34" }) },
+    { ...noteChange, id: thirdOperation, updated_at: evenLater, payload: JSON.stringify({ ...notePayload, fair_copy: 42 }) },
+  )).resolves.toEqual([
+    accepted(operation),
+    rejected("INVALID_INPUT", secondOperation),
+    rejected("INVALID_INPUT", thirdOperation),
+  ]);
+  const updatedNotes = await pull(owner, "lords_day_notes");
+  expect(JSON.parse(updatedNotes.at(-1).payload)).toMatchObject({ topics: "17,5,8", fair_copy: "# Smyrna\n- Be faithful" });
+
   // Envelope validation: child_id disallowed on note tables, note_id disallowed on child tables, note row_id === note_id.
   await expect(push(owner,
     { ...noteChange, id: operation, child_id: child, updated_at: later },

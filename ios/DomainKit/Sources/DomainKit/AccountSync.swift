@@ -256,18 +256,40 @@ public final class AppSyncTransport: SyncTransport {
 
             var sliceAcked = 0
             var sawRetry = false
+            // TKL-1058: if an older sync server rejects `lords_day_notes` with INVALID_INPUT
+            // because it does not yet accept `topics` / `fair_copy`, retry that note once without
+            // those fields (plus any note_cards in the same slice that failed UNAUTHORIZED waiting
+            // on that parent note) so notes and cards still sync cleanly before infra deploys.
+            var fallbackNotes: [String: SyncChange] = [:]
+            var failedCardChanges: [SyncChange] = []
             for result in results {
                 guard let id = UUID(uuidString: result.id) else { continue }
+                let matchingChange = slice.first { $0.id == id }
                 switch result.status {
                 case "ACCEPTED":
                     acknowledged.insert(id)
                     sliceAcked += 1
                 case "REJECTED":
+                    if result.reason == "INVALID_INPUT",
+                       let change = matchingChange,
+                       change.table == SyncTable.lordsDayNotes,
+                       let stripped = Self.strippingJournalPass2Fields(from: change) {
+                        fallbackNotes[change.rowId.lowercased()] = stripped
+                        continue
+                    }
+                    if result.reason == "UNAUTHORIZED",
+                       let change = matchingChange,
+                       change.table == SyncTable.noteCards,
+                       let noteId = change.noteId?.lowercased(),
+                       fallbackNotes[noteId] != nil {
+                        failedCardChanges.append(change)
+                        continue
+                    }
                     // Permanent rejection (UNAUTHORIZED / INVALID_INPUT / CLOCK_SKEW):
                     // drop from outbox so it cannot block later writes.
                     acknowledged.insert(id)
                     sliceAcked += 1
-                    let table = slice.first { $0.id == id }?.table ?? "unknown"
+                    let table = matchingChange?.table ?? "unknown"
                     Self.logger.warning(
                         "sync change permanently rejected table=\(table, privacy: .public) id=\(id.uuidString.lowercased(), privacy: .public) reason=\(result.reason ?? "unknown", privacy: .public)"
                     )
@@ -279,12 +301,90 @@ public final class AppSyncTransport: SyncTransport {
                 }
             }
 
+            if !fallbackNotes.isEmpty {
+                let retryChanges = Array(fallbackNotes.values) + failedCardChanges
+                let retryInput = retryChanges.map(Self.wireChange)
+                let retryData = try await executeGraphQL(query: Self.pushMutation, variables: ["changes": retryInput])
+                let retryResp = try JSONDecoder().decode(GraphQLResponse<PushData>.self, from: retryData)
+                if let errors = retryResp.errors, !errors.isEmpty {
+                    throw AppSyncTransportError.graphQL(errors.map(\.message))
+                }
+                guard let retryResults = retryResp.data?.pushSync else {
+                    throw AppSyncTransportError.invalidResponse
+                }
+                for result in retryResults {
+                    guard let id = UUID(uuidString: result.id) else { continue }
+                    switch result.status {
+                    case "ACCEPTED":
+                        acknowledged.insert(id)
+                        sliceAcked += 1
+                    case "REJECTED":
+                        acknowledged.insert(id)
+                        sliceAcked += 1
+                        let table = retryChanges.first { $0.id == id }?.table ?? "unknown"
+                        Self.logger.warning(
+                            "sync change permanently rejected table=\(table, privacy: .public) id=\(id.uuidString.lowercased(), privacy: .public) reason=\(result.reason ?? "unknown", privacy: .public)"
+                        )
+                        onRejected?(id, result.reason)
+                    default:
+                        sawRetry = true
+                    }
+                }
+            }
+
             if sawRetry || sliceAcked < slice.count {
                 break
             }
             offset = end
         }
         return acknowledged
+    }
+
+    private static func wireChange(_ change: SyncChange) -> [String: Any] {
+        let rowId = change.rowId.lowercased()
+        var item: [String: Any] = [
+            "id": change.id.uuidString.lowercased(),
+            "table": change.table,
+            "row_id": rowId,
+            "updated_at": SyncTimestamp.format(change.updatedAt),
+        ]
+        if SyncTable.isAccountTable(change.table) {
+            // Neither child_id nor note_id: the row belongs to the account.
+        } else if SyncTable.isNoteTable(change.table) {
+            let noteId = (change.noteId ?? (change.table == SyncTable.lordsDayNotes ? rowId : "")).lowercased()
+            item["note_id"] = noteId
+        } else {
+            let childId = (change.childId ?? (change.table == SyncTable.children ? rowId : "")).lowercased()
+            item["child_id"] = childId
+        }
+        if let deletedAt = change.deletedAt {
+            item["deleted_at"] = SyncTimestamp.format(deletedAt)
+        } else if let payload = change.payload, let payloadString = String(data: payload, encoding: .utf8) {
+            item["payload"] = payloadString
+        }
+        return item
+    }
+
+    private static func strippingJournalPass2Fields(from change: SyncChange) -> SyncChange? {
+        guard change.deletedAt == nil,
+              let payload = change.payload,
+              var obj = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
+              obj["topics"] != nil || obj["fair_copy"] != nil else {
+            return nil
+        }
+        obj.removeValue(forKey: "topics")
+        obj.removeValue(forKey: "fair_copy")
+        guard let stripped = try? JSONSerialization.data(withJSONObject: obj) else { return nil }
+        return SyncChange(
+            id: change.id,
+            table: change.table,
+            rowId: change.rowId,
+            childId: change.childId,
+            noteId: change.noteId,
+            payload: stripped,
+            updatedAt: change.updatedAt,
+            deletedAt: change.deletedAt
+        )
     }
 
     public func pull(table: String, after cursor: SyncCursor?, limit: Int) async throws -> [SyncRecord] {
@@ -502,6 +602,8 @@ struct LordsDayNoteSyncPayload: Codable {
     let preacher: String?
     let church: String?
     var extracted_text: String?
+    var topics: String?
+    var fair_copy: String?
     let created_at: String
 
     /// The sync service's payload cap. Match Buffer.byteLength(payload) in infra/lambda/sync/service.mjs.
@@ -540,6 +642,14 @@ struct LordsDayNoteSyncPayload: Codable {
         return try JSONEncoder().encode(longer).count > byteLimit
     }
 
+    static func fairCopyWasTrimmed(_ payload: LordsDayNoteSyncPayload, from local: String?) throws -> Bool {
+        guard let local, let sent = payload.fair_copy, sent.count < local.count,
+              local.hasPrefix(sent) else { return false }
+        var longer = payload
+        longer.fair_copy = String(local.prefix(sent.count + 1))
+        return try JSONEncoder().encode(longer).count > byteLimit
+    }
+
     @MainActor
     private static func encodeBounded(_ note: LordsDayNote) throws -> Bounded {
         let limit = byteLimit
@@ -551,11 +661,37 @@ struct LordsDayNoteSyncPayload: Codable {
             preacher: note.preacher,
             church: note.church,
             extracted_text: note.extractedText,
+            topics: WCFChapter.formatCSV(note.topics),
+            fair_copy: normalizedNoteField(note.fairCopy),
             created_at: SyncTimestamp.format(note.createdAt)
         )
         let full = try encoder.encode(payload)
-        guard full.count > limit, let text = payload.extracted_text else {
+        guard full.count > limit else {
             return Bounded(data: full, originalBytes: full.count)
+        }
+        // Trim fair_copy first if present, then extracted_text, keeping whole characters.
+        if let fairCopy = payload.fair_copy {
+            payload.fair_copy = nil
+            var candidate = try encoder.encode(payload)
+            if candidate.count <= limit {
+                let chars = Array(fairCopy.prefix(limit))
+                var lo = 1, hi = chars.count
+                while lo <= hi {
+                    let mid = lo + (hi - lo) / 2
+                    payload.fair_copy = String(chars.prefix(mid))
+                    let encoded = try encoder.encode(payload)
+                    if encoded.count <= limit {
+                        candidate = encoded
+                        lo = mid + 1
+                    } else {
+                        hi = mid - 1
+                    }
+                }
+                return Bounded(data: candidate, originalBytes: full.count)
+            }
+        }
+        guard let text = payload.extracted_text else {
+            return Bounded(data: try encoder.encode(payload), originalBytes: full.count)
         }
 
         payload.extracted_text = nil
@@ -742,6 +878,7 @@ final class LordsDayNotesSyncAdapter: SyncTableAdapter {
         if let existing = try context.fetch(FetchDescriptor(predicate: predicate)).first {
             // A copy trimmed at the cap must not cut the full text this device still has (TKL-1111).
             let keepLocalText = try LordsDayNoteSyncPayload.wasTrimmed(payload, from: existing.extractedText)
+            let keepLocalFairCopy = try LordsDayNoteSyncPayload.fairCopyWasTrimmed(payload, from: existing.fairCopy)
             existing.applySynced(
                 serviceDate: serviceDate,
                 passageRef: payload.passage_ref,
@@ -749,6 +886,8 @@ final class LordsDayNotesSyncAdapter: SyncTableAdapter {
                 preacher: payload.preacher,
                 church: payload.church,
                 extractedText: keepLocalText ? existing.extractedText : payload.extracted_text,
+                topicsCSV: payload.topics,
+                fairCopy: keepLocalFairCopy ? existing.fairCopy : payload.fair_copy,
                 createdAt: createdAt,
                 updatedAt: record.updatedAt,
                 deletedAt: nil
@@ -762,6 +901,8 @@ final class LordsDayNotesSyncAdapter: SyncTableAdapter {
                 preacher: payload.preacher,
                 church: payload.church,
                 extractedText: payload.extracted_text,
+                topics: WCFChapter.parseCSV(payload.topics),
+                fairCopy: payload.fair_copy,
                 createdAt: createdAt,
                 updatedAt: record.updatedAt,
                 deletedAt: nil

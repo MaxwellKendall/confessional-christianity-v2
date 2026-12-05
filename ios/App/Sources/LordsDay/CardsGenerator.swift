@@ -79,7 +79,7 @@ struct LiveCardsGenerator: CardsGenerator {
                                 firstCardSeconds = Self.seconds(since: startedAt)
                             }
                         }
-                        if case .done(let failedPages) = event {
+                        if case .done(let failedPages, _) = event {
                             let doneSeconds = Self.seconds(since: startedAt)
                             let cost = Self.parseCostUsd(from: line)
                             Self.logger.notice("draft done cards=\(cardCount) failedPages=\(failedPages.count) firstCardSec=\(firstCardSeconds ?? -1, format: .fixed(precision: 2)) doneSec=\(doneSeconds, format: .fixed(precision: 2)) costUsd=\(cost ?? -1, format: .fixed(precision: 5))")

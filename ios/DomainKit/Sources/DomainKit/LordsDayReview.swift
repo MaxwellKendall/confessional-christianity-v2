@@ -29,6 +29,61 @@ public struct DraftCardPayload: Codable, Equatable, Sendable {
     }
 }
 
+/// One page's journal data from `POST /api/lords-day/cards` (TKL-1058).
+public struct PageJournal: Codable, Equatable, Sendable {
+    /// WCF chapter numbers, 1...33, most central first.
+    public var topics: [Int]
+    /// The notes set in type (`# `, `- `, `> ` lines); nil when absent or rejected.
+    public var fairCopy: String?
+
+    public var isEmpty: Bool { topics.isEmpty && normalizedNoteField(fairCopy) == nil }
+
+    public init(topics: [Int] = [], fairCopy: String? = nil) {
+        self.topics = WCFChapter.sanitize(topics)
+        self.fairCopy = normalizedNoteField(fairCopy)
+    }
+
+    private enum CodingKeys: String, CodingKey { case topics, fairCopy }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let rawTopics = try c.decodeIfPresent([Int].self, forKey: .topics) ?? []
+        let rawFairCopy = try c.decodeIfPresent(String.self, forKey: .fairCopy)
+        self.init(topics: rawTopics, fairCopy: rawFairCopy)
+    }
+}
+
+/// The merged `done.journal` summary from `POST /api/lords-day/cards` (TKL-1058).
+public struct DoneJournal: Codable, Equatable, Sendable {
+    public struct Topic: Codable, Equatable, Sendable {
+        public let chapter: Int
+        public let title: String
+        public init(chapter: Int, title: String) { self.chapter = chapter; self.title = title }
+    }
+
+    public struct Reference: Codable, Equatable, Sendable {
+        public let reference: String
+        public let osis: String
+        public init(reference: String, osis: String) { self.reference = reference; self.osis = osis }
+    }
+
+    public let topics: [Topic]
+    public let keyPoints: [String]
+    public let references: [Reference]
+    public let fairCopy: String?
+
+    public init(topics: [Topic] = [], keyPoints: [String] = [], references: [Reference] = [], fairCopy: String? = nil) {
+        self.topics = topics
+        self.keyPoints = keyPoints
+        self.references = references
+        self.fairCopy = normalizedNoteField(fairCopy)
+    }
+
+    public var pageJournal: PageJournal {
+        PageJournal(topics: topics.map(\.chapter), fairCopy: fairCopy)
+    }
+}
+
 /// The events of the generator's NDJSON stream that the review uses.
 public enum LordsDayCardsEvent: Equatable, Sendable {
     case started(pages: Int)
@@ -41,11 +96,13 @@ public enum LordsDayCardsEvent: Equatable, Sendable {
     case card(DraftCardPayload)
     /// Which sermon that page's notes say this is (TKL-1061); sent only when they name something.
     case sermon(Int, SermonDetails)
+    /// WCF chapter tags and fair copy for that page (TKL-1058); sent only when present.
+    case journal(Int, PageJournal)
     /// That page failed; the others continue.
     case pageFailed(Int)
     /// The original generated page is no longer available to replay; existing partial cards stay untouched.
     case pageReplayUnavailable(Int)
-    case done(failedPages: [Int])
+    case done(failedPages: [Int], journal: DoneJournal? = nil)
 
     private struct Line: Decodable {
         let type: String
@@ -61,10 +118,22 @@ public enum LordsDayCardsEvent: Equatable, Sendable {
         let text: String?
     }
 
+    private struct JournalLine: Decodable {
+        let page: Int?
+        let journal: PageJournal?
+    }
+
+    private struct DoneLine: Decodable {
+        let failedPages: [Int]?
+        let journal: DoneJournal?
+    }
+
     /// Nil for a blank line or an event type this app doesn't know (the server may add some).
     public static func parse(line: String) throws -> LordsDayCardsEvent? {
         guard !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let event = try JSONDecoder().decode(Line.self, from: Data(line.utf8))
+        let data = Data(line.utf8)
+        let decoder = JSONDecoder()
+        let event = try decoder.decode(Line.self, from: data)
         switch event.type {
         case "started": return .started(pages: event.pages ?? 0)
         case "page": return event.page.map { .page($0, cardCount: event.cardCount, extractedText: event.extractedText, generationId: event.generationId) }
@@ -75,10 +144,16 @@ public enum LordsDayCardsEvent: Equatable, Sendable {
         case "sermon":
             guard let page = event.page, let sermon = event.sermon else { return nil }
             return .sermon(page, sermon)
+        case "journal":
+            let decoded = try decoder.decode(JournalLine.self, from: data)
+            guard let page = decoded.page, let journal = decoded.journal, !journal.isEmpty else { return nil }
+            return .journal(page, journal)
         case "error":
             guard let page = event.page else { return nil }
             return event.code == "replay_unavailable" ? .pageReplayUnavailable(page) : .pageFailed(page)
-        case "done": return .done(failedPages: event.failedPages ?? [])
+        case "done":
+            let decoded = try decoder.decode(DoneLine.self, from: data)
+            return .done(failedPages: decoded.failedPages ?? [], journal: decoded.journal)
         default: return nil
         }
     }
@@ -275,6 +350,10 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public private(set) var dateIsGuess: Bool = false
     /// What each note page said about the sermon (TKL-1061), persisted so a resumed review still has it.
     private var pageSermons: [Int: SermonDetails] = [:]
+    /// What each note page tagged for the journal (TKL-1058), persisted so a resumed review still has it.
+    private var pageJournals: [Int: PageJournal] = [:]
+    /// Fallback from `done.journal` if a stream supplied only the summary without per-page journal events.
+    private var doneJournal: PageJournal? = nil
     /// The note page each page of the request in flight stands for (a retry sends only some).
     private var requestPages: [Int] = []
     /// In-flight page completion state (cleared on begin / done / interrupt; not persisted).
@@ -299,7 +378,7 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
     public private(set) var latestThought: String?
 
     private enum CodingKeys: String, CodingKey {
-        case noteId, pageCount, phase, cards, readPages, failedPages, replayUnavailablePages, skippedPages, retryWhenOnline, requestPages, pageGenerationIds, dateIsGuess, pageText
+        case noteId, pageCount, phase, cards, readPages, failedPages, replayUnavailablePages, skippedPages, retryWhenOnline, requestPages, pageGenerationIds, dateIsGuess, pageText, pageJournals, doneJournal
         case pageSermons = "sermon"
     }
 
@@ -326,6 +405,30 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
         pageSermons = try c.decodeIfPresent([Int: SermonDetails].self, forKey: .pageSermons) ?? [:]
         // Reviews saved before TKL-1229 kept no transcription.
         pageText = try c.decodeIfPresent([PageTranscription].self, forKey: .pageText) ?? []
+        // Reviews saved before TKL-1058 kept no journal topics or fair copy.
+        pageJournals = try c.decodeIfPresent([Int: PageJournal].self, forKey: .pageJournals) ?? [:]
+        doneJournal = try c.decodeIfPresent(PageJournal.self, forKey: .doneJournal)
+    }
+
+    /// WCF chapter tags merged in page order without repeats (TKL-1058).
+    public var journalTopics: [Int] {
+        var out: [Int] = []
+        for page in pageJournals.keys.sorted() {
+            for topic in pageJournals[page]?.topics ?? [] where !out.contains(topic) {
+                out.append(topic)
+            }
+        }
+        if out.isEmpty, let fallback = doneJournal?.topics {
+            return WCFChapter.sanitize(fallback)
+        }
+        return WCFChapter.sanitize(out)
+    }
+
+    /// Each read page's fair copy joined in page order by `SermonNotes.pageJoiner` (TKL-1058).
+    public var journalFairCopy: String? {
+        let copies = pageJournals.keys.sorted().compactMap { pageJournals[$0]?.fairCopy }
+        if let joined = SermonNotes.joined(copies) { return joined }
+        return normalizedNoteField(doneJournal?.fairCopy)
     }
 
     /// The sermon the notes name: each field from the earliest note page that has it; nil when none named anything.
@@ -461,6 +564,9 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
         case .sermon(let requestPage, let details):
             guard let page = notePage(requestPage), !rejectedGenerationPages.contains(page), !details.isEmpty else { return }
             pageSermons[page] = details
+        case .journal(let requestPage, let journal):
+            guard let page = notePage(requestPage), !rejectedGenerationPages.contains(page), !journal.isEmpty else { return }
+            pageJournals[page] = journal
         case .pageFailed(let page):
             guard let page = notePage(page), !readPages.contains(page) else { return }
             failedPages.insert(page)
@@ -529,7 +635,10 @@ public struct LordsDayReview: Codable, Equatable, Sendable {
                 decision: .keep, editedByUser: false, sourceKey: incomingSourceKey
             ))
             cards.sort { ($0.page, $0.order, $0.id) < ($1.page, $1.order, $1.id) }
-        case .done(let failed):
+        case .done(let failed, let done):
+            if let summary = done?.pageJournal, !summary.isEmpty {
+                doneJournal = summary
+            }
             let failedSet = Set(failed.compactMap(notePage))
             for page in failedSet where !readPages.contains(page) { failedPages.insert(page) }
             for page in seenPagesWithoutCount where !failedSet.contains(page) && !rejectedGenerationPages.contains(page) {

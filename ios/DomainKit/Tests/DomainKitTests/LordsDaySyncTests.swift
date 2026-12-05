@@ -501,7 +501,7 @@ struct LordsDaySyncTests {
 
         try await engine.sync()
 
-        let allowedNoteKeys: Set<String> = ["service_date", "passage_ref", "sermon_title", "preacher", "church", "extracted_text", "created_at"]
+        let allowedNoteKeys: Set<String> = ["service_date", "passage_ref", "sermon_title", "preacher", "church", "extracted_text", "topics", "fair_copy", "created_at"]
         let allowedCardKeys: Set<String> = ["kind", "body", "verse_ref", "attribution", "palette", "position", "edited_by_user", "created_at"]
         #expect(!server.pushedChanges.isEmpty)
         for change in server.pushedChanges {

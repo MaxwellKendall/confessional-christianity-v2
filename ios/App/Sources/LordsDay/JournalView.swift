@@ -1,8 +1,7 @@
-// The sermon journal, pass 1 (TKL-944; approved design TKL-951 revision 2,
-// TKL-971). Every kept Lord's Day, read from the local store only: swipe
-// between the Time and Scripture lenses, drill in to set a filter the other
-// lens keeps, search every stored word, and open one sermon. The Topic lens,
-// fair copy and Insights are TKL-1058.
+// The sermon journal (pass 1 TKL-944, pass 2 TKL-1058; approved design TKL-951
+// revision 2). Every kept Lord's Day, read from the local store only: swipe
+// between Time, Scripture, Topic and Insights, drill in to combine filters across
+// lenses, search every stored word, and open one sermon's summary and fair copy.
 import SwiftUI
 import SwiftData
 import DomainKit
@@ -34,16 +33,28 @@ enum JournalTimeZoom: String, CaseIterable {
     var filter = JournalFilter() { didSet { if filter != oldValue { recompute() } } }
     var lens: JournalLens = .time
     var timeZoom: JournalTimeZoom = .years
+    var topicSort: JournalTopicSort = .count { didSet { if topicSort != oldValue { recomputeTopics() } } }
     private(set) var hits: [JournalHit] = []
-    /// What the time lens lights: the search and the Scripture filter, any year.
+    /// What the time lens lights: the search, Scripture and Topic filters, any year.
     private(set) var timeHits: [JournalHit] = []
-    /// What the canon lights: the search and the time filter, any book.
+    /// What the canon lights: the search, Time and Topic filters, any book.
     private(set) var scriptureHits: [JournalHit] = []
+    /// What the Topic lens counts: the search, Time and Scripture filters, any topic.
+    private(set) var topicHits: [JournalHit] = []
     private(set) var yearRows: [JournalYearRow] = []
     private(set) var chapterCounts = JournalChapterCounts(preached: [:], cited: [:])
+    private(set) var topicRows: [JournalTopicRow] = []
+    private(set) var memories = JournalMemories(yearsPast: [], cameBack: [])
+    private(set) var wrapped: JournalWrapped?
+    private(set) var recurringThemes = JournalRecurringThemes(years: [], topTopics: [], maxTopicCell: 1, topTexts: [])
+    private(set) var scriptureCoverage = JournalScriptureCoverage(preachedChapters: 0, percent: 0, preachedBooks: 0, books: [], neverPreachedShortNames: [])
+    private(set) var crossReferences = JournalCrossReferences(arcs: [], referenceCount: 0, sermonCount: 0)
+    private(set) var series: [JournalSermonSeries] = []
+    private let referenceDate: Date
 
-    init(journal: LordsDayJournal) {
+    init(journal: LordsDayJournal, referenceDate: Date = Date()) {
         self.journal = journal
+        self.referenceDate = referenceDate
         recompute()
     }
 
@@ -59,8 +70,20 @@ enum JournalTimeZoom: String, CaseIterable {
         hits = journal.search(query, filter: filter)
         timeHits = journal.search(query, filter: filter, ignoring: .time)
         scriptureHits = journal.search(query, filter: filter, ignoring: .scripture)
+        topicHits = journal.search(query, filter: filter, ignoring: .topic)
         yearRows = journal.yearRows(hits: Set(timeHits.map(\.id)))
         chapterCounts = journal.chapterCounts(scriptureHits)
+        recomputeTopics()
+        memories = journal.memories(on: referenceDate)
+        wrapped = journal.wrapped(in: hits, selectedYear: filter.year)
+        recurringThemes = journal.recurringThemes(in: hits)
+        scriptureCoverage = journal.scriptureCoverage(in: hits)
+        crossReferences = journal.crossReferences(in: hits)
+        series = journal.series(in: hits)
+    }
+
+    private func recomputeTopics() {
+        topicRows = journal.topicRows(hits: topicHits, sort: topicSort)
     }
 
     func pickYear(_ year: Int) {
@@ -78,13 +101,16 @@ enum JournalTimeZoom: String, CaseIterable {
     func pickBook(_ book: Int) { filter.book = book; filter.chapter = nil }
     func pickChapter(_ chapter: Int) { filter.chapter = filter.chapter == chapter ? nil : chapter }
     func clearScripture() { filter.book = nil; filter.chapter = nil }
+    func pickTopic(_ chapter: Int) { filter.topic = chapter }
+    func clearTopic() { filter.topic = nil }
     func clearAll() { filter = JournalFilter(); query = ""; timeZoom = .years }
 
-    /// "2026 × Revelation × “grace”", for the one-sermon bar.
+    /// "2024 × Romans × XI · Justification", for the one-sermon bar.
     var whereLabel: String {
         var parts: [String] = []
         if filter.hasTime { parts.append(filter.timeLabel) }
         if filter.hasScripture { parts.append(filter.scriptureLabel) }
+        if filter.hasTopic { parts.append(filter.topicLabel) }
         if hasQuery { parts.append("“\(query.trimmingCharacters(in: .whitespaces))”") }
         return parts.isEmpty ? "All Lord's Days" : parts.joined(separator: " × ")
     }
@@ -95,6 +121,8 @@ struct JournalOpenedSermon: Identifiable, Hashable {
     let id: UUID
     let list: [UUID]
     let whereLabel: String
+    var initialFace: JournalSermonFace = .summary
+    var hideFairCopyForPreview: Bool = false
 }
 
 extension EnvironmentValues {
@@ -110,6 +138,8 @@ struct JournalView: View {
     var onOpenReel: (UUID) -> Void = { _ in }
     /// Opens the reel on the notes page holding `query` in this sermon's notes (TKL-1231).
     var onOpenNotes: (UUID, String) -> Void = { _, _ in }
+    /// Opens a WCF chapter in the Library from the Topic detail view (TKL-1058).
+    var onOpenLibraryChapter: (Int) -> Void = { _ in }
     var initialSermon: UUID? = nil
     var initialLens: JournalLens = .time
     var focusesSearch = false
@@ -120,6 +150,9 @@ struct JournalView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: JournalModel?
     @State private var opened: JournalOpenedSermon?
+    @State private var insightsCard: Int? = 0
+    @State private var showingWrapped = false
+    @State private var wrappedSlide = 0
     @State private var loadStarted = Date()
     private static let log = Logger(subsystem: "com.confessionalchristianity.app", category: "journal")
 
@@ -129,7 +162,17 @@ struct JournalView: View {
                 if model.journal.isEmpty {
                     JournalEmptyView(onBack: { dismiss() }, onCapture: onCapture)
                 } else {
-                    JournalContent(model: model, onBack: { dismiss() }, open: open, onGridReady: gridReady, focusesSearch: focusesSearch)
+                    JournalContent(
+                        model: model,
+                        onBack: { dismiss() },
+                        open: { open($0) },
+                        onGridReady: gridReady,
+                        onOpenLibraryChapter: onOpenLibraryChapter,
+                        focusesSearch: focusesSearch,
+                        insightsCard: $insightsCard,
+                        showingWrapped: $showingWrapped,
+                        wrappedSlide: $wrappedSlide
+                    )
                 }
             } else {
                 Color.ccPaper.ignoresSafeArea()
@@ -146,7 +189,14 @@ struct JournalView: View {
                     whereLabel: sermon.whereLabel,
                     query: model.query,
                     current: sermon.id,
+                    initialFace: sermon.initialFace,
+                    hideFairCopyForPreview: sermon.hideFairCopyForPreview,
                     onOpenReel: onOpenReel,
+                    onOpenNotes: onOpenNotes,
+                    onSelectTopic: { chapter in
+                        model.pickTopic(chapter)
+                        model.lens = .topic
+                    },
                     onDetailsUpdated: {
                         model.update(journal: Self.load(context: context))
                     },
@@ -179,11 +229,11 @@ struct JournalView: View {
         }
     }
 
-    private func open(_ id: UUID) {
+    private func open(_ id: UUID, face: JournalSermonFace = .summary, hideFairCopy: Bool = false) {
         guard let model else { return }
         var list = model.hits.map(\.id)
         if !list.contains(id) { list = model.journal.entries.map(\.id) }
-        opened = JournalOpenedSermon(id: id, list: list, whereLabel: model.whereLabel)
+        opened = JournalOpenedSermon(id: id, list: list, whereLabel: model.whereLabel, initialFace: face, hideFairCopyForPreview: hideFairCopy)
     }
 
     private func gridReady() {
@@ -204,9 +254,13 @@ struct JournalView: View {
     }
 
     #if DEBUG
-    /// Screenshot hooks: `-JournalLens scripture`, `-JournalQuery grace`, `-JournalYear 2026`,
-    /// `-JournalMonth 3`, `-JournalBook Rev`, `-JournalChapter 2`, `-JournalZoom months|sundays`,
-    /// `-JournalOpenSermon first`, `-JournalOpenReel first|<n>` (the reel at that hit, 0-based).
+    /// Screenshot hooks: `-JournalLens time|scripture|topic|insights`, `-JournalQuery grace`,
+    /// `-JournalYear 2024`, `-JournalMonth 3`, `-JournalBook Rom`, `-JournalChapter 8`,
+    /// `-JournalTopic 11`, `-JournalTopicSort count|wcf`, `-JournalZoom months|sundays`,
+    /// `-JournalOpenSermon first`, `-JournalSermonFace summary|fairCopy`,
+    /// `-JournalSermonUnavailableFairCopy YES`, `-JournalInsightsCard 0..5`,
+    /// `-JournalOpenWrapped YES`, `-JournalWrappedSlide 0..5`,
+    /// `-JournalOpenReel first|<n>`, `-JournalOpenNotes first|<n>`.
     private func applyScreenshotHooks() {
         guard let model else { return }
         let d = UserDefaults.standard
@@ -217,9 +271,22 @@ struct JournalView: View {
             model.pickBook(book)
             if d.integer(forKey: "JournalChapter") > 0 { model.pickChapter(d.integer(forKey: "JournalChapter")) }
         }
+        let topic = d.integer(forKey: "JournalTopic")
+        if topic >= 1 && topic <= WCFChapter.all.count { model.pickTopic(topic) }
+        if let sort = d.string(forKey: "JournalTopicSort").flatMap(JournalTopicSort.init(rawValue:)) { model.topicSort = sort }
         if let zoom = d.string(forKey: "JournalZoom").flatMap(JournalTimeZoom.init(rawValue:)) { model.timeZoom = zoom }
         if let lens = d.string(forKey: "JournalLens").flatMap(JournalLens.init(rawValue:)) { model.lens = lens }
-        if d.string(forKey: "JournalOpenSermon") == "first", let first = model.hits.first { open(first.id) }
+        if d.object(forKey: "JournalInsightsCard") != nil {
+            insightsCard = d.integer(forKey: "JournalInsightsCard")
+        }
+        if d.bool(forKey: "JournalOpenWrapped") {
+            wrappedSlide = d.integer(forKey: "JournalWrappedSlide")
+            showingWrapped = true
+        }
+        if d.string(forKey: "JournalOpenSermon") == "first", let first = model.hits.first {
+            let face = d.string(forKey: "JournalSermonFace").flatMap(JournalSermonFace.init(rawValue:)) ?? .summary
+            open(first.id, face: face, hideFairCopy: d.bool(forKey: "JournalSermonUnavailableFairCopy"))
+        }
         if let spec = d.string(forKey: "JournalOpenReel") {
             let i = spec == "first" ? 0 : (Int(spec) ?? 0)
             if model.hits.indices.contains(i) { onOpenReel(model.hits[i].id) }
@@ -240,7 +307,11 @@ private struct JournalContent: View {
     let onBack: () -> Void
     let open: (UUID) -> Void
     let onGridReady: () -> Void
+    var onOpenLibraryChapter: (Int) -> Void = { _ in }
     var focusesSearch = false
+    @Binding var insightsCard: Int?
+    @Binding var showingWrapped: Bool
+    @Binding var wrappedSlide: Int
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -262,10 +333,29 @@ private struct JournalContent: View {
                         .padding(.bottom, 120)
                 }
                 .tag(JournalLens.scripture)
+                ScrollView {
+                    JournalTopicLens(model: model, open: open, onOpenLibraryChapter: onOpenLibraryChapter)
+                        .padding(.top, 12)
+                        .padding(.bottom, 120)
+                }
+                .tag(JournalLens.topic)
+                ScrollView {
+                    JournalInsightsView(
+                        model: model,
+                        open: open,
+                        selectedCard: $insightsCard,
+                        showingWrapped: $showingWrapped,
+                        wrappedSlide: $wrappedSlide
+                    )
+                    .padding(.top, 12)
+                    .padding(.bottom, 120)
+                }
+                .tag(JournalLens.insights)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .background(Color.ccPaper.ignoresSafeArea())
+        .hotReload()
         .task {
             // Opened from the landing page's search: focus once the push has settled (TKL-1164).
             guard focusesSearch else { return }
@@ -335,6 +425,7 @@ private struct JournalContent: View {
             HStack(spacing: 6) {
                 chip(model.filter.timeLabel, on: model.filter.hasTime, id: "time", lens: .time, clear: model.clearTime)
                 chip(model.filter.scriptureLabel, on: model.filter.hasScripture, id: "scripture", lens: .scripture, clear: model.clearScripture)
+                chip(model.filter.topicLabel, on: model.filter.hasTopic, id: "topic", lens: .topic, clear: model.clearTopic)
                 if model.isFiltered {
                     Button("Clear all") { withAnimation(.snappy) { model.clearAll() } }
                         .font(.system(size: 13.5, weight: .semibold))
@@ -383,7 +474,7 @@ private struct JournalContent: View {
                         .frame(height: 34)
                         .overlay(alignment: .bottom) {
                             if model.lens == lens {
-                                Capsule().fill(Color.ccChapel).frame(height: 2).padding(.horizontal, 40).offset(y: 1)
+                                Capsule().fill(Color.ccChapel).frame(height: 2).padding(.horizontal, 16).offset(y: 1)
                             }
                         }
                 }
@@ -513,7 +604,7 @@ private struct JournalTimeLens: View {
                 }
             }
             .padding(.horizontal, ChapelSpace.gutter)
-            JournalSection(title: "\(String(year)) · \(model.hits.count) Lord's Day\(model.hits.count == 1 ? "" : "s")")
+            JournalSectionHeader(title: "\(String(year)) · \(model.hits.count) Lord's Day\(model.hits.count == 1 ? "" : "s")")
             JournalCoverGrid(hits: model.hits, grouped: true, query: model.query, open: open, clear: model.clearAll)
         } else {
             Text("Lord's Days kept each month, one row per year. Tap a year.")
@@ -702,13 +793,13 @@ private struct JournalScriptureLens: View {
         }
         .padding(.horizontal, ChapelSpace.gutter)
         let shown = model.hits
-        JournalSection(title: "Preached from \(model.filter.scriptureLabel) · \(shown.count)")
+        JournalSectionHeader(title: "Preached from \(model.filter.scriptureLabel) · \(shown.count)")
         JournalCoverGrid(hits: shown, grouped: false, query: model.query, open: open, clear: model.clearAll)
         let cited = model.scriptureHits.filter { hit in
             hit.entry.bookIndex != index && hit.entry.citedChapters.contains { $0.book == index && (model.filter.chapter == nil || $0.chapter == model.filter.chapter) }
         }
         if !cited.isEmpty {
-            JournalSection(title: "Cited in \(cited.count) other sermon\(cited.count == 1 ? "" : "s")")
+            JournalSectionHeader(title: "Cited in \(cited.count) other sermon\(cited.count == 1 ? "" : "s")")
             JournalCoverGrid(hits: Array(cited.prefix(40)), grouped: false, query: model.query, open: open, clear: model.clearAll)
         }
     }
@@ -770,7 +861,7 @@ private struct JournalChapterCells: View {
 
 // MARK: - Covers
 
-private struct JournalSection: View {
+struct JournalSectionHeader: View {
     let title: String
     var body: some View {
         Text(title).chapelCaps()
@@ -781,7 +872,7 @@ private struct JournalSection: View {
 }
 
 /// Lord's Days as small summary covers, two across, newest first.
-private struct JournalCoverGrid: View {
+struct JournalCoverGrid: View {
     let hits: [JournalHit]
     let grouped: Bool
     let query: String
@@ -870,7 +961,12 @@ private struct JournalCover: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text("\(entry.cards.count) card\(entry.cards.count == 1 ? "" : "s")").font(.system(size: 10.5)).foregroundStyle(Color.ccInk3)
+                let topicPrefix = entry.topics.isEmpty ? "" : entry.topics.prefix(3).map(WCFChapter.roman).joined(separator: " · ") + " · "
+                Text("\(topicPrefix)\(entry.cards.count) card\(entry.cards.count == 1 ? "" : "s")")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.ccInk3)
+                    .lineLimit(1)
+                    .padding(.trailing, 54)
             }
             .multilineTextAlignment(.leading)
             .padding(.leading, 15).padding(.trailing, 11).padding(.vertical, 10)
@@ -964,7 +1060,7 @@ private struct JournalEmptyView: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("What it will show you").chapelCaps()
-                    Text("Browse by **time** and by **Scripture**: every Sunday on a year grid, and the canon lit where you've heard it preached. Search every word you've kept, and open any sermon again.")
+                    Text("Browse by **time**, **Scripture** and **topic** (the Westminster Confession's chapters), and search every word.\nA year from now: **memories** of this Sunday, your year **wrapped**, the themes that recur and how much of the canon you've heard preached.")
                         .font(.system(size: 13)).lineSpacing(3).foregroundStyle(Color.ccInk2)
                         .fixedSize(horizontal: false, vertical: true)
                 }

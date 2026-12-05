@@ -8,7 +8,7 @@ const fields = new Map([
   ["catechism_assignments", ["catechism_slug", "started_at", "started_at_question"]],
   ["catechism_pacing", ["catechism_slug", "current_question"]],
   ["catechism_milestones", ["catechism_slug", "question", "state", "introduced_at", "review_count"]],
-  ["lords_day_notes", ["service_date", "passage_ref", "sermon_title", "preacher", "church", "extracted_text", "created_at"]],
+  ["lords_day_notes", ["service_date", "passage_ref", "sermon_title", "preacher", "church", "extracted_text", "topics", "fair_copy", "created_at"]],
   ["note_cards", ["kind", "body", "verse_ref", "attribution", "palette", "position", "edited_by_user", "created_at"]],
   ["family_reading", ["last_chapter", "last_day"]],
 ]);
@@ -30,6 +30,7 @@ export function familyReadingRowId(subject) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 const chapterPattern = /^[1-3]?[A-Z][a-z]{1,5}\.[1-9][0-9]{0,2}$/;
+const wcfTopicsPattern = /^(?:[1-9]|[12]\d|3[0-3])(?:,(?:[1-9]|[12]\d|3[0-3]))*$/;
 const cardKinds = new Set(["key_point", "quote", "verse"]);
 const maxPayloadBytes = (table) => (table === "lords_day_notes" ? 65536 : 4096);
 const allowedChangeKeys = ["id", "table", "row_id", "child_id", "note_id", "updated_at", "deleted_at", "payload"];
@@ -86,8 +87,11 @@ function validateTablePayload(table, body) {
       return false;
     }
     if (body.created_at != null && parseTimestamp(body.created_at) === null) return false;
-    for (const key of ["passage_ref", "sermon_title", "preacher", "church", "extracted_text"]) {
+    for (const key of ["passage_ref", "sermon_title", "preacher", "church", "extracted_text", "fair_copy"]) {
       if (body[key] != null && typeof body[key] !== "string") return false;
+    }
+    if (body.topics != null && (typeof body.topics !== "string" || !wcfTopicsPattern.test(body.topics))) {
+      return false;
     }
     return true;
   }

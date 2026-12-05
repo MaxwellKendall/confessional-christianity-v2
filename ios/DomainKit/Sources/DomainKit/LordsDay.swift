@@ -15,6 +15,10 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
     public var preacher: String?
     public var church: String?
     public var extractedText: String?
+    /// Comma-separated WCF chapter numbers (1...33), optional for lightweight SwiftData migration (TKL-1058).
+    public var topicsCSV: String? = nil
+    /// Handwritten notes set in type (`# `, `- `, `> ` lines), optional so pre-pass-2 notes decode as unavailable (TKL-1058).
+    public var fairCopy: String? = nil
     public var createdAt: Date
     public var updatedAt: Date
     public var deletedAt: Date?
@@ -23,11 +27,19 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
     /// first real sermon kept removes it. Defaulted, so existing stores migrate lightly.
     public var isSample: Bool = false
 
-    public init(id: UUID = UUID(), userId: UUID? = nil, serviceDate: Date, passageRef: String? = nil, sermonTitle: String? = nil, preacher: String? = nil, church: String? = nil, extractedText: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date(), deletedAt: Date? = nil, isSample: Bool = false) {
+    /// Validated WCF chapter tags (1...33), stored in `topicsCSV`.
+    public var topics: [Int] {
+        get { WCFChapter.parseCSV(topicsCSV) }
+        set { topicsCSV = WCFChapter.formatCSV(newValue) }
+    }
+
+    public init(id: UUID = UUID(), userId: UUID? = nil, serviceDate: Date, passageRef: String? = nil, sermonTitle: String? = nil, preacher: String? = nil, church: String? = nil, extractedText: String? = nil, topics: [Int] = [], fairCopy: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date(), deletedAt: Date? = nil, isSample: Bool = false) {
         self.id = id; self.userId = userId; self.serviceDate = SyncTimestamp.truncate(serviceDate)
         self.isSample = isSample
         self.passageRef = passageRef; self.sermonTitle = sermonTitle; self.preacher = preacher
         self.church = church; self.extractedText = extractedText
+        self.topicsCSV = WCFChapter.formatCSV(topics)
+        self.fairCopy = normalizedNoteField(fairCopy)
         self.createdAt = SyncTimestamp.truncate(createdAt)
         self.updatedAt = SyncTimestamp.truncate(updatedAt)
         self.deletedAt = deletedAt.map(SyncTimestamp.truncate)
@@ -40,6 +52,8 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         preacher: String?,
         church: String?,
         extractedText: String?,
+        topicsCSV: String? = nil,
+        fairCopy: String? = nil,
         createdAt: Date,
         updatedAt: Date,
         deletedAt: Date?
@@ -50,6 +64,8 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         self.preacher = preacher
         self.church = church
         self.extractedText = extractedText
+        self.topicsCSV = WCFChapter.formatCSV(WCFChapter.parseCSV(topicsCSV))
+        self.fairCopy = normalizedNoteField(fairCopy)
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
@@ -358,7 +374,9 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
     /// locally, with its photos, and no tombstone.
     /// `transcript` is what the model read from photographed notes (TKL-1229): it fills the
     /// note's text only when the person typed none, so their own words are never replaced.
+    /// `topics` and `fairCopy` carry the journal data drafted in the same cards call (TKL-1058).
     public func keepCards(_ kept: [KeptCard], for note: LordsDayNote, transcript: String? = nil,
+                          topics: [Int] = [], fairCopy: String? = nil,
                           captureRoot: URL = CaptureDraft.defaultRoot) throws {
         for card in kept { try validate(kind: card.kind, body: card.body, verseRef: card.verseRef) }
         let replacedSamples = note.isSample ? [] : try removeSamples(except: note.id)
@@ -367,6 +385,9 @@ public func todayCardIndex(serviceDate: Date, today: Date, cardCount: Int, calen
         if normalizedNoteField(note.extractedText) == nil, let transcript = normalizedNoteField(transcript) {
             note.extractedText = transcript
         }
+        let cleanTopics = WCFChapter.sanitize(topics)
+        if !cleanTopics.isEmpty { note.topics = cleanTopics }
+        if let fairCopy = normalizedNoteField(fairCopy) { note.fairCopy = fairCopy }
         context.insert(note)
         // Always enqueue the parent note first so card writes on the server find an owned parent note.
         try enqueueNoteUpsert(note)
