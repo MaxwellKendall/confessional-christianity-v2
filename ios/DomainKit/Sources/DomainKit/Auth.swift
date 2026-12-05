@@ -459,6 +459,22 @@ public struct PendingAppleName: Sendable {
     }
 
     public func saved() { store.set(nil, forKey: Self.key) }
+
+    /// Writes the kept name with `write` (the account's `name` attribute); clears it once written. A failed write
+    /// keeps it for the next launch: the account works without it, so nothing waits on this (TKL-1257).
+    /// Returns false when a kept name wasn't written.
+    @discardableResult
+    public func save(with write: @Sendable (String) async throws -> Void) async -> Bool {
+        guard let name = value else { return true }
+        do {
+            try await write(name)
+        } catch {
+            return false
+        }
+        // A newer name kept while the write was in flight stays for the next save.
+        if value == name { saved() }
+        return true
+    }
 }
 
 /// TKL-1254: Apple returns a person's address with the first authorization only (and in its identity token's
@@ -573,17 +589,27 @@ public enum AccountDeletionCopy {
 /// conforms in the app, with Apple's credential as `AppleProof`; tests use a fake.
 public protocol FreshSignInBackend: Sendable {
     associatedtype AppleProof: Sendable
+    /// Whether a session is held on this device, read locally (no network). TKL-1257.
+    func hasSession() async -> Bool
     /// Ends the local session; throws when the session is still there afterwards (TKL-1255).
     func signOut() async throws
+    /// Whether `error` is a sign-in refused because a session is still held (Amplify's
+    /// `invalidState`: "There is already a user in signedIn state").
+    func refusesForLiveSession(_ error: Error) -> Bool
     func sendCode(to email: String) async throws
     func signInWithApple(_ proof: AppleProof) async throws
     func signInWithGoogle() async throws
 }
 
-/// Every sign-in signs out first (TKL-1252). Amplify refuses a sign-in while it still holds a
-/// user ("There is already a user in signedIn state"), which a sign-out still in flight, a
-/// half-finished earlier attempt or a failed sign-out all leave behind. If the sign-out throws,
-/// no sign-in starts: the error goes to the caller, which shows the stale-session copy.
+/// No sign-in starts on top of a live session (TKL-1252). Amplify refuses a sign-in while it
+/// still holds a user ("There is already a user in signedIn state"), which a sign-out still in
+/// flight, a half-finished earlier attempt or a failed sign-out all leave behind.
+///
+/// The sign-out is a network round trip, so it runs only when it has something to clear
+/// (TKL-1257): when a session is held, or when the sign-in is refused for one the local check
+/// couldn't see, after which the sign-in is tried once more. From a guest, the sign-in is the
+/// only call. If a sign-out throws, no sign-in starts: the error goes to the caller, which shows
+/// the stale-session copy.
 public enum FreshSignIn {
     public enum Request<AppleProof: Sendable>: Sendable {
         case emailCode(String)
@@ -594,11 +620,46 @@ public enum FreshSignIn {
     public static func start<Backend: FreshSignInBackend>(
         _ request: Request<Backend.AppleProof>, on backend: Backend
     ) async throws {
-        try await backend.signOut()
+        let hadSession = await backend.hasSession()
+        if hadSession { try await backend.signOut() }
+        do {
+            try await signIn(request, on: backend)
+        } catch where !hadSession && backend.refusesForLiveSession(error) {
+            try await backend.signOut()
+            try await signIn(request, on: backend)
+        }
+    }
+
+    private static func signIn<Backend: FreshSignInBackend>(
+        _ request: Request<Backend.AppleProof>, on backend: Backend
+    ) async throws {
         switch request {
         case .emailCode(let email): try await backend.sendCode(to: email)
         case .apple(let proof): try await backend.signInWithApple(proof)
         case .google: try await backend.signInWithGoogle()
         }
+    }
+}
+
+/// Sign in with Apple after Apple's sheet closes (TKL-1257): the studio's appleStart exchange
+/// (through `FreshSignIn`, so a sign-out only when a session is held), then `confirm` (the UI
+/// leaves its loading state), and only then the name write, in a task the caller doesn't wait on.
+/// Apple sends the name on the first authorization only, so it is kept (TKL-1245) until written;
+/// a failed write leaves it for the next launch. `confirm` runs on the caller's actor.
+public enum AppleSignIn {
+    @discardableResult
+    public static func run<Backend: FreshSignInBackend>(
+        _ proof: Backend.AppleProof,
+        on backend: Backend,
+        isolation: isolated (any Actor)? = #isolation,
+        name: String?,
+        names: PendingAppleName,
+        confirm: () async -> Void,
+        writeName: @escaping @Sendable (String) async throws -> Void
+    ) async throws -> Task<Void, Never> {
+        try await FreshSignIn.start(.apple(proof), on: backend)
+        names.keep(name)
+        await confirm()
+        return Task { await names.save(with: writeName) }
     }
 }

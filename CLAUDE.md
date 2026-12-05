@@ -76,7 +76,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 |---|---|---|
 | web unit | `npm test` (vitest, 613 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
-| DomainKit | `cd ios/DomainKit && swift test` (738 tests: 509 Swift Testing + 229 XCTest) | ~15 s |
+| DomainKit | `cd ios/DomainKit && swift test` (746 tests: 517 Swift Testing + 229 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation build` (the flag: amplify-swift 2.64.0's smithy-swift build plugin, TKL-965) | 15+ min cold (AWS SDK), ~1 min warm |
 | infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 55 tests) | ~6 s |
 | iOS unit (app types) | `cd ios/App && xcodegen generate && xcode-run test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation -only-testing:ConfessionalChristianityUnitTests` (hosted in the app; `AuthService`'s sign-in error copy for real Amplify errors, TKL-1252; the target depends only on the app: linking the Amplify packages into it too breaks the app's link) | ~1 min warm |

@@ -163,7 +163,8 @@ final class AuthService {
     /// A *failed* one does not, and Amplify would refuse the next sign-in with "There is already a
     /// user in signedIn state" (TKL-1252). StudioKit retries that once and then throws
     /// (TKL-1255). Local data is already gone by then, so the app still becomes a guest; every
-    /// sign-in path signs out first and reports a failure there instead of starting a sign-in.
+    /// sign-in signs that session out first (only when one is held, TKL-1257) and reports a
+    /// failure there instead of starting a sign-in.
     func signOut() async {
         guard isConfigured else { return }
         #if DEBUG
@@ -243,16 +244,19 @@ final class AuthService {
         #endif
         guard let backend else { return }
         do {
-            // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252, TKL-1255).
-            try await FreshSignIn.start(.apple(credential), on: backend)
-            // Apple sends the name only on the first authorization: keep it until `name` is saved (TKL-1245).
-            pendingName.keep(PendingAppleName.formatted(fullName))
-            // And the address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still attaches it,
-            // bound to this Apple ID's reserved account so it can never attach to another account.
-            appleEmail.keep(email, account: AppleIdentityToken.subject(credential.identityToken)
-                .map(AppleAccountEmail.reservedAddress(appleSubject:)))
-            await savePendingName()
-            await finishProviderSignIn()
+            // TKL-1257: appleStart is the one network call before the sign-in is confirmed. A session from an
+            // earlier sign-in is signed out first, as in `sendCode` (TKL-1252, TKL-1255), but only when there is
+            // one. Apple's name (first authorization only, TKL-1245) is kept, then written after the confirmation.
+            try await AppleSignIn.run(
+                credential, on: backend, name: PendingAppleName.formatted(fullName), names: pendingName,
+                confirm: {
+                    // The address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still
+                    // attaches it, bound to this Apple ID's reserved account so it never attaches to another.
+                    appleEmail.keep(email, account: AppleIdentityToken.subject(credential.identityToken)
+                        .map(AppleAccountEmail.reservedAddress(appleSubject:)))
+                    await finishProviderSignIn()
+                },
+                writeName: Self.writeName)
         } catch {
             machine.handle(.providerFailed(Self.message(for: error)))
         }
@@ -431,7 +435,8 @@ final class AuthService {
     }
 
     /// Apple's address, kept on this iPhone against the account's id (TKL-1254). Not cleared by the Hub's signedOut
-    /// event: the sign-out every Apple sign-in starts with could deliver it after this sign-in kept the address.
+    /// event: the sign-out an Apple sign-in starts with (when a session is held) could deliver it after this sign-in
+    /// kept the address.
     @ObservationIgnored private let appleEmail = AppleAccountEmail(store: DefaultsKeyValueStore())
 
     /// `user` with Apple's address, attaching one kept by the sign-in that just finished (or by one a relaunch cut
@@ -445,15 +450,18 @@ final class AuthService {
     @ObservationIgnored private let pendingName = PendingAppleName(store: DefaultsKeyValueStore())
 
     /// Saves the kept Apple name to `name`. On failure it stays kept and the next launch tries again; the account
-    /// works without it.
+    /// works without it, so no sign-in waits on it (TKL-1257).
     private func savePendingName() async {
-        guard let name = pendingName.value else { return }
+        await pendingName.save(with: Self.writeName)
+    }
+
+    @Sendable private static func writeName(_ name: String) async throws {
         do {
             _ = try await Amplify.Auth.update(userAttribute: AuthUserAttribute(.name, value: name))
-            pendingName.saved()
         } catch {
             Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
                 .error("name not saved yet; will retry: \(String(describing: error), privacy: .public)")
+            throw error
         }
     }
 
@@ -576,8 +584,20 @@ final class AuthService {
     }
 }
 
-/// Every sign-in signs out first through DomainKit's `FreshSignIn` (TKL-1252); StudioKit's backend already has
-/// the four calls it needs.
+/// Every sign-in goes through DomainKit's `FreshSignIn` (TKL-1252), which signs out first only when a session is
+/// held (TKL-1257). StudioKit's backend has the sign-in and sign-out calls; the session check and the refusal test
+/// are Amplify's own.
 extension AmplifyBackend: @retroactive FreshSignInBackend {
     public typealias AppleProof = AppleCredential
+
+    /// Reads the Keychain only: `getCurrentUser` makes no network call (the same check `restore` uses at launch).
+    public func hasSession() async -> Bool {
+        (try? await Amplify.Auth.getCurrentUser()) != nil
+    }
+
+    /// Amplify refuses a sign-in over a held user with `invalidState` (TKL-1252).
+    public func refusesForLiveSession(_ error: Error) -> Bool {
+        if case .invalidState = error as? AuthError { return true }
+        return false
+    }
 }
