@@ -103,6 +103,7 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showsSignOutConfirm) {
             SignOutConfirmationSheet(
+                googlePageNotice: auth.signOutOpensGooglePage ? SignOutCopy.googlePageNotice : nil,
                 onConfirm: {
                     showsSignOutConfirm = false
                     confirmSignOut()
@@ -206,6 +207,15 @@ struct SettingsView: View {
                 .buttonStyle(ChapelQuietButtonStyle())
                 .padding(.top, ChapelSpace.m)
                 .accessibilityIdentifier("settings.signOut")
+                .task { await auth.refreshSignOutNotice() }
+            // TKL-1258: the sign-out didn't happen; the app is still signed in.
+            if let error = auth.signOutError {
+                Text(error)
+                    .font(.ccUI(14))
+                    .foregroundStyle(Color.ccDanger)
+                    .padding(.top, ChapelSpace.xs)
+                    .accessibilityIdentifier("settings.signOutError")
+            }
             // TKL-965 (App Review 5.1.1(v)).
             Button(AccountDeletionCopy.button) { auth.requestDeletion() }
                 .font(.ccUI(15))
@@ -332,12 +342,12 @@ struct SettingsView: View {
     }
 
     private func confirmSignOut() {
-        // Local data goes at once so signing out feels instant, then the session itself, awaited
-        // rather than fired and forgotten. Every sign-in path signs out again before it starts
-        // (TKL-1252, TKL-1255), so a failed sign-out here can't leave a session that blocks signing back in.
+        // The session goes first, then local data, and only if the session really went (TKL-1258): a
+        // sign-out Amplify refused keeps the app signed in with its data, and Settings says so, instead of
+        // showing a guest that the next launch restores as signed in. For an email-code, Apple or private
+        // Google session the sign-out is a token revoke, which counts as done offline too.
         Task {
-            sync.signOutAndClearLocalData()
-            await auth.signOut()
+            await auth.signOut(clearingLocalData: { sync.signOutAndClearLocalData() })
         }
     }
 }

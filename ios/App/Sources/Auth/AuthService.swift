@@ -52,6 +52,13 @@ final class AuthService {
     @ObservationIgnored private var hubToken: UnsubscribeToken?
     @ObservationIgnored private var restoreTask: Task<Void, Never>?
     @ObservationIgnored private var backend: AmplifyBackend?
+    /// StudioKit's sign-out, which throws when Amplify still holds the session (TKL-1255). A seam for the app-path
+    /// tests (TKL-1258).
+    @ObservationIgnored private var performSignOut: @Sendable () async throws -> Void = {}
+    /// Shown under Settings' Sign out when the last sign-out didn't happen (TKL-1258).
+    private(set) var signOutError: String?
+    /// The sign-out confirmation warns that Google's logout page opens (TKL-1258, `GoogleSignOutPage`).
+    private(set) var signOutOpensGooglePage = false
     /// The raw nonce of the Apple request in flight; Apple was asked with its SHA-256.
     @ObservationIgnored private var appleNonce: String?
     #if DEBUG
@@ -80,10 +87,23 @@ final class AuthService {
             machine.handle(.restored(nil))
             return
         }
-        backend = AmplifyBackend(endpoints: Self.endpoints(bundle: bundle))
+        let backend = AmplifyBackend(endpoints: Self.endpoints(bundle: bundle))
+        self.backend = backend
+        performSignOut = { try await backend.signOut() }
         listen()
         restoreTask = Task { await restore() }
     }
+
+    #if DEBUG
+    /// App-path tests (TKL-1258): signed in as `user`, with `signOut` standing in for StudioKit's. No Amplify.
+    init(testingSignedInAs user: DomainKit.AuthUser, signOut: @escaping @Sendable () async throws -> Void) {
+        stubVerifyDelaySeconds = nil
+        stubPurpose = .signIn
+        isConfigured = true
+        performSignOut = signOut
+        machine.handle(.restored(user))
+    }
+    #endif
 
     /// Emails a code to `email`: a sign-up code the first time the address is
     /// used, otherwise a sign-in code.
@@ -158,37 +178,74 @@ final class AuthService {
         machine.handle(.cancel)
     }
 
-    /// Signs out on this device. A *partial* sign-out — the token revoke, the global sign-out or
-    /// Google's hosted logout page failed — still clears the local session, so this works offline.
-    /// A *failed* one does not, and Amplify would refuse the next sign-in with "There is already a
-    /// user in signedIn state" (TKL-1252). StudioKit retries that once and then throws
-    /// (TKL-1255). Local data is already gone by then, so the app still becomes a guest; every
-    /// sign-in signs that session out first (only when one is held, TKL-1257) and reports a
-    /// failure there instead of starting a sign-in.
-    func signOut() async {
-        guard isConfigured else { return }
+    /// Signs out on this device, then `clearingLocalData` removes the synced data and the app becomes a guest.
+    /// A *partial* sign-out (the token revoke or global sign-out failed, e.g. offline) still clears the local
+    /// session, so this works offline. A *failed* one doesn't: Amplify still holds the account, and StudioKit retries
+    /// once and then throws (TKL-1255). Then nothing is cleared, the app stays signed in and Settings says so
+    /// (`signOutError`), rather than showing a guest that the next launch would restore as signed in (TKL-1258).
+    /// Returns whether the app signed out.
+    @discardableResult
+    func signOut(clearingLocalData: @MainActor () -> Void) async -> Bool {
+        guard isConfigured else { return false }
         #if DEBUG
         if stubVerifyDelaySeconds != nil {
+            clearingLocalData()
             machine.handle(.signedOut)
-            return
+            return true
         }
         #endif
-        await Self.signOutLogging(backend)
+        do {
+            try await performSignOut()
+        } catch {
+            Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
+                .error("sign-out left the session behind; still signed in (TKL-1258)")
+            signOutError = SignOutCopy.failed
+            return false
+        }
+        signOutError = nil
+        signOutOpensGooglePage = false
+        clearingLocalData()
         Self.clearCachedEmail()
         appleEmail.forget()
         machine.handle(.signedOut)
+        return true
     }
 
-    /// Signs out, logging (not surfacing) a sign-out that left the session behind (TKL-1255).
+    /// Reads the session's ID token (Keychain, refreshed only if expired) to decide whether the sign-out
+    /// confirmation warns about Google's logout page (TKL-1258). Settings calls it when it shows the account.
+    func refreshSignOutNotice() async {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SignOutGooglePage") {
+            signOutOpensGooglePage = true
+            return
+        }
+        if stubVerifyDelaySeconds != nil { return }
+        #endif
+        guard isConfigured, let user = machine.phase.user else { return }
+        var idToken: String?
+        if let session = try? await Amplify.Auth.fetchAuthSession(),
+           let tokens = session as? AuthCognitoTokensProvider {
+            idToken = try? tokens.getCognitoTokens().get().idToken
+        }
+        signOutOpensGooglePage = GoogleSignOutPage.opens(
+            idToken: idToken, userId: user.id,
+            privateSignInUserId: UserDefaults.standard.string(forKey: Self.googlePrivateSignInKey))
+    }
+
+    /// After a deletion: signs out, logging (not surfacing) a sign-out that left the session behind. The account is
+    /// already gone on the server, so its tokens can't be used, and the next sign-in signs out first (TKL-1255).
     private static func signOutLogging(_ backend: AmplifyBackend?) async {
         guard let backend else { return }
         do {
             try await backend.signOut()
         } catch {
             Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
-                .error("sign-out left the session behind; the next sign-in signs out first (TKL-1255)")
+                .error("sign-out after deletion left the session behind; the next sign-in signs out first (TKL-1255)")
         }
     }
+
+    /// The account this iPhone last signed in to with Google's private sign-in (TKL-1258): its sign-out opens no page.
+    private static let googlePrivateSignInKey = "GooglePrivateSignInUserId"
 
     // MARK: - Apple and Google (TKL-965)
 
@@ -298,6 +355,9 @@ final class AuthService {
             // A session from an earlier sign-in blocks a new one, as in `sendCode` (TKL-1252, TKL-1255).
             try await FreshSignIn.start(.google, on: backend)
             await finishProviderSignIn()
+            if let user = machine.phase.user {
+                UserDefaults.standard.set(user.id, forKey: Self.googlePrivateSignInKey)
+            }
         } catch let error as AuthError where Self.isCancel(error) {
             machine.handle(.providerCancelled)
         } catch {

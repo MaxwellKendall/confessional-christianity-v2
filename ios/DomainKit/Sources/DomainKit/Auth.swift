@@ -584,7 +584,7 @@ public enum AppleIdentityToken {
         return sub
     }
 
-    private static func claims(_ token: String) -> [String: Any]? {
+    static func claims(_ token: String) -> [String: Any]? {
         let parts = token.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3 else { return nil }
         var base64 = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")

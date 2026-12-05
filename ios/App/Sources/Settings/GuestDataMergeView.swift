@@ -185,6 +185,8 @@ private struct SavingProgressButton: View {
 /// Sign-out confirmation sheet (TKL-833 / TKL-1070): explains that synced account
 /// data stays in the account while the local copies on this iPhone are cleared.
 struct SignOutConfirmationSheet: View {
+    /// TKL-1258: said when Google's logout page will open (a Google session from before the private sign-in).
+    var googlePageNotice: String? = nil
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
@@ -198,6 +200,14 @@ struct SignOutConfirmationSheet: View {
             Text("Everything is kept in your account. This iPhone goes back to using the app without an account, and your synced children, catechism progress and Lord’s Day notes are removed from it until you sign in again.")
                 .chapelReading()
                 .foregroundStyle(.ccInk2)
+
+            if let googlePageNotice {
+                Text(googlePageNotice)
+                    .font(.ccUI(14))
+                    .foregroundStyle(.ccInk3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.signOutGoogleNotice")
+            }
 
             Button("Sign out", action: onConfirm)
                 .buttonStyle(ChapelPrimaryButtonStyle())
@@ -215,7 +225,7 @@ struct SignOutConfirmationSheet: View {
         .padding(.top, ChapelSpace.xl)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presentationDetents([.height(340)])
+        .presentationDetents([.height(googlePageNotice == nil ? 340 : 430)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(ChapelRadius.sheet)
         .presentationBackground(.ccSurface)
