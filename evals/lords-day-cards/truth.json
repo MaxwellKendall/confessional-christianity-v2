@@ -1,5 +1,5 @@
 {
-  "_about": "Golden set for POST /api/lords-day/cards (TKL-861). Twelve real handwritten sermon-note pages, photographed by the note-taker on an iPhone and shared for this eval on TKL-861 (2026-11-21); uprighted, downscaled to 1600 px and stripped of all metadata (EXIF/GPS) before commit. Per case: the sermon passage a Verse card must name (OSIS book.chapter), other passages the notes name (recall only, not scored), and key spans: ideas a Key point or Quote card should carry. A span matches when any of its '|' alternatives is a substring of the normalised card text. Written by reading each photo. TKL-1061 adds `sermon` truth (title, preacher, passage, church, serviceDate; null = the notes don't say it) to sermon-12, read from its heading, and three typed-note cases (`typed` instead of `photo`): smyrna-rev-2 (the Revelation 2:8-11 note behind the approved journal prototype, TKL-951, retyped from its heading and points), passage-only and no-heading.",
+  "_about": "Golden set for POST /api/lords-day/cards (TKL-861). Twelve real handwritten sermon-note pages, photographed by the note-taker on an iPhone and shared for this eval on TKL-861 (2026-11-21); uprighted, downscaled to 1600 px and stripped of all metadata (EXIF/GPS) before commit. Per case: the sermon passage a Verse card must name (OSIS book.chapter), other passages the notes name (recall only, not scored), and key spans: ideas a Key point or Quote card should carry. A span matches when any of its '|' alternatives is a substring of the normalised card text. Written by reading each photo. TKL-1061 adds `sermon` truth (title, preacher, passage, church, serviceDate; null = the notes don't say it) to sermon-12, read from its heading, and three typed-note cases (`typed` instead of `photo`): smyrna-rev-2 (the Revelation 2:8-11 note behind the approved journal prototype, TKL-951, retyped from its heading and points), passage-only and no-heading. TKL-1058 adds `topics` to ten cases: the Westminster Confession chapters (1-33) a fair reading of the notes could tag; the case's topic check passes when the response's first topic is one of them. Every case also checks the fair copy: it is present and carries at least 2 of the case's key spans.",
   "cases": [
     {
       "id": "sermon-01",
@@ -7,7 +7,8 @@
       "notes": "2 Thessalonians 3:17, Benediction",
       "passage": "2Thess.3",
       "otherPassages": ["Num.6", "Luke.24", "Ps.3"],
-      "keySpans": ["bless|benediction", "aaronic|god s name|gods name", "lifter", "good hand|expectant|return"]
+      "keySpans": ["bless|benediction", "aaronic|god s name|gods name", "lifter", "good hand|expectant|return"],
+      "topics": [21, 2, 25, 26]
     },
     {
       "id": "sermon-02",
@@ -31,7 +32,8 @@
       "notes": "Malachi 1:2-5, God's covenant love",
       "passage": "Mal.1",
       "otherPassages": ["Deut.7", "Eph.1", "John.3"],
-      "keySpans": ["covenant", "love", "elect|chos", "esau|jacob|edom"]
+      "keySpans": ["covenant", "love", "elect|chos", "esau|jacob|edom"],
+      "topics": [3, 7, 10, 2]
     },
     {
       "id": "sermon-05",
@@ -39,7 +41,8 @@
       "notes": "Psalm 98, congregational singing (pt II), then a second intro on being found",
       "passage": "Ps.98",
       "otherPassages": ["Rom.3"],
-      "keySpans": ["prais", "rejoic|thanks", "ends of the earth|all the earth|universal", "worship|found|lost"]
+      "keySpans": ["prais", "rejoic|thanks", "ends of the earth|all the earth|universal", "worship|found|lost"],
+      "topics": [21]
     },
     {
       "id": "sermon-06",
@@ -47,7 +50,8 @@
       "notes": "Psalm 98, congregational singing to the glory of God",
       "passage": "Ps.98",
       "otherPassages": ["Acts.16"],
-      "keySpans": ["sing|song", "marvel", "salvation", "command|witness|encourag"]
+      "keySpans": ["sing|song", "marvel", "salvation", "command|witness|encourag"],
+      "topics": [21]
     },
     {
       "id": "sermon-07",
@@ -63,7 +67,8 @@
       "notes": "Galatians 5:16-26, fruit of the Spirit",
       "passage": "Gal.5",
       "otherPassages": ["John.15", "John.14"],
-      "keySpans": ["fruit|produce", "love", "gentle|self control|patience|kindness|faithful", "flesh|consisten|confession"]
+      "keySpans": ["fruit|produce", "love", "gentle|self control|patience|kindness|faithful", "flesh|consisten|confession"],
+      "topics": [13, 16, 9, 20]
     },
     {
       "id": "sermon-09",
@@ -79,7 +84,8 @@
       "notes": "A tale of two prayers, Luke 18:9-14",
       "passage": "Luke.18",
       "otherPassages": ["Gen.3"],
-      "keySpans": ["merc", "sinner", "pharisee|self righteous|compar", "humble|contrite|tax collector"]
+      "keySpans": ["merc", "sinner", "pharisee|self righteous|compar", "humble|contrite|tax collector"],
+      "topics": [11, 15, 14, 6, 13]
     },
     {
       "id": "sermon-11",
@@ -87,7 +93,8 @@
       "notes": "Acts 4:23-31, a prayer of bold witness",
       "passage": "Acts.4",
       "otherPassages": ["Isa.37"],
-      "keySpans": ["pray", "evangelism|lost", "seen and heard|speak|bold|witness", "creation|hostility|satan"]
+      "keySpans": ["pray", "evangelism|lost", "seen and heard|speak|bold|witness", "creation|hostility|satan"],
+      "topics": [21, 5, 25]
     },
     {
       "id": "sermon-12",
@@ -96,6 +103,7 @@
       "passage": "Mark.4",
       "otherPassages": ["Isa.41", "Matt.5"],
       "keySpans": ["fear|anxious", "storm|affliction", "disciple", "care|god with us|loves us"],
+      "topics": [5, 2, 8, 17, 18, 14],
       "sermon": { "title": "fearful circumstance", "preacher": "ross hodges", "passage": "Mark 4:33-41", "church": null, "serviceDate": "2026-07-26" }
     },
     {
@@ -105,6 +113,7 @@
       "passage": "Rev.2",
       "otherPassages": ["John.15", "Rom.2", "Dan.3", "1Pet.1"],
       "keySpans": ["hatred of the world|heritage", "do not fear|lampstand", "crown of life|faithful unto death", "first and last|first and the last"],
+      "topics": [8, 17, 18, 5, 32, 33, 26, 25],
       "sermon": { "title": "church at smyrna", "preacher": null, "passage": "Revelation 2:8-11", "church": null, "serviceDate": null }
     },
     {
@@ -114,6 +123,7 @@
       "passage": "Rom.12",
       "otherPassages": [],
       "keySpans": ["living sacrifice|worship", "conformed|transformed|renewal", "mercies|mercy", "will of god|discern"],
+      "topics": [13, 16, 21, 19, 1],
       "sermon": { "title": null, "preacher": null, "passage": "Romans 12:1-2", "church": null, "serviceDate": null }
     },
     {

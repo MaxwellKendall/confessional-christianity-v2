@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { SERMON_FIELDS, normalizeForMatch, type DraftCard, type SermonDetails, type SermonField } from '@/lib/lordsDay/cards';
 import { cardsModel, cardsThinkingLevel } from '@/lib/lordsDay/gemini';
 import { handleCardsRequest } from '@/lib/lordsDay/handler';
+import type { JournalSummary } from '@/lib/lordsDay/journal';
 import { proposeGroups, scoreGrouping } from '@/lib/lordsDay/grouping';
 import { MAX_PAGES } from '@/lib/lordsDay/handler';
 import { createRateLimiter } from '@/lib/lordsDay/rateLimit';
@@ -21,6 +22,10 @@ import { sermonFieldMadeUp, sermonFieldMatches, sermonFieldMisread } from './ser
 // A case passes when: (1) it drafts at least 3 cards, (2) a Verse card names the
 // sermon passage (book and chapter), and (3) Key point / Quote cards carry at least
 // 2 of its 4 key spans. Every card is one of the three kinds by construction.
+//
+// The journal (TKL-1058): every case's `done.journal.fairCopy` must be present and carry at
+// least 2 of its key spans; cases with `topics` truth also need the first WCF topic returned
+// to be one of those chapters.
 //
 // Cases with `sermon` truth (TKL-1061) also score the response's `sermon` object:
 // each field must match the truth, and the run FAILS if any field is made up (a
@@ -44,6 +49,8 @@ interface Case {
   otherPassages: string[];
   keySpans: string[];
   sermon?: Record<SermonField, string | null>;
+  /** TKL-1058: WCF chapters (1-33) a fair reading of the notes could tag */
+  topics?: number[];
 }
 
 const { cases } = JSON.parse(readFileSync(path.join(DIR, 'truth.json'), 'utf8')) as { cases: Case[] };
@@ -126,12 +133,18 @@ const runCase = async (c: Case, model: string, apiKey: string) => {
       }
     : undefined;
   const otherFound = c.otherPassages.filter((p) => verses.includes(p));
+  const journal: JournalSummary | undefined = done.journal;
+  const topics = journal?.topics.map((t) => t.chapter) ?? [];
+  const fairCopy = normalizeForMatch(journal?.fairCopy ?? '');
+  const spansInFairCopy = c.keySpans.filter((s) => spanFound(s, fairCopy));
 
   const checks = {
     atLeast3Cards: cards.length >= 3,
     passageFound,
     keySpans: spansInCards.length >= 2,
     ...(sermonScore ? { sermon: sermonScore.matched.length === SERMON_FIELDS.length } : {}),
+    fairCopy: fairCopy.length > 0 && spansInFairCopy.length >= 2,
+    ...(c.topics ? { topic: topics.length > 0 && c.topics.includes(topics[0]) } : {}),
   };
   return {
     id: c.id,
@@ -148,6 +161,9 @@ const runCase = async (c: Case, model: string, apiKey: string) => {
     sermonMatched: sermonScore ? `${sermonScore.matched.length}/${SERMON_FIELDS.length}` : undefined,
     sermonMisread: sermonScore?.misread ?? [],
     sermonMadeUp: sermonScore?.madeUp ?? [],
+    topics,
+    spansInFairCopy: `${spansInFairCopy.length}/${c.keySpans.length}`,
+    fairCopyChars: journal?.fairCopy?.length ?? 0,
     quotesKept: cards.filter((k) => k.kind === 'quote').length,
     rejected: done.rejected,
     costUsd: done.costUsd,
@@ -178,7 +194,7 @@ test(
     const cost = results.reduce((s, r) => s + r.costUsd, 0);
     const rows = results.map(
       (r) =>
-        `${r.pass ? 'PASS' : 'FAIL'}  ${r.id}  cards=${r.kinds.length} passage=${r.checks.passageFound ? 'y' : 'n'} spans=${r.spansInCards}${r.sermonMatched ? ` sermon=${r.sermonMatched}${r.sermonMisread.length ? ` misread=${r.sermonMisread.join(',')}` : ''}${r.sermonMadeUp.length ? ` MADE-UP=${r.sermonMadeUp.join(',')}` : ''}` : ''} transcript=${r.spansInTranscript} other=${r.otherPassagesFound} quotes=${r.quotesKept} rejected=${r.rejected} $${r.costUsd.toFixed(4)} thought@${r.firstThoughtSeconds?.toFixed(1) ?? '-'}s card@${r.firstCardSeconds?.toFixed(1) ?? '-'}s total ${r.seconds.toFixed(1)}s${r.error ? ` ERROR ${r.error}` : ''}`,
+        `${r.pass ? 'PASS' : 'FAIL'}  ${r.id}  cards=${r.kinds.length} passage=${r.checks.passageFound ? 'y' : 'n'} spans=${r.spansInCards}${r.sermonMatched ? ` sermon=${r.sermonMatched}${r.sermonMisread.length ? ` misread=${r.sermonMisread.join(',')}` : ''}${r.sermonMadeUp.length ? ` MADE-UP=${r.sermonMadeUp.join(',')}` : ''}` : ''} topics=${r.topics.join(',') || '-'}${r.checks.topic === false ? ' TOPIC-MISS' : ''} fair=${r.spansInFairCopy}${r.fairCopyChars ? '' : ' NO-FAIR-COPY'} transcript=${r.spansInTranscript} other=${r.otherPassagesFound} quotes=${r.quotesKept} rejected=${r.rejected} $${r.costUsd.toFixed(4)} thought@${r.firstThoughtSeconds?.toFixed(1) ?? '-'}s card@${r.firstCardSeconds?.toFixed(1) ?? '-'}s total ${r.seconds.toFixed(1)}s${r.error ? ` ERROR ${r.error}` : ''}`,
     );
     const summary = {
       model,

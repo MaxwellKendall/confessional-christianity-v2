@@ -4,6 +4,7 @@ import { join } from 'path';
 
 import type { DraftCard, SermonDetails } from './cards';
 import type { PageInput } from './gemini';
+import type { PageJournal } from './journal';
 
 // Per-account replay cache for generated Lord's Day pages (TKL-940).
 // Once a page has been generated, a retry returns that exact same page — cards
@@ -27,6 +28,8 @@ export interface CachedPage {
   cards: CachedPageCard[];
   /** TKL-1061; absent on pages cached before it, read as all null */
   sermon?: SermonDetails;
+  /** TKL-1058; absent on pages cached before it, read as no topics and no fair copy */
+  journal?: PageJournal;
 }
 
 export interface PageReplayCache {

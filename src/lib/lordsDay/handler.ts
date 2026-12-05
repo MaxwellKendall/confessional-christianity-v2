@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { bearerToken } from './auth';
 import { emptySermon, hasSermonDetails, mergeSermons, validateGeneratedCards, validateSermon, type DraftCard, type SermonDetails } from './cards';
 import { CardsError, draftPage, type PageInput } from './gemini';
+import { hasJournal, journalSummary, mergeJournals, validateJournal, type PageJournal } from './journal';
 import type { RateLimiter } from './rateLimit';
 import { pageReplayKey, type CachedPage, type CachedPageCard, type PageReplayCache } from './replayCache';
 
@@ -25,15 +26,20 @@ import { pageReplayKey, type CachedPage, type CachedPageCard, type PageReplayCac
 //   { type: "thought", page, text }   (the model's thought-summary headline while it reads that page; TKL-1098)
 //   { type: "page", page, extractedText, rejected, cardCount, generationId }
 //   { type: "sermon", page, sermon }   (only when that page names something; TKL-1061)
+//   { type: "journal", page, journal } (only when that page has topics or a fair copy; TKL-1058)
 //   { type: "card", card } per card: sent as the model closes each one (TKL-1228), so some or all
 //     of a page's cards can come before its "page" event; the rest follow it. A page that fails
 //     after some cards went out gets an "error" and its cards are left out of `done`.
 //   { type: "error", page, code, message }            (that page failed; others continue)
-//   { type: "done", cards: [...ordered by page, order], rejected, failedPages, costUsd, sermon }
+//   { type: "done", cards: [...ordered by page, order], rejected, failedPages, costUsd, sermon, journal }
 // `sermon` is { title, preacher, passage, church, serviceDate }, each a string or null:
 // null unless the notes say it (validateSermon drops anything not on the page). The
 // passage is a canonical reference; serviceDate is YYYY-MM-DD. `done.sermon` merges
 // the pages, first value per field in page order.
+// A page's `journal` is { topics: [WCF chapter 1-33], fairCopy: string | null } (journal.ts drops
+// unknown chapters and a fair copy that isn't the notes' own words). `done.journal` is
+// { topics: [{ chapter, title }], keyPoints, references: [{ reference, osis }], fairCopy }: the pages
+// merged, plus the key_point and verse cards of `done.cards` (TKL-1058).
 
 export interface CardsDeps {
   geminiApiKey?: string;
@@ -198,6 +204,7 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
       const all: DraftCard[] = [];
       const failedPages: number[] = [];
       const sermons = new Map<number, SermonDetails>();
+      const journals = new Map<number, PageJournal>();
       let rejected = 0;
       let costUsd = 0;
 
@@ -248,6 +255,7 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
                   rejected: pageRejected.length,
                   cards: cachedCards,
                   sermon: validateSermon(result.rawSermon, result.extractedText),
+                  journal: validateJournal(result.rawJournal, result.extractedText),
                 },
                 costUsd: result.costUsd,
               };
@@ -288,6 +296,9 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
             const sermon = resolved.page.sermon ?? emptySermon();
             sermons.set(page, sermon);
             if (hasSermonDetails(sermon)) send({ type: 'sermon', page, sermon });
+            const journal = resolved.page.journal ?? { topics: [], fairCopy: null };
+            journals.set(page, journal);
+            if (hasJournal(journal)) send({ type: 'journal', page, journal });
             // cards this request already streamed from its own draft aren't sent twice
             const alreadySent = resolved.page.generationId === generationId ? streamed : 0;
             for (const card of cards.slice(alreadySent)) send({ type: 'card', card });
@@ -312,7 +323,8 @@ export const handleCardsRequest = async (request: Request, deps: CardsDeps): Pro
         `[lords-day/cards] model=${model} pages=${pages.length} failed=${failedPages.length} cards=${all.length} rejected=${rejected} costUsd=${costUsd.toFixed(5)}`,
       );
       const sermon = mergeSermons([...sermons.entries()].sort(([a], [b]) => a - b).map(([, s]) => s));
-      send({ type: 'done', cards: all, rejected, failedPages, costUsd, sermon });
+      const journal = journalSummary(all, mergeJournals([...journals.entries()].sort(([a], [b]) => a - b).map(([, j]) => j)));
+      send({ type: 'done', cards: all, rejected, failedPages, costUsd, sermon, journal });
       controller.close();
     },
   });

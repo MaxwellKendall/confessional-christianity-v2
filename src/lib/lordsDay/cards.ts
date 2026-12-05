@@ -1,5 +1,7 @@
 import { BIBLE_BOOKS, citationToOsis, parseOsisBibleReference } from '@/lib/bible';
 
+import { JOURNAL_SCHEMA } from './journalSchema';
+
 // The Lord's Day loop turns sermon notes into exactly three kinds of card
 // (spec: "the Lord's Day loop", D3). Anything else the model returns is
 // rejected here, never passed through to the app.
@@ -69,7 +71,7 @@ export const GENERATION_SCHEMA = {
         required: ['kind'],
       },
     },
-    // TKL-1061. Optional and additive: TKL-1058 extends the same object later.
+    // TKL-1061. Optional and additive.
     sermon: {
       type: 'object',
       description: 'Which sermon these notes are on, only as the notes themselves state it. Omit any field the notes do not say.',
@@ -81,6 +83,8 @@ export const GENERATION_SCHEMA = {
         serviceDate: { type: 'string', description: 'The date written on the notes, as YYYY-MM-DD.' },
       },
     },
+    // TKL-1058: Westminster Confession topics and the fair copy, for the sermon journal.
+    journal: JOURNAL_SCHEMA,
   },
   required: ['extractedText', 'cards'],
 };

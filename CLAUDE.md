@@ -74,7 +74,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 ## Test (from the repo root)
 | Suite | Command | Runtime |
 |---|---|---|
-| web unit | `npm test` (vitest, 613 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
+| web unit | `npm test` (vitest, 663 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
 | DomainKit | `cd ios/DomainKit && swift test` (759 tests: 530 Swift Testing + 229 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation build` (the flag: amplify-swift 2.64.0's smithy-swift build plugin, TKL-965) | 15+ min cold (AWS SDK), ~1 min warm |
@@ -97,7 +97,7 @@ Changing what is sent means updating `PrivacyInfo.xcprivacy`, `/privacy` and the
 ### Lord's Day cards eval (paid, never in `npm test`)
 `POST /api/lords-day/cards` (src/lib/lordsDay/handler.ts has the contract) drafts cards from sermon-note photos with
 Gemini. Each card is sent as the model closes it (TKL-1228: `cardStream.ts` scans the streamed JSON; cards can precede their page's `page` event). The same call also returns `sermon` (title, preacher, passage, church, serviceDate; each null unless the notes say it,
-TKL-1061): a `sermon` stream event per page that names something, merged on `done`; the app fills only the note's empty fields. Server env: `GEMINI_API_KEY`, optional `GEMINI_CARDS_MODEL` (default `gemini-3.8-flash`), optional `GEMINI_CARDS_THINKING` (default `low`, TKL-1227; `default` leaves it to the model), `COGNITO_USER_POOL_ID`,
+TKL-1061): a `sermon` stream event per page that names something, merged on `done`; the app fills only the note's empty fields. It also returns the sermon journal's data (TKL-1058, `src/lib/lordsDay/journal.ts`): `journal` per page (`topics`: Westminster Confession chapters 1-33, `fairCopy`: the notes set in type with `# `/`- `/`> ` lines, dropped unless at least 90% of its words are the notes' own) and `done.journal` (`topics` with chapter titles, `keyPoints` and `references` from the cards, `fairCopy` pages joined by a form-feed line); the eval scores both (`topics` truth on ten cases). Server env: `GEMINI_API_KEY`, optional `GEMINI_CARDS_MODEL` (default `gemini-3.8-flash`), optional `GEMINI_CARDS_THINKING` (default `low`, TKL-1227; `default` leaves it to the model), `COGNITO_USER_POOL_ID`,
 `COGNITO_CLIENT_ID`. Golden set: `evals/lords-day-cards/` (12 real note photos, `truth.json`). Run from the repo root:
 `set -a; source ~/dev/.secrets.env; set +a; npm run eval:cards` (prefix `GEMINI_CARDS_MODEL=<model>` to compare models, `GEMINI_CARDS_THINKING=default` to compare thinking levels,
 `EVAL_CASES=sermon-02` for one case); ~1-2 cents per case (12 photos + 3 typed-note cases). Prints per-case PASS/FAIL, time to the first thought and first card, the `sermon` score for cases with `sermon` truth (the run fails if any field is made up) and a total, and writes
