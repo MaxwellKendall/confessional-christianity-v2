@@ -47,6 +47,7 @@
 		43914DC20D09964448F92182 /* WidgetNextCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80FCDE73B561A725C9FBB5FD /* WidgetNextCardUITests.swift */; };
 		4BF1AA038DAF23E878D34262 /* SiteHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA107B8B544A9F504E2D6E4F /* SiteHeaderView.swift */; };
 		4C9F8EC58B6134846888E049 /* ReaderChapterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78ABC84F127EEF53401B4B8F /* ReaderChapterView.swift */; };
+		55FA92D8042FFE6841C4EE05 /* ProdSignInRoundTripUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF0E9FAFA9E63D2D525D5EEB /* ProdSignInRoundTripUITests.swift */; };
 		56B336546490659E9EDB103C /* WidgetHomeScreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D23AE440A3A16D7E2EB521 /* WidgetHomeScreenUITests.swift */; };
 		58641ED3BB13D794A63BE99F /* ConfessionalChristianityApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D721D4D4D91E53FCEF7C32EB /* ConfessionalChristianityApp.swift */; };
 		5F0AE0B4CA8FD0DDD6ADC7BA /* JournalSermonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF4EBFFAF6B1CC5D8878AFE /* JournalSermonView.swift */; };
@@ -284,6 +285,7 @@
 		C7CC21628E6787C6FD581730 /* HidesFloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HidesFloatingTabBar.swift; sourceTree = "<group>"; };
 		CA5673ACB1419E8AFFF76F5A /* MilestonesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestonesView.swift; sourceTree = "<group>"; };
 		CB84AC98193447820C31550B /* SampleSermonWeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleSermonWeek.swift; sourceTree = "<group>"; };
+		CF0E9FAFA9E63D2D525D5EEB /* ProdSignInRoundTripUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProdSignInRoundTripUITests.swift; sourceTree = "<group>"; };
 		CFC6793E7895E7D3636BA94F /* ConfessionalChristianityWidgetExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ConfessionalChristianityWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D210C306DA02A872ECFE942F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D31C411D717AA4D14DAA4648 /* ConfessionalChristianityUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ConfessionalChristianityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -489,6 +491,7 @@
 				38AF05E7396D366BFF71D559 /* LordsDayStackSwipeUITests.swift */,
 				37B7334E76F3CC812DC7D2EE /* LordsDayVerseCardEditUITests.swift */,
 				85F5AFB7F423DA9F7CABB375 /* LordsDayWeekUITests.swift */,
+				CF0E9FAFA9E63D2D525D5EEB /* ProdSignInRoundTripUITests.swift */,
 				0C17C33627DEA888234185DE /* SettingsSheetDismissUITests.swift */,
 				5DD733ACA6D72F2D1A6C192B /* ShareCardImageUITests.swift */,
 				1092716DFCAAFBFA67FC835E /* SignInSheetUITests.swift */,
@@ -849,6 +852,7 @@
 				35CB0D9648A80934EC311FF2 /* LordsDayStackSwipeUITests.swift in Sources */,
 				F643C2B6AA258C8AC3F390FC /* LordsDayVerseCardEditUITests.swift in Sources */,
 				9790C499EC4C92AB3BF79308 /* LordsDayWeekUITests.swift in Sources */,
+				55FA92D8042FFE6841C4EE05 /* ProdSignInRoundTripUITests.swift in Sources */,
 				0E53E9B12F4999FD850D04BA /* SettingsSheetDismissUITests.swift in Sources */,
 				E44C18B3C8ECF39BF391F1B6 /* ShareCardImageUITests.swift in Sources */,
 				3E6D00B4CA23EBC3805923A5 /* SignInSheetUITests.swift in Sources */,
