@@ -59,8 +59,8 @@ struct CatechismCardsTests {
         let now = Date(timeIntervalSince1970: 1_795_000_000) // midday-ish UTC
         let day: TimeInterval = 86_400
         #expect(catechismPracticeLine(lastPractisedAt: nil, now: now, calendar: cal) == "Not started yet")
-        #expect(catechismPracticeLine(lastPractisedAt: now.addingTimeInterval(-60), now: now, calendar: cal) == "Practised today")
-        #expect(catechismPracticeLine(lastPractisedAt: now.addingTimeInterval(-day), now: now, calendar: cal) == "Last practised yesterday")
-        #expect(catechismPracticeLine(lastPractisedAt: now.addingTimeInterval(-4 * day), now: now, calendar: cal) == "Last practised 4 days ago")
+        #expect(catechismPracticeLine(lastPractisedAt: now.addingTimeInterval(-60), now: now, calendar: cal) == "Practiced today")
+        #expect(catechismPracticeLine(lastPractisedAt: now.addingTimeInterval(-day), now: now, calendar: cal) == "Last practiced yesterday")
+        #expect(catechismPracticeLine(lastPractisedAt: now.addingTimeInterval(-4 * day), now: now, calendar: cal) == "Last practiced 4 days ago")
     }
 }
