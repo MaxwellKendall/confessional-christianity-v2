@@ -167,6 +167,7 @@ struct TodayView: View {
         } message: {
             Text("The child selection couldn’t be saved. Please try again.")
         }
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     // MARK: header

@@ -140,6 +140,7 @@ struct ReviewView: View {
                 editKind = .verse
             }
         }
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     // MARK: The first-Sunday sample's coach lines (TKL-1167)

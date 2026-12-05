@@ -193,6 +193,47 @@ user pool of its own. CDK app in `infra/`, account `397614038040`, profile `aico
   Apple and Google can't be finished headless (no Apple ID or Google account on the simulator). A cold iOS
   build compiles the AWS SDK and takes well over 10 minutes.
 
+## Hot reload (checking a UI change without rebuilding)
+A SwiftUI edit is checked in about a second, on the screen the app is already on, instead of a rebuild. Use it for
+every UI iteration; rebuild only for the edits listed below and for the final check before landing (TKL-1269).
+
+```
+cd <this worktree>
+node ~/dev/factory/bin/hotreload.js start -- -StartTab lordsDay -SkipNotificationOffer YES   # one build, launches on "CC HotReload iPhone 17 Pro"
+# edit a view, then:
+node ~/dev/factory/bin/hotreload.js wait ios/App/Sources/LordsDay/LordsDayLandingView.swift   # exit 0 reloaded, 1 did not compile, 2 nothing happened
+node ~/dev/factory/bin/hotreload.js shot build/screens/x.png   # screenshot the running app
+node ~/dev/factory/bin/hotreload.js status    # what is running, and the last events
+node ~/dev/factory/bin/hotreload.js stop
+```
+- Launch arguments (the DEBUG fixtures in Setup: `-StartTab`, `-LordsDayReviewFixture`, `-SeedChildren`, …) go after
+  `--`; always pass `-SkipNotificationOffer YES`. A fixture is set up at launch, so an edit to the fixture itself is a
+  rebuild (`start` again), not a reload; edits to the screen it shows reload with the fixture's state intact.
+- Its own simulator, "CC HotReload iPhone 17 Pro" (iOS 26.5), so a session never collides with the UI tests on
+  "CC iPhone 17 Pro". Its own DerivedData too: the first `start` compiles the AWS SDK cold (15+ min); later ones are
+  incremental. The config is `~/dev/factory/factory.config.json` → `hotReload.repos["~/dev/confessional-christianity-v2"]`.
+- `start` writes `ios/App/Sources/HotReloadWarmup.swift` (gitignored; the engine drops the first save of a run, which
+  is spent on it). Only the worktree that launched the app is watched.
+
+**A view redraws only if its body reads the reload count.** A screen ends its body with `.hotReload()`
+(`ios/App/Sources/HotReload.swift`, a copy of `~/dev/factory/templates/hotreload/app/`; nothing in release):
+`RootView`, `TodayView`, `CatechismTabView`, `LordsDayTabView`, `LordsDayLandingView`, `LordsDayReelView` and
+`ReviewView` have it (`scripts/ios/hot-reload.test.mjs` checks). Add it to a screen you are iterating on if it is
+missing: without it the code reloads but the old view keeps drawing.
+
+**What reloads, and what does not.** If you changed what code *does* and it runs again, it reloads; if you changed
+what something *is*, rebuild.
+- *Instantly*: layout, spacing, colours, fonts, copy, show/hide logic, anything in a `body`.
+- *Next time it runs*: method bodies, computed properties, formatting, sorting, tap handlers.
+- *On revisit*: `init`, `onAppear`/`.task` and setup code, closures stored during setup, `lazy` values.
+- *Rebuild*: a stored property, an enum case, a function signature, generics, launch-time code (fixtures included),
+  assets and fonts, `project.yml`, DomainKit's `Package.swift`, macros, and the verification that goes in the handoff
+  (the Verify checks' iOS build). `wait` warns on a size change: the reload landed but the state is stale, so rebuild.
+
+The engine (InjectionLite, pinned in the factory) is never linked into the app: `start` inserts it at launch with
+`DYLD_INSERT_LIBRARIES`, simulator only, so `project.yml` has no dependency on it and no TestFlight or App Store build
+can carry it.
+
 ## Gotchas
 - The cut prayer list's people table must not come back (TKL-869): `npm run check:removed-refs` (`scripts/checks/removed-refs.mjs`,
   also run by `npm test`) lists every tracked reference to it except the allowed files (the check itself, plus the old migration pair

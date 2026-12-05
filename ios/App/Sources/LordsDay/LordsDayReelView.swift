@@ -182,6 +182,7 @@ struct LordsDayReelView: View {
         } message: {
             Text("Please try again.")
         }
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     private func requestDeletion(_ sermon: ReelSermon, lastCard: Bool = false) {

@@ -119,6 +119,7 @@ struct CatechismTabView: View {
             }
         }
         #endif
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     /// The child card in view (the last child's while the Add card shows):

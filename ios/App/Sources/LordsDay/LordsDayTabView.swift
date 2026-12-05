@@ -197,6 +197,7 @@ struct LordsDayTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refresh()
         }
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     private var isSunday: Bool { calendar.component(.weekday, from: now) == 1 }

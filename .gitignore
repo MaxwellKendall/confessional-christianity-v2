@@ -62,3 +62,6 @@ ios/**/.swiftpm/
 # infra (CDK)
 /infra/node_modules
 /infra/cdk.out
+
+# Written and rewritten by ~/dev/factory/bin/hotreload.js on every start (TKL-1269): scaffolding, not source.
+ios/App/Sources/HotReloadWarmup.swift

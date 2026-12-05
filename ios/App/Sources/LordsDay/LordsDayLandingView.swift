@@ -91,6 +91,7 @@ struct LordsDayLandingView: View {
         .defaultScrollAnchor(startsAtBottom ? .bottom : .top)
         .background(Color.ccPaper)
         .accessibilityIdentifier("lordsDay.landing")
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     // MARK: header

@@ -143,6 +143,7 @@ struct RootView: View {
                 showsSignIn = false
             }
         }
+        .hotReload()   // hot reload: redraws when the engine swaps in new code (TKL-1269)
     }
 
     /// Every widget opens the app at the place it shows (TKL-1158). Both tabs hear
