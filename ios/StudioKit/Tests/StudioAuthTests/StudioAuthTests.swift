@@ -161,7 +161,7 @@ final class SimulatedAmplifyClient: AmplifyAuthClient, @unchecked Sendable {
     }
 
     func signInCustom(username: String) async throws -> AuthSignInResult { fatalError("email-code tests only") }
-    func signInWithWebUI(provider: AuthProvider) async throws -> AuthSignInResult { fatalError("email-code tests only") }
+    func signInWithWebUI(provider: AuthProvider, options: AuthWebUISignInRequest.Options) async throws -> AuthSignInResult { fatalError("email-code tests only") }
     func accessToken() async throws -> String? { signedInToken }
 }
 

@@ -16,7 +16,7 @@ protocol AmplifyAuthClient: Sendable {
     /// TKL-963: CUSTOM_AUTH without SRP, answered by `confirmSignIn` (native Apple).
     func signInCustom(username: String) async throws -> AuthSignInResult
     /// TKL-963: the hosted sign-in page, straight to one provider.
-    func signInWithWebUI(provider: AuthProvider) async throws -> AuthSignInResult
+    func signInWithWebUI(provider: AuthProvider, options: AuthWebUISignInRequest.Options) async throws -> AuthSignInResult
     func accessToken() async throws -> String?
 }
 
@@ -65,9 +65,9 @@ private struct LiveAmplifyAuthClient: AmplifyAuthClient {
             options: .init(pluginOptions: AWSAuthSignInOptions(authFlowType: .customWithoutSRP)))
     }
 
-    func signInWithWebUI(provider: AuthProvider) async throws -> AuthSignInResult {
+    func signInWithWebUI(provider: AuthProvider, options: AuthWebUISignInRequest.Options) async throws -> AuthSignInResult {
         #if os(iOS) || os(macOS) || os(visionOS)
-        try await Amplify.Auth.signInWithWebUI(for: provider)
+        try await Amplify.Auth.signInWithWebUI(for: provider, options: options)
         #else
         throw StudioAuthError.unsupported("The hosted sign-in page")
         #endif
@@ -218,9 +218,16 @@ public final class AmplifyBackend: AuthBackend, StudioSession, @unchecked Sendab
         guard done.isSignedIn else { throw AuthError.unknown("Unexpected step \(done.nextStep)", nil) }
     }
 
+    /// TKL-1258: Google signs in in a private browser session. After a hosted sign-in that shares Safari's cookies,
+    /// Amplify's sign-out opens the hosted logout page (worded by iOS as "…wants to use … to sign in"), and a page that
+    /// can't finish leaves the user signed in (TKL-1252). A private sign-in leaves no shared cookie, so sign-out only
+    /// revokes the tokens and never opens a browser; iOS also skips its consent alert on sign-in. The cost: Safari
+    /// doesn't remember the Google account between sign-ins.
+    static let googleSignInOptions = AuthWebUISignInRequest.Options.preferPrivateSession()
+
     public func signInWithGoogle() async throws {
         pendingEmail = nil
-        let result = try await client.signInWithWebUI(provider: .google)
+        let result = try await client.signInWithWebUI(provider: .google, options: Self.googleSignInOptions)
         guard result.isSignedIn else { throw AuthError.unknown("Unexpected step \(result.nextStep)", nil) }
     }
 

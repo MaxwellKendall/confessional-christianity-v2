@@ -30,8 +30,9 @@ final class ProviderAmplifyClient: AmplifyAuthClient, @unchecked Sendable {
         return AuthSignInResult(nextStep: .done)
     }
 
-    func signInWithWebUI(provider: AuthProvider) async throws -> AuthSignInResult {
-        events.append("webUI:\(provider)")
+    func signInWithWebUI(provider: AuthProvider, options: AuthWebUISignInRequest.Options) async throws -> AuthSignInResult {
+        let privateSession = (options.pluginOptions as? AWSAuthWebUISignInOptions)?.preferPrivateSession ?? false
+        events.append("webUI:\(provider)\(privateSession ? ":private" : "")")
         let result = try webUIResult.get()
         if result.isSignedIn { token = FakeBackend.jwt(["products": [String: String]()]) }
         return result
@@ -139,7 +140,20 @@ final class GoogleBackendTests: XCTestCase {
         let client = ProviderAmplifyClient()
         let backend = AmplifyBackend(client: client, endpoints: endpoints, http: FakeHTTP())
         try await backend.signInWithGoogle()
-        XCTAssertEqual(client.events, ["webUI:google"])
+        XCTAssertEqual(client.events, ["webUI:google:private"])
+    }
+
+    /// TKL-1258: a hosted sign-in that shares Safari's cookies makes Amplify's sign-out open the hosted logout page,
+    /// which iOS words as a sign-in ("…wants to use … to sign in"), and a page that can't finish leaves the user signed
+    /// in (TKL-1252). A private sign-in leaves no shared cookie, so the sign-out goes straight to revoking the tokens.
+    func testGoogleSignsInPrivatelySoSignOutOpensNoBrowser() async throws {
+        let client = ProviderAmplifyClient()
+        let backend = AmplifyBackend(client: client, endpoints: endpoints, http: FakeHTTP())
+        try await backend.signInWithGoogle()
+        try await backend.signOut()
+        XCTAssertEqual(client.events, ["webUI:google:private", "signOut"])
+        let options = AmplifyBackend.googleSignInOptions
+        XCTAssertEqual((options.pluginOptions as? AWSAuthWebUISignInOptions)?.preferPrivateSession, true)
     }
 
     func testCancelledHostedPageIsAnError() async {

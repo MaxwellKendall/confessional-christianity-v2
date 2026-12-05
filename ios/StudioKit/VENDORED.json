@@ -1,11 +1,11 @@
 {
   "note": "Vendored copy. Do not edit: change it in studio-platform, then run `node scripts/ios/studiokit-vendor.mjs`.",
   "source": "MaxwellKendall/studio-platform swift",
-  "commit": "6cab5708671e",
+  "commit": "7d91c54019e1",
   "files": {
     "Package.resolved": "6cc23d0767423d97d64e43cb7ae9714784bfba3d6fdb24d07293b6f1a568df04",
     "Package.swift": "e5bfac15eb3d5c5540f12ef9f5d7bf29a06fbd0c44983ff0a3af672660a45007",
-    "Sources/StudioAuth/AmplifyBackend.swift": "2b759a3e9a582aedf55628916de0d088d63c4cb575fb22c2df0126eae925b942",
+    "Sources/StudioAuth/AmplifyBackend.swift": "d6ceda674dd279592fb9e24902e9a45875100f74a637d47f338d291360af6562",
     "Sources/StudioAuth/Providers.swift": "87ccc8c4f36ccc99595648b2782a0484e647be7b99644fa0fb397aee91d28a05",
     "Sources/StudioAuth/StudioAuth.swift": "cb19c48bb30ca64d2d414152a0118ea86ffd5b240df8a0caf5728d78599496ab",
     "Sources/StudioAuth/StudioSignInViews.swift": "524ee70c11bedada0cf12aeecc3f7dc94114cf1463fc9c1697bf9a69b2a10dca",
@@ -14,9 +14,9 @@
     "Sources/StudioCore/Claims.swift": "86b6be48e2e46ac6f52a8f49224f25da438769edb43e746562fa8e5900b71ef9",
     "Sources/StudioCore/StudioEmail.swift": "88628f25198e00eb1eb6b0cb0746625c0398e48d05e029de9f4555db52bdedf2",
     "Tests/StudioAuthTests/CanonicalEmailTests.swift": "d314ef51e84891140229bbf1f1db354d4eb4ef4bbde5e03740030c11a94dac5e",
-    "Tests/StudioAuthTests/ProviderTests.swift": "f84ddf823e6873f81b83db66ee5834da9a8cf7fa9aeea8e7f8dd4cdfe1519a31",
+    "Tests/StudioAuthTests/ProviderTests.swift": "8e3f9364934e65c1aa2a367561eecf5146c71e58f3caf73ac38e28d9eff5af7b",
     "Tests/StudioAuthTests/SignOutTests.swift": "d43dad9bdaa3c2dc053440c60230ebaa1fd7e825ecee4c6d2def9067bf1f0098",
-    "Tests/StudioAuthTests/StudioAuthTests.swift": "4176e41dcaac57c904c33cc9660ea2ab935b5cc15673aa288c99429dfd0fab75",
+    "Tests/StudioAuthTests/StudioAuthTests.swift": "60cecbf63d62845378a1d7ffde642bf0edb61ef09ff8681c7451e7f2444a2dd0",
     "Tests/StudioBillingTests/StudioBillingTests.swift": "cd4a06f06617a1c7eeeec78f543ab687be8fbb8b568f26c35c3a58f83ba7a5a5"
   }
 }

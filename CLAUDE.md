@@ -177,7 +177,7 @@ user pool of its own. CDK app in `infra/`, account `397614038040`, profile `aico
   `node scripts/ios/studiokit-vendor.mjs [~/dev/studio-platform]`). amplify-swift `exactVersion: 2.64.0` (StudioKit's pin).
   `AuthService` drives `AmplifyBackend`: email code (sign-up first, 6-digit; existing accounts 8-digit), native Sign in
   with Apple (custom auth through the studio's appleStart, which keeps Apple's refresh token so deletion can revoke it),
-  Google on the hosted page (`confessional://auth`), and Settings → Delete Account (the studio deletion endpoint, then
+  Google on the hosted page (`confessional://auth`; a private browser session, so signing out opens no browser sheet, TKL-1258), and Settings → Delete Account (the studio deletion endpoint, then
   local sign-out and clear). Debug bundles `amplify_outputs.dev.json` + `studio_auth.dev.json` (`Studio-dev`), Release the
   `.prod` pair (`Studio-prod`); `cd infra && AWS_PROFILE=aicoach-dev npm run outputs <dev|prod>` writes both. Without a
   valid amplify file the app is a guest, Settings has no Account section, and `device-install` refuses. Deletion screenshots
