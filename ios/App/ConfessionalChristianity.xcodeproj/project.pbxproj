@@ -123,6 +123,7 @@
 		E15ECBB619AFFD3387E52CC5 /* LordsDayOfflineCaptureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8969ED62159946CE7C763B9 /* LordsDayOfflineCaptureUITests.swift */; };
 		E44C18B3C8ECF39BF391F1B6 /* ShareCardImageUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD733ACA6D72F2D1A6C192B /* ShareCardImageUITests.swift */; };
 		E7543DC35B02A71F5F4D81BE /* QuestionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D892E4739FA3AAD34062EB53 /* QuestionCardView.swift */; };
+		E7820741C595237060A99BD4 /* HotReload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3181A6780D5409A53A22444B /* HotReload.swift */; };
 		E8964C2CFE0D60D51CB36BB9 /* DomainKit in Frameworks */ = {isa = PBXBuildFile; productRef = 98614B02AD068537C9D58C51 /* DomainKit */; };
 		EAE6D28E8E78ABD6960BB41A /* ChildRenameUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF4DB8C1F43AFD1FBDB506C /* ChildRenameUITests.swift */; };
 		EF6180A42307C70469D1AAF6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE787EFA6523867E8B169F3C /* RootView.swift */; };
@@ -202,6 +203,7 @@
 		27B28A4B82984488C910ACA1 /* AppleReauthorizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleReauthorizer.swift; sourceTree = "<group>"; };
 		29807F2740EA92007137BF45 /* AccountDeletionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionSheet.swift; sourceTree = "<group>"; };
 		2CA73F64DC39A88E251E81D2 /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
+		3181A6780D5409A53A22444B /* HotReload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotReload.swift; sourceTree = "<group>"; };
 		31CFABDCC52DF004119909C4 /* SelectChildIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectChildIntent.swift; sourceTree = "<group>"; };
 		323DE6E62344832D8ECF9AD4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		32915AE286582745AF6691CB /* AlgoliaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlgoliaClient.swift; sourceTree = "<group>"; };
@@ -408,6 +410,7 @@
 				FFB9FC7991ABDA560217F657 /* ConfessionalChristianity.entitlements */,
 				D721D4D4D91E53FCEF7C32EB /* ConfessionalChristianityApp.swift */,
 				0622E7353216946347CF3DD1 /* DesignSystem.swift */,
+				3181A6780D5409A53A22444B /* HotReload.swift */,
 				D210C306DA02A872ECFE942F /* Info.plist */,
 				DED886F4D74FDA0C6440E667 /* LaunchOpening.swift */,
 				7E69BB26BAE59E9A1DD9E9FB /* PrivacyInfo.xcprivacy */,
@@ -893,6 +896,7 @@
 				DE6921043A9DF51BC51CDB04 /* FlowLayout.swift in Sources */,
 				1EC4ED6F3917ED6EFB7361DD /* GuestDataMergeView.swift in Sources */,
 				CCA59BAED520814729154AF4 /* HidesFloatingTabBar.swift in Sources */,
+				E7820741C595237060A99BD4 /* HotReload.swift in Sources */,
 				5F0AE0B4CA8FD0DDD6ADC7BA /* JournalSermonView.swift in Sources */,
 				7E731B6ED4D8DE981A37AEBE /* JournalView.swift in Sources */,
 				1759D64CAD6C6F870DE4716A /* JumpToQuestionView.swift in Sources */,
