@@ -498,6 +498,13 @@ struct ReviewView: View {
                 } else {
                     note("Drafting cards needs an account. Your notes are saved.", actionTitle: nil) {}
                 }
+            } else if !review.isDrafting, review.retryWhenOnline, !review.unhandledUnreadPages.isEmpty {
+                // Stopped only because the phone is offline (TKL-1242): not an error, and it
+                // retries by itself once the network is back.
+                Text("Your notes are saved. They'll be read when you're back online.")
+                    .font(.ccUI(13.5)).foregroundStyle(.ccInk3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("review.waitingForNetwork")
             } else if let message = failureMessage {
                 note(
                     message,

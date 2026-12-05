@@ -388,10 +388,10 @@ import XCTest
 
     func testLandingStates() {
         func state(sunday: Bool = false, thisWeek: Bool = false, kept: Bool = false, reading: Bool = false,
-                   failed: Bool = false, review: Bool = false, empty: Bool = false) -> LordsDayLanding.Kind {
+                   failed: Bool = false, review: Bool = false, empty: Bool = false, waiting: Bool = false) -> LordsDayLanding.Kind {
             LordsDayLanding.kind(isSunday: sunday, hasThisWeeksSermon: thisWeek, hasAnyKeptSermon: kept,
                                  isReadingNotes: reading, readFailed: failed, hasPendingReview: review,
-                                 pendingReviewIsEmpty: empty)
+                                 pendingReviewIsEmpty: empty, waitingForNetwork: waiting)
         }
         XCTAssertEqual(state(), .firstSunday)
         XCTAssertEqual(state(kept: true), .noSermon)
@@ -403,6 +403,14 @@ import XCTest
         XCTAssertEqual(state(review: true), .reviewPending)
         XCTAssertEqual(state(kept: true, reading: true), .readingNotes)
         XCTAssertEqual(state(kept: true, reading: true, failed: true), .readFailed)
+        // TKL-1242: notes that stopped only because the phone is offline are waiting, not failed.
+        XCTAssertEqual(state(kept: true, failed: true, review: true, waiting: true), .waitingForNetwork)
+        XCTAssertEqual(state(failed: true, review: true, waiting: true), .waitingForNetwork)
+        XCTAssertEqual(state(thisWeek: true, kept: true, failed: true, review: true, waiting: true), .waitingForNetwork)
+        // A real failure online still shows the error card.
+        XCTAssertEqual(state(kept: true, failed: true, review: true, waiting: false), .readFailed)
+        // Once the retry is running, it is reading again.
+        XCTAssertEqual(state(kept: true, reading: true, review: true, waiting: false), .readingNotes)
         // A draft waiting takes the stack's place even when the week already has kept cards.
         XCTAssertEqual(state(thisWeek: true, kept: true, review: true), .reviewPending)
         // TKL-1103: a second capture that drafted nothing doesn't hide the sermon just kept.

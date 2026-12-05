@@ -221,7 +221,8 @@ struct LordsDayTabView: View {
         let kind = LordsDayLanding.kind(isSunday: isSunday, hasThisWeeksSermon: thisWeek != nil,
                                         hasAnyKeptSermon: !realReel.sermons.isEmpty, isReadingNotes: reading,
                                         readFailed: failed, hasPendingReview: real != nil || status.reviewableReal,
-                                        pendingReviewIsEmpty: real?.review.hasNothingToKeep ?? false)
+                                        pendingReviewIsEmpty: real?.review.hasNothingToKeep ?? false,
+                                        waitingForNetwork: real?.review.retryWhenOnline ?? false)
         let emptyReviewWaiting = LordsDayLanding.showsEmptyReviewNote(
             kind: kind, hasPendingReview: real != nil, pendingReviewIsEmpty: real?.review.hasNothingToKeep ?? false)
         // Once a real sermon is here (kept on another phone and synced), the sample steps aside.

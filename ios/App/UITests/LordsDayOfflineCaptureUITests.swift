@@ -46,6 +46,13 @@ final class LordsDayOfflineCaptureUITests: XCTestCase {
             || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'read when you'")).firstMatch.waitForExistence(timeout: 5),
             "the landing page doesn't say it's offline")
         XCTAssertFalse(app.buttons["lordsDay.review"].exists, "cards were drafted while offline")
+        // TKL-1242: waiting for the network is not a failure, so no red error card says so.
+        XCTAssertTrue(app.descendants(matching: .any)["lordsDay.waitingForNetwork"].waitForExistence(timeout: 10),
+                      "the landing doesn't show the notes as saved and waiting")
+        let couldntRead = NSPredicate(format: "label CONTAINS[c] %@", "Couldn't read")
+        XCTAssertEqual(app.descendants(matching: .any).matching(couldntRead).count, 0,
+                       "an error card says the notes couldn't be read while they only wait for the network")
+        XCTAssertFalse(app.buttons["lordsDay.retry"].exists, "Try again shows while the notes wait for the network")
         shot(app, "1-offline-after-capture.png")
 
         // Kill it, then come back online.

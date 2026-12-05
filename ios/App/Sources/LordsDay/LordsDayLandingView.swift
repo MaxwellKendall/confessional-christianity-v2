@@ -156,6 +156,9 @@ struct LordsDayLandingView: View {
         case .readFailed:
             readFailed
             journal
+        case .waitingForNetwork:
+            waitingForNetwork
+            journal
         }
     }
 
@@ -415,6 +418,29 @@ struct LordsDayLandingView: View {
             }
             .panel()
             .padding(.top, 12)
+        }
+    }
+
+    /// Notes saved while offline (TKL-1242): nothing failed, so no red card and no Try again.
+    /// They are read by themselves once the phone is back online.
+    private var waitingForNetwork: some View {
+        let draft = draft ?? LandingDraft(dateCaps: "", pageCount: 1, pagesRead: 0, progress: 0, arrived: [], cardCount: 0)
+        return section {
+            sectionHeader("YOUR NOTES", trailing: "Saved")
+            VStack(alignment: .leading, spacing: 0) {
+                PageThumbs(count: draft.pageCount, done: draft.pagesRead)
+                if let title = draft.title { Text(title).font(.ccDisplay(20, semibold: true)).foregroundStyle(.ccInk) }
+                if let meta = draft.meta { Text(meta).font(.system(size: 13)).foregroundStyle(.ccInk3).padding(.top, 8) }
+                Text(draft.pagesRead > 0
+                     ? "What's read is safe. The rest will be read when you're back online."
+                     : "Saved on this phone. They'll be read when you're back online.")
+                    .font(.system(size: 13)).foregroundStyle(.ccInk3).padding(.top, 12)
+            }
+            .panel()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onOpenReview)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("lordsDay.waitingForNetwork")
         }
     }
 
@@ -791,12 +817,13 @@ struct LordsDayLandingFixture: View {
         case "none": .noSermon
         case "first": .firstSunday
         case "error": .readFailed
+        case "waiting": .waitingForNetwork
         default: .week
         }
         let kind = computedKind ?? sceneKind
         NavigationStack(path: $path) {
             LordsDayLandingView(
-                reel: reel, kind: kind, today: today, isSunday: isSunday, offline: scene == "offline",
+                reel: reel, kind: kind, today: today, isSunday: isSunday, offline: scene == "offline" || scene == "waiting",
                 memory: Self.memory(reel, page: defaults.object(forKey: "LordsDayStackPage") == nil ? 4 : defaults.integer(forKey: "LordsDayStackPage")),
                 startSermon: defaults.object(forKey: "LordsDayStackSermon") == nil ? nil : defaults.integer(forKey: "LordsDayStackSermon"),
                 draft: Self.draft(scene), emptyReviewWaiting: emptyReviewWaiting, onOpenReel: { opening = $0 },
@@ -854,6 +881,9 @@ struct LordsDayLandingFixture: View {
         case "error":
             return LandingDraft(title: "To the Church at Smyrna", passage: "Revelation 2:8–11", preacher: "Rev. [Preacher]",
                                 dateCaps: caps, pageCount: 2, pagesRead: 1, progress: 1, arrived: [], cardCount: 4, failedPage: 1)
+        case "waiting":
+            return LandingDraft(title: nil, passage: nil, preacher: nil, dateCaps: caps,
+                                pageCount: 1, pagesRead: 0, progress: 0, arrived: [], cardCount: 0)
         default: return nil
         }
     }

@@ -463,11 +463,15 @@ public enum LordsDayLanding {
         case firstSunday
         /// Reading a page failed.
         case readFailed
+        /// The notes are saved and stopped only because the phone is offline; they are read by
+        /// themselves once it's back (TKL-1242). Not an error: no red card, no Try again.
+        case waitingForNetwork
     }
 
     public static func kind(isSunday: Bool, hasThisWeeksSermon: Bool, hasAnyKeptSermon: Bool, isReadingNotes: Bool,
-                            readFailed: Bool, hasPendingReview: Bool, pendingReviewIsEmpty: Bool = false) -> Kind {
-        if readFailed { return .readFailed }
+                            readFailed: Bool, hasPendingReview: Bool, pendingReviewIsEmpty: Bool = false,
+                            waitingForNetwork: Bool = false) -> Kind {
+        if readFailed { return waitingForNetwork ? .waitingForNetwork : .readFailed }
         if isReadingNotes { return .readingNotes }
         // A review with nothing to keep doesn't hide the week's kept sermon (TKL-1103).
         if hasPendingReview && !(pendingReviewIsEmpty && hasThisWeeksSermon) { return .reviewPending }
