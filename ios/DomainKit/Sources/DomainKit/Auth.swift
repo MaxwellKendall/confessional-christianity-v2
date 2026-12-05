@@ -437,8 +437,14 @@ public protocol KeyValueStore: AnyObject, Sendable {
 
 /// TKL-965 / TKL-1245: Apple sends a person's name only on their first authorization. It is kept here until the
 /// account's `name` attribute is saved, and saving is tried again on the next launch if it failed.
+///
+/// TKL-1257 [verify] finding 2: the name is bound to the account that supplied it (its user id) and written only
+/// while that account is the signed-in one, so a relaunch into another account on the same iPhone never writes one
+/// person's name to another's profile. A name kept by an earlier build has no account; its owner is unknown, so it
+/// is dropped unwritten.
 public struct PendingAppleName: Sendable {
     public static let key = "AuthPendingAppleName"
+    public static let accountKey = "AuthPendingAppleNameAccount"
     private let store: KeyValueStore
 
     public init(store: KeyValueStore) { self.store = store }
@@ -451,28 +457,42 @@ public struct PendingAppleName: Sendable {
     }
 
     public var value: String? { store.string(forKey: Self.key) }
+    /// The user id of the account the kept name belongs to.
+    public var account: String? { store.string(forKey: Self.accountKey) }
 
-    /// Keeps a name from Apple; a later authorization without one leaves the kept name alone.
-    public func keep(_ name: String?) {
-        guard let name, !name.isEmpty else { return }
+    /// Keeps a name from Apple for `account`; a later authorization without one leaves the kept name alone.
+    public func keep(_ name: String?, account: String?) {
+        guard let name, !name.isEmpty, let account, !account.isEmpty else { return }
         store.set(name, forKey: Self.key)
+        store.set(account, forKey: Self.accountKey)
     }
 
-    public func saved() { store.set(nil, forKey: Self.key) }
+    public func saved() {
+        store.set(nil, forKey: Self.key)
+        store.set(nil, forKey: Self.accountKey)
+    }
 
-    /// Writes the kept name with `write` (the account's `name` attribute); clears it once written. A failed write
-    /// keeps it for the next launch: the account works without it, so nothing waits on this (TKL-1257).
-    /// Returns false when a kept name wasn't written.
+    /// Writes the kept name with `write` (the signed-in account's `name` attribute) when `currentAccount` (the
+    /// signed-in user id, read locally) is the account it was kept for; clears it once written. A failed write, or
+    /// another account (or none) signed in, keeps it: the account works without it, so nothing waits on this
+    /// (TKL-1257). Returns false when a kept name wasn't written.
     @discardableResult
-    public func save(with write: @Sendable (String) async throws -> Void) async -> Bool {
+    public func save(
+        currentAccount: @Sendable () async -> String?, with write: @Sendable (String) async throws -> Void
+    ) async -> Bool {
         guard let name = value else { return true }
+        guard let owner = account else {
+            saved()
+            return true
+        }
+        guard await currentAccount() == owner else { return false }
         do {
             try await write(name)
         } catch {
             return false
         }
         // A newer name kept while the write was in flight stays for the next save.
-        if value == name { saved() }
+        if value == name, account == owner { saved() }
         return true
     }
 }
@@ -641,25 +661,51 @@ public enum FreshSignIn {
     }
 }
 
+/// The session Amplify holds after a sign-in, read locally from the Keychain (`getCurrentUser`, no network).
+public struct SignedInAccount: Equatable, Sendable {
+    public let id: String
+    public let username: String
+    public init(id: String, username: String) {
+        self.id = id
+        self.username = username
+    }
+}
+
 /// Sign in with Apple after Apple's sheet closes (TKL-1257): the studio's appleStart exchange
 /// (through `FreshSignIn`, so a sign-out only when a session is held), then `confirm` (the UI
 /// leaves its loading state), and only then the name write, in a task the caller doesn't wait on.
-/// Apple sends the name on the first authorization only, so it is kept (TKL-1245) until written;
-/// a failed write leaves it for the next launch. `confirm` runs on the caller's actor.
+///
+/// The confirmation makes no request of its own ([verify] finding 1): the user id comes from the
+/// local session (`currentAccount`), and the account's address is the studio's reserved address
+/// for Apple's subject (studio-platform `provision.mjs` creates every Apple account under it), so
+/// no `fetchUserAttributes` (Cognito GetUser) runs before the UI confirms. Without a subject the
+/// pool username stands in when it is an address. No local session → `confirm(nil)`.
+///
+/// Apple sends the name on the first authorization only, so it is kept (TKL-1245) for the account
+/// just signed in to, until written to that account; a failed write leaves it for the next launch.
+/// `confirm` runs on the caller's actor.
 public enum AppleSignIn {
     @discardableResult
     public static func run<Backend: FreshSignInBackend>(
         _ proof: Backend.AppleProof,
         on backend: Backend,
         isolation: isolated (any Actor)? = #isolation,
+        appleSubject: String?,
         name: String?,
         names: PendingAppleName,
-        confirm: () async -> Void,
+        currentAccount: @escaping @Sendable () async -> SignedInAccount?,
+        confirm: (AuthUser?) async -> Void,
         writeName: @escaping @Sendable (String) async throws -> Void
     ) async throws -> Task<Void, Never> {
         try await FreshSignIn.start(.apple(proof), on: backend)
-        names.keep(name)
-        await confirm()
-        return Task { await names.save(with: writeName) }
+        guard let account = await currentAccount() else {
+            await confirm(nil)
+            return Task {}
+        }
+        let email = appleSubject.map(AppleAccountEmail.reservedAddress(appleSubject:))
+            ?? (account.username.contains("@") ? account.username : nil)
+        names.keep(name, account: account.id)
+        await confirm(AuthUser(id: account.id, email: email))
+        return Task { await names.save(currentAccount: { await currentAccount()?.id }, with: writeName) }
     }
 }

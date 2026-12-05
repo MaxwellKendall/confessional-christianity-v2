@@ -204,17 +204,69 @@ import Testing
     @Test func keptUntilSavedThenCleared() {
         let store = Memory()
         let pending = PendingAppleName(store: store)
-        pending.keep("Anna Bunyan")
+        pending.keep("Anna Bunyan", account: "user-a")
         #expect(pending.value == "Anna Bunyan")
+        #expect(pending.account == "user-a")
         pending.saved()
         #expect(pending.value == nil)
+        #expect(pending.account == nil)
     }
 
     @Test func aLaterSignInWithoutANameDoesntDropTheKeptOne() {
         let store = Memory()
         let pending = PendingAppleName(store: store)
-        pending.keep("Anna Bunyan")
-        pending.keep(nil)
+        pending.keep("Anna Bunyan", account: "user-a")
+        pending.keep(nil, account: "user-a")
         #expect(PendingAppleName(store: store).value == "Anna Bunyan")
+    }
+
+    /// TKL-1257 [verify] finding 2: a name is kept for the account that supplied it.
+    @Test func aNameWithoutAnAccountIsNotKept() {
+        let pending = PendingAppleName(store: Memory())
+        pending.keep("Anna Bunyan", account: nil)
+        pending.keep("Anna Bunyan", account: "")
+        #expect(pending.value == nil)
+    }
+
+    /// A's write failed (or the app quit before it); B signs in on the same phone and relaunches. Restore never
+    /// writes A's name to B's profile, and keeps it for A.
+    @Test func anotherAccountNeverReceivesTheName() async {
+        let store = Memory()
+        let pending = PendingAppleName(store: store)
+        pending.keep("Anna Bunyan", account: "user-a")
+        let writes = Writes()
+        let wrote = await PendingAppleName(store: store).save(currentAccount: { "user-b" }) { await writes.add($0) }
+        #expect(!wrote)
+        #expect(await writes.all.isEmpty)
+        #expect(PendingAppleName(store: store).value == "Anna Bunyan")
+        // A signs back in: the name is written to A and cleared.
+        #expect(await PendingAppleName(store: store).save(currentAccount: { "user-a" }) { await writes.add($0) })
+        #expect(await writes.all == ["Anna Bunyan"])
+        #expect(PendingAppleName(store: store).value == nil)
+    }
+
+    /// Signed out (no account): nothing is written, the name stays.
+    @Test func signedOutWritesNothing() async {
+        let store = Memory()
+        PendingAppleName(store: store).keep("Anna Bunyan", account: "user-a")
+        let writes = Writes()
+        #expect(!(await PendingAppleName(store: store).save(currentAccount: { nil }) { await writes.add($0) }))
+        #expect(await writes.all.isEmpty)
+        #expect(PendingAppleName(store: store).value == "Anna Bunyan")
+    }
+
+    /// A name kept by an earlier build has no account; its owner is unknown, so it is dropped, never written.
+    @Test func anUnboundNameFromAnEarlierBuildIsDropped() async {
+        let store = Memory()
+        store.set("Anna Bunyan", forKey: PendingAppleName.key)
+        let writes = Writes()
+        #expect(await PendingAppleName(store: store).save(currentAccount: { "user-b" }) { await writes.add($0) })
+        #expect(await writes.all.isEmpty)
+        #expect(PendingAppleName(store: store).value == nil)
+    }
+
+    actor Writes {
+        var all: [String] = []
+        func add(_ name: String) { all.append(name) }
     }
 }

@@ -243,18 +243,31 @@ final class AuthService {
         }
         #endif
         guard let backend else { return }
+        let started = ContinuousClock.now
         do {
             // TKL-1257: appleStart is the one network call before the sign-in is confirmed. A session from an
             // earlier sign-in is signed out first, as in `sendCode` (TKL-1252, TKL-1255), but only when there is
-            // one. Apple's name (first authorization only, TKL-1245) is kept, then written after the confirmation.
+            // one. The confirmation reads only the local session (no GetUser). Apple's name (first authorization
+            // only, TKL-1245) is kept for this account, then written after the confirmation.
+            let subject = AppleIdentityToken.subject(credential.identityToken)
             try await AppleSignIn.run(
-                credential, on: backend, name: PendingAppleName.formatted(fullName), names: pendingName,
-                confirm: {
-                    // The address (TKL-1254): kept until the sign-in finishes, so a relaunch in between still
-                    // attaches it, bound to this Apple ID's reserved account so it never attaches to another.
-                    appleEmail.keep(email, account: AppleIdentityToken.subject(credential.identityToken)
-                        .map(AppleAccountEmail.reservedAddress(appleSubject:)))
-                    await finishProviderSignIn()
+                credential, on: backend, appleSubject: subject, name: PendingAppleName.formatted(fullName),
+                names: pendingName, currentAccount: Self.signedInAccount,
+                confirm: { user in
+                    guard let user else {
+                        machine.handle(.providerFailed("Sign-in didn't finish. Try again."))
+                        return
+                    }
+                    // The address (TKL-1254): bound to this Apple ID's reserved account, so it never attaches
+                    // to another.
+                    appleEmail.keep(email, account: subject.map(AppleAccountEmail.reservedAddress(appleSubject:)))
+                    let confirmed = withAppleEmail(user)
+                    Self.cacheEmail(confirmed.email, for: confirmed.id)
+                    machine.handle(.verified(confirmed))
+                    // The device measurement (TKL-1257): Apple's sheet closing to the confirmed state.
+                    let elapsed = ContinuousClock.now - started
+                    Logger(subsystem: "com.confessionalchristianity.app", category: "auth")
+                        .notice("apple sign-in confirmed in \(Int(elapsed / .milliseconds(1)), privacy: .public) ms")
                 },
                 writeName: Self.writeName)
         } catch {
@@ -452,7 +465,13 @@ final class AuthService {
     /// Saves the kept Apple name to `name`. On failure it stays kept and the next launch tries again; the account
     /// works without it, so no sign-in waits on it (TKL-1257).
     private func savePendingName() async {
-        await pendingName.save(with: Self.writeName)
+        await pendingName.save(currentAccount: { await Self.signedInAccount()?.id }, with: Self.writeName)
+    }
+
+    /// The signed-in account from Amplify's Keychain (no network).
+    @Sendable private static func signedInAccount() async -> SignedInAccount? {
+        guard let user = try? await Amplify.Auth.getCurrentUser() else { return nil }
+        return SignedInAccount(id: user.userId, username: user.username)
     }
 
     @Sendable private static func writeName(_ name: String) async throws {

@@ -41,19 +41,35 @@ private final class Memory: KeyValueStore, @unchecked Sendable {
 
 private struct WriteFailed: Error {}
 
+/// Apple's identity token for subject "apple-sub-a" (the claims are all `AppleSignIn` reads).
+private let tokenA = "h." + Data(#"{"sub":"apple-sub-a"}"#.utf8).base64EncodedString()
+    .replacingOccurrences(of: "=", with: "") + ".s"
+
+/// The local session (Amplify's Keychain user) the fake reads after the exchange.
+private func local(_ recorder: Recorder, id: String = "user-a", username: String = "user-a")
+    -> @Sendable () async -> SignedInAccount? {
+    { recorder.record("currentAccount(local)"); return SignedInAccount(id: id, username: username) }
+}
+
 @Suite struct AppleSignInTests {
-    /// From a guest: appleStart, then the confirmation. No sign-out, no attribute write before it.
+    /// From a guest: appleStart, then the confirmation from local reads only (no GetUser, no attribute write,
+    /// no sign-out), with the account's address derived from Apple's subject; then the name write.
     @Test func aGuestSignInConfirmsAfterOneCallAndWritesTheNameAfter() async throws {
         let recorder = Recorder()
         let backend = FakeBackend(recorder: recorder)
         let names = PendingAppleName(store: Memory())
+        let confirmed = Confirmed()
         let nameSave = try await AppleSignIn.run(
-            "token", on: backend, name: "Anna Smith", names: names,
-            confirm: { recorder.record("confirmed") },
+            tokenA, on: backend, appleSubject: "apple-sub-a", name: "Anna Smith", names: names,
+            currentAccount: local(recorder),
+            confirm: { await confirmed.set($0); recorder.record("confirmed") },
             writeName: { recorder.record("writeName:\($0)") })
-        #expect(Array(recorder.events.prefix(2)) == ["apple", "confirmed"])
+        #expect(Array(recorder.events.prefix(3)) == ["apple", "currentAccount(local)", "confirmed"])
+        #expect(await confirmed.user == AuthUser(
+            id: "user-a", email: AppleAccountEmail.reservedAddress(appleSubject: "apple-sub-a")))
         await nameSave.value
-        #expect(recorder.events == ["apple", "confirmed", "writeName:Anna Smith"])
+        #expect(recorder.events == ["apple", "currentAccount(local)", "confirmed", "currentAccount(local)",
+                                    "writeName:Anna Smith"])
         #expect(names.value == nil)
     }
 
@@ -63,10 +79,11 @@ private struct WriteFailed: Error {}
         let backend = FakeBackend(recorder: recorder, signedIn: true)
         let names = PendingAppleName(store: Memory())
         let nameSave = try await AppleSignIn.run(
-            "token", on: backend, name: nil, names: names,
-            confirm: { recorder.record("confirmed") }, writeName: { recorder.record("writeName:\($0)") })
+            tokenA, on: backend, appleSubject: "apple-sub-a", name: nil, names: names,
+            currentAccount: local(recorder),
+            confirm: { _ in recorder.record("confirmed") }, writeName: { recorder.record("writeName:\($0)") })
         await nameSave.value
-        #expect(recorder.events == ["signOut", "apple", "confirmed"])
+        #expect(recorder.events == ["signOut", "apple", "currentAccount(local)", "confirmed"])
     }
 
     /// A slow name write never holds the confirmation.
@@ -74,31 +91,82 @@ private struct WriteFailed: Error {}
         let recorder = Recorder()
         let names = PendingAppleName(store: Memory())
         let nameSave = try await AppleSignIn.run(
-            "token", on: FakeBackend(recorder: recorder), name: "Anna", names: names,
-            confirm: { recorder.record("confirmed") },
+            tokenA, on: FakeBackend(recorder: recorder), appleSubject: "apple-sub-a", name: "Anna", names: names,
+            currentAccount: local(recorder),
+            confirm: { _ in recorder.record("confirmed") },
             writeName: { _ in
                 try await Task.sleep(for: .seconds(30))
                 recorder.record("writeName")
             })
-        #expect(recorder.events == ["apple", "confirmed"])
+        #expect(Array(recorder.events.prefix(3)) == ["apple", "currentAccount(local)", "confirmed"])
+        #expect(!recorder.events.contains("writeName"))
         nameSave.cancel()
     }
 
-    /// The write fails: the name stays kept, so the next launch's `restore` saves it.
+    /// The write fails: the name stays kept for this account, so the next launch's `restore` saves it.
     @Test func aFailedNameWriteKeepsTheName() async throws {
         let recorder = Recorder()
         let store = Memory()
         let names = PendingAppleName(store: store)
         let nameSave = try await AppleSignIn.run(
-            "token", on: FakeBackend(recorder: recorder), name: "Anna Smith", names: names,
-            confirm: { recorder.record("confirmed") }, writeName: { _ in throw WriteFailed() })
+            tokenA, on: FakeBackend(recorder: recorder), appleSubject: "apple-sub-a", name: "Anna Smith",
+            names: names, currentAccount: local(recorder),
+            confirm: { _ in recorder.record("confirmed") }, writeName: { _ in throw WriteFailed() })
         await nameSave.value
-        #expect(recorder.events == ["apple", "confirmed"])
-        // A relaunch reads the same store.
+        #expect(!recorder.events.contains { $0.hasPrefix("writeName") })
+        // A relaunch reads the same store, signed in to the same account.
         #expect(PendingAppleName(store: store).value == "Anna Smith")
-        await PendingAppleName(store: store).save { recorder.record("writeName:\($0)") }
+        #expect(PendingAppleName(store: store).account == "user-a")
+        await PendingAppleName(store: store).save(currentAccount: { "user-a" }) { recorder.record("writeName:\($0)") }
         #expect(PendingAppleName(store: store).value == nil)
         #expect(recorder.events.last == "writeName:Anna Smith")
+    }
+
+    /// The account switches before the deferred write runs: the write is skipped and the name stays for its owner.
+    @Test func theDeferredWriteGoesOnlyToTheAccountThatSuppliedTheName() async throws {
+        let recorder = Recorder()
+        let store = Memory()
+        let switched = Switch()
+        let nameSave = try await AppleSignIn.run(
+            tokenA, on: FakeBackend(recorder: recorder), appleSubject: "apple-sub-a", name: "Anna Smith",
+            names: PendingAppleName(store: store),
+            currentAccount: {
+                await switched.isOn ? SignedInAccount(id: "user-b", username: "user-b")
+                    : SignedInAccount(id: "user-a", username: "user-a")
+            },
+            confirm: { _ in await switched.turnOn() }, writeName: { recorder.record("writeName:\($0)") })
+        await nameSave.value
+        #expect(!recorder.events.contains { $0.hasPrefix("writeName") })
+        #expect(PendingAppleName(store: store).value == "Anna Smith")
+        #expect(PendingAppleName(store: store).account == "user-a")
+    }
+
+    /// No local session after the exchange: confirm gets nil (the UI shows the failure), no name is kept.
+    @Test func noLocalSessionConfirmsNilAndKeepsNoName() async throws {
+        let recorder = Recorder()
+        let names = PendingAppleName(store: Memory())
+        let confirmed = Confirmed()
+        await confirmed.set(AuthUser(id: "placeholder", email: nil))
+        let nameSave = try await AppleSignIn.run(
+            tokenA, on: FakeBackend(recorder: recorder), appleSubject: "apple-sub-a", name: "Anna", names: names,
+            currentAccount: { nil },
+            confirm: { await confirmed.set($0) }, writeName: { recorder.record("writeName:\($0)") })
+        await nameSave.value
+        #expect(await confirmed.user == nil)
+        #expect(names.value == nil)
+        #expect(!recorder.events.contains { $0.hasPrefix("writeName") })
+    }
+
+    /// Without Apple's subject, the pool username stands in when it is an address.
+    @Test func withoutASubjectTheUsernameAddressStandsIn() async throws {
+        let recorder = Recorder()
+        let confirmed = Confirmed()
+        _ = try await AppleSignIn.run(
+            "", on: FakeBackend(recorder: recorder), appleSubject: nil, name: nil,
+            names: PendingAppleName(store: Memory()),
+            currentAccount: local(recorder, username: "abc@apple-signin.invalid"),
+            confirm: { await confirmed.set($0) }, writeName: { _ in })
+        #expect(await confirmed.user == AuthUser(id: "user-a", email: "abc@apple-signin.invalid"))
     }
 
     /// A failed appleStart confirms nothing and writes nothing; Apple's name is not kept.
@@ -116,10 +184,21 @@ private struct WriteFailed: Error {}
         let names = PendingAppleName(store: Memory())
         await #expect(throws: Down.self) {
             _ = try await AppleSignIn.run(
-                "token", on: Failing(), name: "Anna", names: names,
-                confirm: { recorder.record("confirmed") }, writeName: { recorder.record("writeName:\($0)") })
+                tokenA, on: Failing(), appleSubject: "apple-sub-a", name: "Anna", names: names,
+                currentAccount: local(recorder),
+                confirm: { _ in recorder.record("confirmed") }, writeName: { recorder.record("writeName:\($0)") })
         }
         #expect(recorder.events.isEmpty)
         #expect(names.value == nil)
     }
+}
+
+private actor Confirmed {
+    var user: AuthUser?
+    func set(_ user: AuthUser?) { self.user = user }
+}
+
+private actor Switch {
+    var isOn = false
+    func turnOn() { isOn = true }
 }

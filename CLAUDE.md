@@ -76,7 +76,7 @@ Linear project: **confessional christianity** (team TKL): https://linear.app/sof
 |---|---|---|
 | web unit | `npm test` (vitest, 613 tests, incl. `scripts/**/*.test.mjs`; 60 s timeouts for the loaded build Mac) | ~1 s |
 | web build | `npm run build` (needs `.env.local`; ESLint enforced) | ~15 s |
-| DomainKit | `cd ios/DomainKit && swift test` (746 tests: 517 Swift Testing + 229 XCTest) | ~15 s |
+| DomainKit | `cd ios/DomainKit && swift test` (753 tests: 524 Swift Testing + 229 XCTest) | ~15 s |
 | iOS build | `cd ios/App && xcodegen generate && xcodebuild -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation build` (the flag: amplify-swift 2.64.0's smithy-swift build plugin, TKL-965) | 15+ min cold (AWS SDK), ~1 min warm |
 | infra | `cd infra && npm ci && npm test` (vitest: CDK assertions and the sync resolvers, 55 tests) | ~6 s |
 | iOS unit (app types) | `cd ios/App && xcodegen generate && xcode-run test -scheme ConfessionalChristianity -destination 'platform=iOS Simulator,name=CC iPhone 17 Pro' -skipPackagePluginValidation -only-testing:ConfessionalChristianityUnitTests` (hosted in the app; `AuthService`'s sign-in error copy for real Amplify errors, TKL-1252; the target depends only on the app: linking the Amplify packages into it too breaks the app's link) | ~1 min warm |
@@ -189,6 +189,7 @@ user pool of its own. CDK app in `infra/`, account `397614038040`, profile `aico
   `-DeleteAccountAppleStub confirm|cancel` treats the account as Apple's and stubs that sheet;
   `-DeleteAccountStub appleRevokeFailed` forces the revocation error. Apple's first-time name is kept on the phone
   (DomainKit `PendingAppleName`) until the `name` attribute saves, and retried on the next launch.
+  Sign in with Apple logs `apple sign-in confirmed in N ms` (category `auth`, Apple's sheet closing to the confirmed state, TKL-1257); its confirmation reads only the local session.
   Apple and Google can't be finished headless (no Apple ID or Google account on the simulator). A cold iOS
   build compiles the AWS SDK and takes well over 10 minutes.
 
