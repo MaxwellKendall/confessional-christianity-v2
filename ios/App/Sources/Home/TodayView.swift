@@ -246,7 +246,7 @@ struct TodayView: View {
                 text: child.finished ? "All \(child.totalQuestions) questions learned." : (child.question ?? ""),
                 progress: Double(child.learned) / Double(max(child.totalQuestions, 1)),
                 detail: child.practisedToday
-                    ? "Practised today · \(child.learned) of \(child.totalQuestions) learned"
+                    ? "Practiced today · \(child.learned) of \(child.totalQuestions) learned"
                     : "\(child.learned) of \(child.totalQuestions) learned",
                 button: child.finished
                     ? "Review with \(child.name)"

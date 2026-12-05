@@ -149,9 +149,9 @@ public func catechismPracticeLine(lastPractisedAt: Date?, now: Date = Date(), ca
         [.day], from: calendar.startOfDay(for: last), to: calendar.startOfDay(for: now)
     ).day ?? 0
     switch days {
-    case ...0: return "Practised today"
-    case 1: return "Last practised yesterday"
-    default: return "Last practised \(days) days ago"
+    case ...0: return "Practiced today"
+    case 1: return "Last practiced yesterday"
+    default: return "Last practiced \(days) days ago"
     }
 }
 
@@ -195,7 +195,7 @@ extension LocalProgressStore {
 
     /// Every child in the order they were added, each at the next question of
     /// their current catechism (the Shorter Catechism at Q. 1 if not started).
-    /// "Practised today" means a question was introduced today.
+    /// "Practiced today" means a question was introduced today.
     public func todayChildren(now: Date = Date(), calendar: Calendar = .current) -> [TodayChild] {
         let all = (try? context.fetch(FetchDescriptor<LocalChild>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         return all.map { child in
